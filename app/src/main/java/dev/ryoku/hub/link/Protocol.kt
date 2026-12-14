@@ -1,0 +1,64 @@
+package dev.ryoku.hub.link
+
+import java.io.IOException
+import java.net.URI
+
+data class Peer(val id: String, val name: String, val host: String, val port: Int, val pin: String)
+data class RemoteFile(val id: String, val name: String, val size: Long)
+data class Status(
+    val name: String = "",
+    val style: String = "material",
+    val dark: Boolean = true,
+    val accent: String = "",
+    val clipboard: Boolean = false,
+    val files: Boolean = false,
+    val controls: Boolean = false,
+    val volume: Int = 0,
+    val muted: Boolean = false,
+    val battery: Int = -1,
+    val nowPlaying: String = "",
+    val artist: String = "",
+    val playing: Boolean = false,
+    val inbox: List<RemoteFile> = emptyList()
+)
+
+class LinkException(message: String, val code: Int = 0) : IOException(message)
+
+internal const val MAX_FILE = 512L * 1024 * 1024
+internal const val MAX_CLIP = 256 * 1024
+internal val validId = Regex("[a-f0-9]{32}")
+internal val validSecret = Regex("[A-Za-z0-9_-]{43}")
+private val validPin = Regex("[a-f0-9]{64}")
+
+internal class Invitation(val host: String, val port: Int, val pin: String, val code: String)
+
+internal fun invitation(input: String): Invitation {
+    fun invalid(): Nothing = throw LinkException("Scan a fresh Ryoku Hub code from your computer.")
+    if (input.length > 1024) invalid()
+    val uri = runCatching { URI(input.trim()) }.getOrNull() ?: invalid()
+    if (uri.scheme != "ryokuhub" || uri.rawAuthority != "pair" ||
+        uri.rawPath !in listOf("", "/") || uri.rawFragment != null) invalid()
+    val parts = uri.rawQuery?.split('&') ?: invalid()
+    if (parts.size != 4) invalid()
+    val fields = parts.associate { it.substringBefore('=') to it.substringAfter('=', "") }
+    val host = fields["host"] ?: invalid()
+    val bytes = host.split('.')
+    if (bytes.size != 4 || bytes.any { it.toIntOrNull() !in 0..255 || it != it.toInt().toString() } ||
+        bytes.first().toInt() !in 1..223) invalid()
+    val port = fields["port"]?.toIntOrNull()?.takeIf { it in 1..65535 } ?: invalid()
+    val pin = fields["pin"]?.takeIf(validPin::matches) ?: invalid()
+    val code = fields["code"]?.takeIf(validSecret::matches) ?: invalid()
+    return Invitation(host, port, pin, code)
+}
+
+internal fun safeName(name: String): String {
+    val leaf = name.substringAfterLast('/').substringAfterLast('\\')
+        .filterNot { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
+        .trim().trim('.').trim()
+    return leaf.ifBlank { "Shared file" }
+}
+
+internal fun checkSize(size: Long) {
+    if (size > MAX_FILE) throw LinkException("Choose a file up to 512 MB.")
+    if (size < 0) throw LinkException("Missing file size. Refresh and try again.")
+}

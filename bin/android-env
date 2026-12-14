@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+export TMPDIR="${HUB_TMPDIR:-/tmp}"
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+if [[ -z "${JAVA_HOME:-}" ]] && command -v mise >/dev/null; then
+    JAVA_HOME="$(mise where java@21 2>/dev/null || true)"
+    if [[ -n "$JAVA_HOME" ]]; then export JAVA_HOME; fi
+fi
+
+backend="${RYOKU_SRC:-../../desktop/ryoku/unstable-dev}/ryoku/hub/backend"
+build_desktop_bridge() {
+    if [[ -n "${RYOKU_HUB_BINARY:-}" ]]; then return; fi
+    mkdir -p build
+    export RYOKU_HUB_BINARY="$PWD/build/ryoku-hub"
+    (cd "$backend" && go build -trimpath -mod=vendor -o "$RYOKU_HUB_BINARY" .)
+}

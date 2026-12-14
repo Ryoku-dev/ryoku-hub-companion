@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source bin/android-env
+flags=()
+desktop=false
+for arg in "$@"; do
+    case "$arg" in
+        --headless) flags+=(-no-window) ;;
+        --desktop) desktop=true ;;
+        *) echo "Usage: bin/run-android [--headless] [--desktop]" >&2; exit 1 ;;
+    esac
+done
+device="${ANDROID_SERIAL:-emulator-5574}"
+if $desktop && [[ "$device" != emulator-5574 ]]; then
+    echo "Use --desktop only with the Ryoku_Hub emulator." >&2
+    exit 1
+fi
+if [[ "$device" == emulator-5574 ]]; then
+    avd="$(adb -s "$device" emu avd name 2>/dev/null | tr -d '\r' | head -1 || true)"
+    if [[ -n "$avd" && "$avd" != Ryoku_Hub ]]; then
+        echo "Emulator port 5574 is in use. Set ANDROID_SERIAL to select a test device." >&2
+        exit 1
+    fi
+    if $desktop; then
+        if [[ -n "$avd" ]]; then
+            echo "Close Ryoku_Hub first so the emulator can set up its camera." >&2
+            exit 1
+        fi
+        for tool in qrencode jq magick; do command -v "$tool" >/dev/null || { echo "Install $tool first." >&2; exit 1; }; done
+        build_desktop_bridge
+        camera="$(mktemp -d)"
+        cleanup_preview() {
+            if [[ -n "${pid:-}" ]]; then kill "$pid" 2>/dev/null || true; fi
+            rm -f "$camera/code.png"
+            rmdir "$camera"
+        }
+        trap cleanup_preview EXIT
+        magick -size 1280x960 xc:white "$camera/code.png"
+        flags+=(-camera-back "imagefile:$camera/code.png")
+    fi
+    if [[ -z "$avd" ]]; then
+        emu=("$ANDROID_HOME/emulator/emulator" -avd Ryoku_Hub -port 5574 -no-snapshot -no-audio
+             -no-boot-anim -gpu host -feature -Vulkan -no-metrics "${flags[@]}")
+        if systemctl --user show-environment >/dev/null 2>&1; then
+            systemd-run --user --collect --unit=ryoku-hub-emulator -E ANDROID_HOME -E TMPDIR "${emu[@]}"
+        else
+            mkdir -p build
+            nohup "${emu[@]}" >build/emulator.log 2>&1 </dev/null &
+        fi
+    fi
+fi
+./gradlew :app:assembleDebug
+export ANDROID_SERIAL="$device"
+timeout 120 adb wait-for-device
+for _ in {1..120}; do
+    [[ "$(adb shell getprop sys.boot_completed 2>/dev/null)" == 1 ]] && break
+    sleep 1
+done
+if [[ "$(adb shell getprop sys.boot_completed)" != 1 ]]; then echo "Emulator did not boot in time." >&2; exit 1; fi
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+if $desktop; then
+    state="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku-hub-emulator"
+    XDG_STATE_HOME="$state" "$RYOKU_HUB_BINARY" mobile serve --listen 127.0.0.1:47619 &
+    pid=$!
+    mobile() { XDG_STATE_HOME="$state" "$RYOKU_HUB_BINARY" mobile "$@"; }
+    for _ in {1..80}; do
+        kill -0 "$pid"
+        if mobile status | jq -e '.running' >/dev/null; then break; fi
+        sleep .1
+    done
+    mobile pair --host 10.0.2.2 | jq -ejr .uri | qrencode -l M -s 9 -m 4 -o - |
+        magick - -gravity center -background white -extent 1280x960+280+0 "PNG24:$camera/code.png"
+    echo "Scan within two minutes to pair with this computer. Ctrl+C stops sharing."
+fi
+adb shell am start -S -W dev.ryoku.hub/.MainActivity
+if $desktop; then
+    while kill -0 "$pid" 2>/dev/null && adb get-state >/dev/null 2>&1; do sleep 2; done
+fi

@@ -1,0 +1,114 @@
+package dev.ryoku.hub.link
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.Proxy
+import java.net.URL
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+private class DesktopTrust(pin: String) : X509TrustManager {
+    private val expected = pin.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+    override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String): Unit =
+        throw CertificateException("Client certificates are unsupported")
+
+    fun matches(der: ByteArray) = MessageDigest.isEqual(expected, MessageDigest.getInstance("SHA-256").digest(der))
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+        val leaf = chain.firstOrNull() ?: throw CertificateException("No desktop certificate")
+        leaf.checkValidity()
+        if (!matches(leaf.encoded)) {
+            throw CertificateException("Desktop identity changed")
+        }
+    }
+}
+
+internal class Bridge(private val host: String, private val port: Int, pin: String, private val token: String? = null) {
+    private val trust = DesktopTrust(pin)
+    private val sockets = SSLContext.getInstance("TLS").apply {
+        init(null, arrayOf(trust), null)
+    }.socketFactory
+
+    suspend fun json(path: String, body: JSONObject? = null, method: String = if (body == null) "GET" else "POST") =
+        request(path, method, write = { connection, _ ->
+            if (body != null) {
+                val bytes = body.toString().toByteArray()
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setFixedLengthStreamingMode(bytes.size)
+                connection.outputStream.use { it.write(bytes) }
+            }
+        }) { stream, _ -> stream.json() }
+
+    suspend fun <T> request(
+        path: String,
+        method: String,
+        write: (HttpsURLConnection, () -> Unit) -> Unit = { _, _ -> },
+        read: (InputStream, () -> Unit) -> T
+    ): T = suspendCancellableCoroutine { task ->
+        val connection = URL("https", host, port, "/v1/$path").openConnection(Proxy.NO_PROXY) as HttpsURLConnection
+        task.invokeOnCancellation {
+            Dispatchers.IO.dispatch(EmptyCoroutineContext) { connection.disconnect() }
+        }
+        val check = { if (!task.isActive) throw kotlinx.coroutines.CancellationException() }
+        try {
+            connection.apply {
+                sslSocketFactory = sockets
+                hostnameVerifier = HostnameVerifier { name, session ->
+                    name == host && session.peerCertificates.firstOrNull()?.let { trust.matches(it.encoded) } == true
+                }
+                instanceFollowRedirects = false
+                useCaches = false
+                connectTimeout = 5000
+                readTimeout = 15000
+                requestMethod = method
+                setRequestProperty("Accept-Encoding", "identity")
+                if (token != null) setRequestProperty("Authorization", "Bearer $token")
+            }
+            check()
+            write(connection, check)
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val message = runCatching { connection.errorStream?.use { it.json(4096).optString("error") } }.getOrNull()
+                throw LinkException(when {
+                    path == "pair" && method == "POST" && code == 401 -> "That code has expired or been used. Show a new code on your computer."
+                    code == 401 -> "This computer removed your phone. Pair it again."
+                    code == 403 -> "Unlock your computer and allow this feature in Ryoku Settings."
+                    code == 413 -> "This item is too large to share."
+                    code == 404 -> "That item is no longer available."
+                    else -> message?.takeIf { it.isNotBlank() }?.take(180) ?: "The computer couldn’t finish that request."
+                }, code)
+            }
+            task.resume(connection.inputStream.use { read(it, check) })
+        } catch (error: Exception) {
+            task.resumeWithException(error)
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
+internal fun InputStream.json(limit: Int = 2 * 1024 * 1024): JSONObject {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val n = read(buffer)
+        if (n < 0) break
+        if (n + output.size() > limit) throw LinkException("The response from the computer is too large.")
+        output.write(buffer, 0, n)
+    }
+    return JSONObject(output.toString("UTF-8"))
+}

@@ -1,0 +1,128 @@
+package dev.ryoku.hub.link
+
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import java.io.InputStream
+import java.io.OutputStream
+
+internal typealias Progress = (Long, Long) -> Unit
+
+internal fun transfer(
+    input: InputStream,
+    output: OutputStream,
+    size: Long,
+    checkActive: () -> Unit,
+    progress: Progress
+) {
+    val buffer = ByteArray(64 * 1024)
+    var sent = 0L
+    var reportAt = 0L
+    progress(0, size)
+    while (true) {
+        checkActive()
+        val n = input.read(buffer)
+        if (n < 0) break
+        sent += n
+        checkSize(sent)
+        if (size >= 0 && sent > size) throw LinkException("The file changed during transfer.")
+        output.write(buffer, 0, n)
+        val now = System.nanoTime()
+        if (now >= reportAt && sent != size) {
+            progress(sent, size)
+            reportAt = now + 80_000_000L
+        }
+    }
+    if (size >= 0 && sent != size) throw LinkException("Incomplete transfer. Please send the file again.")
+    checkActive()
+    progress(sent, if (size < 0) sent else size)
+}
+
+private fun Uri.requireContent() {
+    if (scheme != ContentResolver.SCHEME_CONTENT || authority.isNullOrEmpty()) {
+        throw LinkException("Choose a file from the system picker.")
+    }
+}
+
+internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress: Progress): String {
+    uri.requireContent()
+    var name = "Shared file"
+    var size = -1L
+    val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+    resolver.query(uri, columns, null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val n = cursor.getColumnIndex(columns[0])
+            val s = cursor.getColumnIndex(columns[1])
+            if (n >= 0 && !cursor.isNull(n)) name = safeName(cursor.getString(n))
+            if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s).coerceAtLeast(-1)
+        }
+    }
+    if (size >= 0) checkSize(size)
+    return request("files?name=${Uri.encode(name)}", "POST", write = { connection, check ->
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/octet-stream")
+        if (size >= 0) connection.setFixedLengthStreamingMode(size)
+        else connection.setChunkedStreamingMode(64 * 1024)
+        val source = resolver.openInputStream(uri) ?: throw LinkException("Can’t read the selected file.")
+        source.use { input ->
+            connection.outputStream.use { output ->
+                try {
+                    transfer(input, output, size, check, progress)
+                } catch (error: Exception) {
+                    connection.disconnect()
+                    throw error
+                }
+            }
+        }
+    }) { response, _ -> response.json().getString("name") }
+}
+
+internal suspend fun Bridge.download(
+    context: Context,
+    file: RemoteFile,
+    destination: Uri?,
+    progress: Progress
+): Uri {
+    checkSize(file.size)
+    if (!validId.matches(file.id)) throw LinkException("Invalid file. Refresh and try again.")
+    destination?.requireContent()
+    val resolver = context.contentResolver
+    val path = "files/${file.id}"
+    val saved = request(path, "GET") { input, check ->
+        fun copy(uri: Uri) {
+            val output = resolver.openOutputStream(uri, "wt") ?: throw LinkException("Unable to save that file.")
+            output.use { transfer(input, it, file.size, check, progress) }
+        }
+        if (destination != null) return@request destination.also { copy(it) }
+        val name = safeName(file.name)
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Ryoku Hub/")
+            put(MediaStore.Downloads.MIME_TYPE, MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw LinkException("Unable to save this file in Downloads.")
+        try {
+            copy(uri)
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            if (resolver.update(uri, values, null, null) != 1) throw LinkException("Unable to finish saving.")
+            uri
+        } catch (error: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw error
+        }
+    }
+    // An acknowledgement failure must never undo a completed local save.
+    try {
+        json(path, method = "DELETE")
+    } catch (_: java.io.IOException) { }
+    return saved
+}

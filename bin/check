@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source bin/android-env
+if [[ -d "$backend/internal/mobile" ]]; then build_desktop_bridge; fi
+./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest :app:lintDebug

@@ -1,0 +1,73 @@
+package dev.ryoku.hub.link
+
+import kotlinx.coroutines.CancellationException
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+
+class LinkTest {
+    private val pin = "ab".repeat(32)
+    private val code = "_-" + "c".repeat(41)
+    private val qr = "ryokuhub://pair?port=47618&code=$code&host=10.0.2.2&pin=$pin"
+
+    @Test fun invitationPreservesIdentityAndAcceptsPastedWhitespace() {
+        val invite = invitation("  $qr\n")
+        assertEquals("10.0.2.2", invite.host)
+        assertEquals(47618, invite.port)
+        assertEquals(pin, invite.pin)
+        assertEquals(code, invite.code)
+    }
+
+    @Test fun rejectAmbiguousOrIncompleteInvitations() {
+        for (invalid in listOf(
+            "$qr&host=10.0.0.8", "$qr#another", qr.replace("pair?", "pair/path?"),
+            qr.replace("ryokuhub:", "https:"), qr.replace("47618", "65536"),
+            qr.replace("10.0.2.2", "10.00.2.2"), qr.replace("10.0.2.2", "10.0.2.301"),
+            qr.replace("10.0.2.2", "10.0.2.2@x"), qr.replace(pin, "abc"), qr.replace(code, "")
+        )) assertThrows(LinkException::class.java) { invitation(invalid) }
+    }
+
+    @Test fun clipboardLimitCountsUtf8Bytes() {
+        val half = "é".repeat(MAX_CLIP / 2)
+        checkClipboard(half)
+        assertThrows(LinkException::class.java) { checkClipboard(half + "!") }
+    }
+
+    @Test fun filenamesCannotCarryPathsOrSpoofExtensions() {
+        assertEquals("mix.flac", safeName("../old\\mix.flac"))
+        assertEquals("image.exe", safeName("im\u0000age.\u202eexe"))
+        assertEquals("Shared file", safeName(".."))
+    }
+
+    @Test fun streamedFileHasProgressEvenWhenProviderOmitsLength() {
+        val source = ByteArray(200_000) { it.toByte() }
+        val output = ByteArrayOutputStream()
+        val progress = mutableListOf<Pair<Long, Long>>()
+        transfer(source.inputStream(), output, -1L, {}) { done, total -> progress += done to total }
+        assertArrayEquals(source, output.toByteArray())
+        assertEquals(0L to -1L, progress.first())
+        assertEquals(200_000L to 200_000L, progress.last())
+    }
+
+    @Test fun truncatedChangedAndOversizedFilesFail() {
+        checkSize(MAX_FILE)
+        assertThrows(LinkException::class.java) { checkSize(MAX_FILE + 1) }
+        for (reported in listOf(1L, 3L)) {
+            assertThrows(LinkException::class.java) {
+                transfer(ByteArray(2).inputStream(), ByteArrayOutputStream(), reported, {}) { _, _ -> }
+            }
+        }
+    }
+
+    @Test fun cancellationStopsTransferBeforeWritingMore() {
+        val output = ByteArrayOutputStream()
+        assertThrows(CancellationException::class.java) {
+            transfer(ByteArray(500_000).inputStream(), output, -1, {
+                if (output.size() > 0) throw CancellationException()
+            }) { _, _ -> }
+        }
+        assertEquals(65_536, output.size())
+    }
+}
