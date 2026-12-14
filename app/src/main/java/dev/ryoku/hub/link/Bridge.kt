@@ -36,7 +36,8 @@ private class DesktopTrust(pin: String) : X509TrustManager {
     }
 }
 
-internal class Bridge(private val host: String, private val port: Int, pin: String, private val token: String? = null) {
+internal class Bridge(val host: String, private val port: Int, pin: String, private val token: String? = null) {
+    init { require(networkKind(host) != null) }
     private val trust = DesktopTrust(pin)
     private val sockets = SSLContext.getInstance("TLS").apply {
         init(null, arrayOf(trust), null)
@@ -72,8 +73,8 @@ internal class Bridge(private val host: String, private val port: Int, pin: Stri
                 }
                 instanceFollowRedirects = false
                 useCaches = false
-                connectTimeout = 5000
-                readTimeout = 15000
+                connectTimeout = if (path == "status") 2300 else 5000
+                readTimeout = if (path == "status") 8000 else 15000
                 requestMethod = method
                 setRequestProperty("Accept-Encoding", "identity")
                 if (token != null) setRequestProperty("Authorization", "Bearer $token")

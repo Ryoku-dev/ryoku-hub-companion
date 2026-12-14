@@ -10,8 +10,15 @@ import kotlinx.coroutines.*
 
 private fun Peer.entry() = Computer(id,name)
 private fun String.design() = Design.entries.firstOrNull { it.name.equals(this,true) } ?: Design.Material
-private fun Status.view() = Desktop(name,style.design(),dark,accent,files,clipboard,controls,volume,
-    muted,battery,nowPlaying,artist,playing,inbox.map { Incoming(it.id,it.name,it.size) })
+private fun Status.view(previous: Desktop?): Desktop {
+    val before = previous?.vitals?.history.orEmpty()
+    val history = if (cpu < 0) before else (before + cpu).takeLast(32)
+    val stats = if (preview) Vitals(cpu, history, memoryUsed, memoryTotal, diskUsed, diskTotal) else null
+    val image = previous?.takeIf { preview && it.revision == wallpaper }?.wallpaper
+    return Desktop(name, style.design(), dark, accent, files, clipboard, controls, volume,
+        muted, battery, nowPlaying, artist, playing, inbox.map { Incoming(it.id,it.name,it.size) },
+        hasPlayer, canLaunchTunes, route, stats, image, wallpaper)
+}
 
 class HubModel(app: Application) : AndroidViewModel(app), HubActions {
     private val prefs = app.getSharedPreferences("hub",0)
@@ -59,7 +66,7 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
         open(when (state.page) {
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
             Page.Scan -> Page.Pair
-            Page.Pair -> if (state.onboarding) Page.Appearance else Page.Home
+            Page.Pair -> if (state.onboarding) Page.Welcome else Page.Home
             else -> Page.Home
         })
     }
@@ -90,7 +97,14 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
             while (isActive) {
                 try {
                     val data = client.status(p)
-                    state = state.copy(desktop = data.view(),offlineReason = null)
+                    val screen = data.view(state.desktop)
+                    state = state.copy(desktop = screen, offlineReason = null)
+                    if (screen.wallpaper == null && data.preview && data.wallpaper.isNotEmpty()) {
+                        try {
+                            val image = client.wallpaper(p)
+                            state = state.copy(desktop = screen.copy(wallpaper = image))
+                        } catch (_: LinkException) { }
+                    }
                     if (focused && state.syncing && data.clipboard && state.progress == null && state.share == null) {
                         try { clip.tick(p) } catch (_: LinkException) { clip.reset() }
                     } else if (!data.clipboard || state.share != null) clip.reset()
@@ -99,7 +113,7 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
                     state = state.copy(desktop = null,offlineReason = e.message)
                     if (e.code == 401) break
                 }
-                delay(if (state.desktop == null) 5000L else if (state.syncing) 1600L else 3000L)
+                delay(if (state.desktop == null) 5000L else if (state.syncing || state.page == Page.Home) 1600L else 3000L)
             }
         }
     }
@@ -108,6 +122,7 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
         clip.reset()
         prefs.edit().putString("selected",p?.id).apply()
         state = state.copy(selected = p?.entry(),desktop = null,offlineReason = null,
+            recent = if (p?.id == state.selected?.id) state.recent else emptyList(),
             syncing = p != null && prefs.getBoolean("sync-${p.id}",false))
         refresh()
     }
@@ -172,6 +187,7 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
         val p = peer ?: return
         run {
             client.control(p,action,value)
+            if (action == "openTunes") notice("Opening Ryotunes on ${p.name}")
             if (p == peer) refresh()
         }
     }
@@ -228,23 +244,37 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
         }
     }
 
+    private fun rememberFile(file: Exchange) {
+        state = state.copy(recent = (listOf(file) + state.recent).take(12))
+    }
+
+    fun noViewer() = notice("Open this file from Downloads → Ryoku Hub.")
+
     fun send(files: List<Uri>) = transfer { p,progress ->
         var name = ""
-        for (uri in files) name = client.send(p,uri,progress)
+        for (uri in files) {
+            name = client.send(p,uri,progress)
+            rememberFile(Exchange(name))
+        }
         if (files.size == 1) "Sent $name to ${p.name}" else "Sent ${files.size} files to ${p.name}"
     }
 
     override fun receive(id: String) {
         val f = state.desktop?.inbox?.find { it.id == id } ?: return
         transfer { p,progress ->
-            client.receive(p,RemoteFile(f.id,f.name,f.bytes),progress)
+            val uri = client.receive(p,RemoteFile(f.id,f.name,f.bytes),progress)
+            rememberFile(Exchange(f.name,uri.toString()))
+            state.desktop?.let { latest ->
+                state = state.copy(desktop = latest.copy(inbox = latest.inbox.filterNot { it.id == id }))
+            }
             "Saved ${f.name} to Downloads"
         }
     }
 
     override fun cancelTransfer() { transfer?.cancel(); notice("Transfer cancelled") }
     fun cameraAllowed(granted: Boolean) {
-        if (state.page != Page.Pair) return
+        if (state.page != Page.Pair && state.page != Page.Welcome) return
+        if (!granted) open(Page.Pair)
         if (granted) open(Page.Scan)
         else notice("Allow camera access to scan, or open a saved QR image.")
     }

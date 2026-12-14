@@ -3,7 +3,7 @@ package dev.ryoku.hub.link
 import java.io.IOException
 import java.net.URI
 
-data class Peer(val id: String, val name: String, val host: String, val port: Int, val pin: String)
+data class Peer(val id: String, val name: String, val host: String, val port: Int, val pin: String, val alternatives: List<String> = emptyList())
 data class RemoteFile(val id: String, val name: String, val size: Long)
 data class Status(
     val name: String = "",
@@ -19,7 +19,17 @@ data class Status(
     val nowPlaying: String = "",
     val artist: String = "",
     val playing: Boolean = false,
-    val inbox: List<RemoteFile> = emptyList()
+    val inbox: List<RemoteFile> = emptyList(),
+    val route: String = "",
+    val hasPlayer: Boolean = false,
+    val canLaunchTunes: Boolean = false,
+    val preview: Boolean = false,
+    val wallpaper: String = "",
+    val cpu: Int = -1,
+    val memoryUsed: Long = 0,
+    val memoryTotal: Long = 0,
+    val diskUsed: Long = 0,
+    val diskTotal: Long = 0
 )
 
 class LinkException(message: String, val code: Int = 0) : IOException(message)
@@ -42,9 +52,7 @@ internal fun invitation(input: String): Invitation {
     if (parts.size != 4) invalid()
     val fields = parts.associate { it.substringBefore('=') to it.substringAfter('=', "") }
     val host = fields["host"] ?: invalid()
-    val bytes = host.split('.')
-    if (bytes.size != 4 || bytes.any { it.toIntOrNull() !in 0..255 || it != it.toInt().toString() } ||
-        bytes.first().toInt() !in 1..223) invalid()
+    if (networkKind(host) == null) invalid()
     val port = fields["port"]?.toIntOrNull()?.takeIf { it in 1..65535 } ?: invalid()
     val pin = fields["pin"]?.takeIf(validPin::matches) ?: invalid()
     val code = fields["code"]?.takeIf(validSecret::matches) ?: invalid()

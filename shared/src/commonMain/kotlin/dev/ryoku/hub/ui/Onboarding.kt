@@ -18,7 +18,7 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 
 @Composable
-internal fun Welcome(next: () -> Unit) {
+internal fun Welcome(a: Actions) {
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(750, easing = EaseOutCubic)) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
@@ -27,7 +27,7 @@ internal fun Welcome(next: () -> Unit) {
         val spacing = if (compact) 16.dp else 24.dp
         val inset = if (compact) 22.dp else 28.dp
         val size = ((maxWidth - inset * 2).value / 6.8f).coerceIn(34f, if (compact) 40f else 46f)
-        val cover = minOf(height * .59f, height - if (compact) 310.dp else 340.dp)
+        val cover = minOf(height * .59f, height - if (compact) 348.dp else 380.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = height).navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(cover.coerceIn(228.dp,600.dp))) {
                 Cover(Modifier.fillMaxSize().clipToBounds().graphicsLayer {
@@ -37,24 +37,29 @@ internal fun Welcome(next: () -> Unit) {
                     0f to Ink.copy(.16f), .55f to Ink.copy(if (compact) .46f else .18f), 1f to Color.Transparent)))
                 Row(Modifier.statusBarsPadding().padding(inset,18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Mark(29)
-                    Text("Ryoku Hub", Modifier.padding(start = 10.dp), style = type.titleLarge.copy(fontWeight = FontWeight.Bold), color = Ivory)
+                    Text("Ryoku Hub", Modifier.weight(1f).padding(start = 10.dp), style = type.titleLarge.copy(fontWeight = FontWeight.Bold), color = Ivory)
+                    IconButton({ a.open(Page.Appearance) }, Modifier.background(Ink.copy(.6f),form.action)) {
+                        Icon(icons.Palette, "Appearance", tint = Ivory)
+                    }
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = spacing).graphicsLayer {
                 translationY = 22.dp.toPx() * (1 - reveal.value); alpha = .4f + .6f * reveal.value
             }) {
                 Text(buildAnnotatedString {
-                    append("Your desktop,\nwithin reach")
+                    append("Pair your\ndesktop")
                     withStyle(SpanStyle(color = Sun)) { append(".") }
                 }, style = type.displayMedium.copy(fontSize = size.sp, lineHeight = (size + 3).sp), color = Ivory)
                 Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
-                Text("Move files, share a clipboard and control your computer from your phone.",
+                Text("Open Ryoku Settings → Phone on your computer. Choose Pair phone on LAN or Tailscale.",
                     style = if (compact) type.bodyLarge.copy(fontSize = 15.sp,lineHeight = 22.sp) else type.bodyLarge,
                     color = colors.onSurfaceVariant)
             }
             Spacer(Modifier.weight(1f))
-            Box(Modifier.padding(horizontal = inset).padding(bottom = spacing)) {
-                Action("Get started", Icons.AutoMirrored.Outlined.ArrowForward, onClick = next)
+            Column(Modifier.padding(horizontal = inset).padding(bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Action("Scan desktop code", icons.QrCodeScanner, onClick = a::scan)
+                TextButton({ a.open(Page.Pair) }) { Text("More pairing options", color = Ivory) }
             }
         }
     }
@@ -63,7 +68,7 @@ internal fun Welcome(next: () -> Unit) {
 @Composable
 internal fun Appearance(s: HubState, a: Actions) {
     ScrollPage {
-        Header(if (s.onboarding) "1 of 2" else "Appearance", a::back)
+        Header("Appearance", a::back)
         Text("Choose your style", style = type.headlineLarge)
         Text("Pick a look or match your computer.",style = type.bodyLarge, color = colors.onSurfaceVariant)
         Design.entries.chunked(2).forEach { pair ->
@@ -105,7 +110,7 @@ internal fun Appearance(s: HubState, a: Actions) {
                 a.appearance(s.design,it,s.follow)
             }
         }
-        if (s.onboarding) Action("Continue", Icons.AutoMirrored.Outlined.ArrowForward) { a.open(Page.Pair) }
+        if (s.onboarding) Action("Done", icons.Check, onClick = a::back)
     }
 }
 
@@ -114,14 +119,14 @@ internal fun Pairing(s: HubState, a: Actions) {
     var manual by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf("") }
     ScrollPage {
-        Header(if (s.onboarding) "2 of 2" else "Add computer", a::back)
+        Header(if (s.onboarding) "Connect" else "Add computer", a::back)
         PairIllustration()
         Text("Pair your computer",style = type.headlineLarge)
-        Text("Connect both devices to the same Wi-Fi.",style = type.bodyLarge,color = colors.onSurfaceVariant)
+        Text("Use the same local network or connect both devices to Tailscale.",style = type.bodyLarge,color = colors.onSurfaceVariant)
         Panel {
             Item(icons.Tune, "Open Ryoku Settings", "Choose Connections → Phone.")
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            Item(icons.QrCode, "Enable Ryoku Hub", "Select Pair phone to show the code.")
+            Item(icons.QrCode, "Enable Ryoku Hub", "Choose LAN or Tailscale, then Pair phone.")
         }
         if (s.pairing) LinearProgressIndicator(Modifier.fillMaxWidth())
         else {

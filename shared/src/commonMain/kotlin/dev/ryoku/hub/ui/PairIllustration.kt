@@ -9,16 +9,17 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.unit.dp
 import dev.ryoku.hub.art.*
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
-internal fun PairIllustration() {
+internal fun PairIllustration(poster: ImageBitmap? = null) {
     val rise = remember { Animatable(0f) }
     val duration = form.duration
     LaunchedEffect(Unit) { rise.animateTo(1f, tween(duration * 2, easing = EaseOutCubic)) }
-    val wallpaper = painterResource(Res.drawable.cranes)
+    val wallpaper = if (poster == null) painterResource(Res.drawable.cranes) else remember(poster) { BitmapPainter(poster) }
     val edge = Brush.verticalGradient(listOf(Ivory.copy(.74f),Ink,Ivory.copy(.54f)))
     val screen = RoundedCornerShape(7.dp)
     val shell = RoundedCornerShape(10.dp)

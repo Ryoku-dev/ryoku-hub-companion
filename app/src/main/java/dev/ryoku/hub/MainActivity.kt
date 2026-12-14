@@ -2,6 +2,7 @@ package dev.ryoku.hub
 
 import android.Manifest
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.*
@@ -28,6 +29,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val actions = object : Actions, HubActions by model {
+            override fun openFile(uri: String) {
+                val file = Uri.parse(uri)
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(file, contentResolver.getType(file))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    })
+                } catch (_: ActivityNotFoundException) {
+                    model.noViewer()
+                } catch (_: SecurityException) {
+                    model.noViewer()
+                }
+            }
             override fun scan() = camera.launch(Manifest.permission.CAMERA)
             override fun chooseCode() = image.launch(arrayOf("image/*"))
             override fun pickFiles() = files.launch(arrayOf("*/*"))
@@ -38,7 +52,7 @@ class MainActivity : ComponentActivity() {
             BackHandler(state.page != Page.Home && state.page != Page.Welcome) { model.back() }
             SideEffect {
                 WindowCompat.getInsetsController(window,window.decorView).apply {
-                    isAppearanceLightStatusBars = !state.night
+                    isAppearanceLightStatusBars = !state.night && state.page != Page.Home
                     isAppearanceLightNavigationBars = !state.night
                 }
             }

@@ -29,6 +29,20 @@ class LinkTest {
         )) assertThrows(LinkException::class.java) { invitation(invalid) }
     }
 
+    @Test fun onlyApprovedAddressRangesSurvivePairing() {
+        for (host in listOf("192.168.0.2","172.16.1.1","172.31.255.100","10.1.1.1"))
+            assertEquals("lan", networkKind(invitation(qr.replace("10.0.2.2", host)).host))
+        for (host in listOf("100.64.0.1","100.127.255.254"))
+            assertEquals("tailscale", networkKind(invitation(qr.replace("10.0.2.2", host)).host))
+        for (host in listOf("100.63.9.4","100.128.0.1","172.32.3.3","172.15.0.2","169.254.1.1","192.0.2.3","8.8.8.8","example.com"))
+            assertThrows(LinkException::class.java) { invitation(qr.replace("10.0.2.2",host)) }
+    }
+
+    @Test fun preferConnectedRouteAndFilterDesktopAlternatives() {
+        val routes = verifiedRoutes("100.91.0.2",listOf("10.0.1.2","10.0.1.2","8.8.8.8","127.0.0.1","100.91.0.2"))
+        assertEquals(listOf("100.91.0.2","10.0.1.2"), routes)
+    }
+
     @Test fun clipboardLimitCountsUtf8Bytes() {
         val half = "é".repeat(MAX_CLIP / 2)
         checkClipboard(half)

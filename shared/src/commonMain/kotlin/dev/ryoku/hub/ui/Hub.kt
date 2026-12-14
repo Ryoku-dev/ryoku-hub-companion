@@ -1,14 +1,26 @@
 package dev.ryoku.hub.ui
 
+import androidx.compose.ui.graphics.ImageBitmap
+
 enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Remote, Settings }
 enum class Design { Material, Lithic, Adwaita, Fluent }
 data class Computer(val id: String, val name: String)
+data class Exchange(val name: String, val uri: String? = null)
 data class Incoming(val id: String, val name: String, val bytes: Long)
+data class Vitals(
+    val cpu: Int, val history: List<Int>,
+    val memoryUsed: Long, val memoryTotal: Long,
+    val diskUsed: Long, val diskTotal: Long
+)
+
 data class Desktop(
     val name: String, val style: Design, val dark: Boolean, val accent: String,
     val files: Boolean, val clipboard: Boolean, val controls: Boolean,
     val volume: Int, val muted: Boolean, val battery: Int, val track: String,
-    val artist: String, val playing: Boolean, val inbox: List<Incoming>
+    val artist: String, val playing: Boolean, val inbox: List<Incoming>,
+    val hasPlayer: Boolean, val canLaunchTunes: Boolean,
+    val route: String, val vitals: Vitals?,
+    val wallpaper: ImageBitmap?, val revision: String
 )
 
 data class HubState(
@@ -26,6 +38,7 @@ data class HubState(
     val pairing: Boolean = false,
     val share: String? = null,
     val shareText: Boolean = false,
+    val recent: List<Exchange> = emptyList(),
     val progress: Float? = null,
     val notice: String? = null
 ) {
@@ -38,6 +51,7 @@ interface Actions : HubActions {
     fun scan()
     fun chooseCode()
     fun pickFiles()
+    fun openFile(uri: String)
 }
 
 interface HubActions {

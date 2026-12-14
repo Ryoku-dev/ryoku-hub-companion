@@ -1,12 +1,16 @@
 package dev.ryoku.hub.link
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -41,10 +45,42 @@ class LinkClient(context: Context) {
     }
 
     suspend fun status(peer: Peer): Status = io {
-        val data = store.bridge(peer).json("status")
+        var last: IOException? = null
+        for (host in store.addresses(peer)) {
+            try {
+                val data = store.bridge(peer, host).json("status")
+                val routes = data.optJSONArray("networks")
+                val advertised = routes?.let { list -> List(list.length()) { list.getJSONObject(it).optString("host") } }.orEmpty()
+                val status = snapshot(data, host)
+                store.connected(peer, host, advertised)
+                return@io status
+            } catch (error: LinkException) {
+                throw error
+            } catch (error: IOException) {
+                last = error
+            }
+        }
+        throw last ?: LinkException("Pair this computer again.")
+    }
+
+    private fun snapshot(data: JSONObject, host: String): Status {
         val inbox = data.optJSONArray("inbox")
-        Status(
+        return Status(
             name = data.getString("name"),
+            route = when {
+                host == "10.0.2.2" && Build.MODEL.contains("sdk", true) -> "Emulator"
+                networkKind(host) == "tailscale" -> "Tailscale"
+                else -> "LAN"
+            },
+            hasPlayer = data.optBoolean("hasPlayer",data.optString("nowPlaying").isNotBlank()),
+            canLaunchTunes = data.optBoolean("canLaunchTunes"),
+            preview = data.optBoolean("preview"),
+            wallpaper = data.optString("wallpaper"),
+            cpu = data.optInt("cpu",-1).coerceIn(-1,100),
+            memoryUsed = data.optLong("memoryUsed"),
+            memoryTotal = data.optLong("memoryTotal"),
+            diskUsed = data.optLong("diskUsed"),
+            diskTotal = data.optLong("diskTotal"),
             style = data.optString("style", "material"),
             dark = data.optBoolean("dark", true),
             accent = data.optString("accent"),
@@ -62,6 +98,29 @@ class LinkClient(context: Context) {
                 RemoteFile(row.getString("id"), safeName(row.getString("name")), row.getLong("size"))
             }
         )
+    }
+
+    suspend fun wallpaper(peer: Peer): ImageBitmap = io {
+        store.bridge(peer).request("wallpaper", "GET") { input, check ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(32768)
+            while (true) {
+                check()
+                val n = input.read(buffer)
+                if (n < 0) break
+                if (out.size() + n > 4 * 1024 * 1024) throw LinkException("Wallpaper is too large.")
+                out.write(buffer, 0, n)
+            }
+            val bytes = out.toByteArray()
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth !in 1..4096 || bounds.outHeight !in 1..4096 || bounds.outMimeType != "image/jpeg")
+                throw LinkException("Unable to display this wallpaper.")
+            bounds.inJustDecodeBounds = false
+            bounds.inSampleSize = (maxOf(bounds.outWidth,bounds.outHeight) / 1200).coerceAtLeast(1)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)?.asImageBitmap()
+                ?: throw LinkException("Unable to display this wallpaper.")
+        }
     }
 
     suspend fun clipboard(peer: Peer): String = io {
@@ -111,7 +170,7 @@ class LinkClient(context: Context) {
         } catch (_: JSONException) {
             throw LinkException("The computer sent an unreadable response.")
         } catch (_: IOException) {
-            throw LinkException("Check that both devices are on the same network and Hub is enabled.")
+            throw LinkException("Check that Hub is on and both devices share a LAN or Tailscale network.")
         }
     }
 }

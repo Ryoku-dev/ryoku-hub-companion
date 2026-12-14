@@ -42,6 +42,10 @@ if [[ "$device" == emulator-5574 ]]; then
     if [[ -z "$avd" ]]; then
         emu=("$ANDROID_HOME/emulator/emulator" -avd Ryoku_Hub -port 5574 -no-snapshot -no-audio
              -no-boot-anim -gpu host -feature -Vulkan -no-metrics "${flags[@]}")
+        if command -v glxinfo >/dev/null && ! glxinfo -B >/dev/null 2>&1; then
+            emu=(env __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1
+                __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json "${emu[@]}")
+        fi
         if systemctl --user show-environment >/dev/null 2>&1; then
             systemd-run --user --collect --unit=ryoku-hub-emulator -E ANDROID_HOME -E TMPDIR "${emu[@]}"
         else
@@ -60,20 +64,27 @@ done
 if [[ "$(adb shell getprop sys.boot_completed)" != 1 ]]; then echo "Emulator did not boot in time." >&2; exit 1; fi
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 if $desktop; then
-    state="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku-hub-emulator"
-    XDG_STATE_HOME="$state" "$RYOKU_HUB_BINARY" mobile serve --listen 127.0.0.1:47619 &
-    pid=$!
-    mobile() { XDG_STATE_HOME="$state" "$RYOKU_HUB_BINARY" mobile "$@"; }
-    for _ in {1..80}; do
-        kill -0 "$pid"
-        if mobile status | jq -e '.running' >/dev/null; then break; fi
-        sleep .1
-    done
-    mobile pair --host 10.0.2.2 | jq -ejr .uri | qrencode -l M -s 9 -m 4 -o - |
+    state=""
+    host="$(ryoku-hub mobile status 2>/dev/null | jq -r 'select(.running and (.pairing|not)) | .networks[]? | select(.kind=="lan") | .host' | head -1 || true)"
+    if [[ -n "$host" ]]; then
+        echo "Pairing with the running Ryoku Settings service on the LAN."
+    else
+        host=10.0.2.2
+        state="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku-hub-emulator"
+        RYOKU_MOBILE_STATE_DIR="$state" "$RYOKU_HUB_BINARY" mobile serve --listen 127.0.0.1:47619 &
+        pid=$!
+        for _ in {1..80}; do
+            kill -0 "$pid"
+            if RYOKU_MOBILE_STATE_DIR="$state" "$RYOKU_HUB_BINARY" mobile status | jq -e '.running' >/dev/null; then break; fi
+            sleep .1
+        done
+        echo "Pairing with the local preview. Closing the emulator stops this preview."
+    fi
+    RYOKU_MOBILE_STATE_DIR="$state" "$RYOKU_HUB_BINARY" mobile pair --host "$host" | jq -ejr .uri | qrencode -l M -s 9 -m 4 -o - |
         magick - -gravity center -background white -extent 1280x960+280+0 "PNG24:$camera/code.png"
-    echo "Scan within two minutes to pair with this computer. Ctrl+C stops sharing."
+    echo "Scan within two minutes to pair with this computer."
 fi
 adb shell am start -S -W dev.ryoku.hub/.MainActivity
 if $desktop; then
-    while kill -0 "$pid" 2>/dev/null && adb get-state >/dev/null 2>&1; do sleep 2; done
+    while adb get-state >/dev/null 2>&1; do sleep 2; done
 fi

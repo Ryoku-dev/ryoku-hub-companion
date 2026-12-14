@@ -30,11 +30,11 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                             direction * it / 9
                         }) togetherWith fadeOut(tween(duration/2))
                     }) { page ->
-                        val inset = if (page == Page.Welcome) Modifier else Modifier.statusBarsPadding()
+                        val inset = if (page == Page.Welcome || page == Page.Home) Modifier else Modifier.statusBarsPadding()
                             .then(if (page < Page.Home) Modifier.navigationBarsPadding() else Modifier)
                         Box(inset.fillMaxSize()) {
                             when (page) {
-                                Page.Welcome -> Welcome { a.open(Page.Appearance) }
+                                Page.Welcome -> Welcome(a)
                                 Page.Appearance -> Appearance(s,a)
                                 Page.Pair -> Pairing(s,a)
                                 Page.Scan -> Scanner(a,camera)
@@ -61,7 +61,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
             val title = if (s.shareText) "Copy to ${s.selected.name}?" else "Send to ${s.selected.name}?"
             val hint = when {
                 canSend == true -> s.share
-                s.desktop == null -> "Waiting for ${s.selected.name} on Wi-Fi…"
+                s.desktop == null -> "Waiting for ${s.selected.name} on LAN or Tailscale…"
                 else -> "Unlock your computer and allow sharing in Ryoku Settings → Phone."
             }
             AlertDialog(onDismissRequest = a::dismissShare, title = { Text(title) }, shape = form.shape(form.dialog),
@@ -115,7 +115,7 @@ private fun Navigation(s: HubState,a: Actions) {
                             Badge(Modifier.align(Alignment.TopEnd),containerColor = colors.primary) { Text(s.desktop.inbox.size.toString()) }
                         }
                     }
-                    Text(page.name,style = type.labelMedium,color = fg)
+                    Text(if (page == Page.Home) "Desktop" else page.name,style = type.labelMedium,color = fg)
                 }
             }
         }
