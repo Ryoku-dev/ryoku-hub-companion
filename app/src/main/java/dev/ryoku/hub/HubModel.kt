@@ -47,6 +47,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     internal val updater = HubUpdater(app,viewModelScope,client) { state = state.copy(release = it) }
     private var networkJob: Job? = null
     private var networkOrigin = Page.Settings
+    private var binderOrigin = Page.Home
 
     override fun kit(event: KitEvent) = tools.dispatch(event)
     override fun pad(event: PadEvent) = pointer.dispatch(event)
@@ -171,6 +172,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun quality(sharp: Boolean) { state = state.copy(sharp = sharp) }
 
     override fun open(page: Page) {
+        if (page == Page.Binder && state.page != Page.Binder) binderOrigin = state.page
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.Home) prefs.edit().putBoolean("started",true).apply()
         state = state.copy(page = page,onboarding = state.onboarding && (page < Page.Home || page == Page.Network), notice = null)
@@ -184,6 +186,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         open(when (state.page) {
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
             Page.Network -> networkOrigin
+            Page.Binder -> binderOrigin
             Page.About -> Page.Settings
             Page.Viewer -> Page.Mirror
             Page.Mirror, Page.Trackpad, Page.Desk -> Page.Remote

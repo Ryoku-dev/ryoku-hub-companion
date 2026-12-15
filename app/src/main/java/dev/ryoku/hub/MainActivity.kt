@@ -71,6 +71,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val actions = object : Actions, HubActions by model {
             @Composable
+            override fun Binder(back: () -> Unit) {
+                val peer = model.peer ?: return
+                key(peer.id) { dev.ryoku.hub.binder.BinderHost(model.client,peer,back) }
+            }
+
+            @Composable
             override fun Video(quality: String, modifier: androidx.compose.ui.Modifier,
                                size: (Int,Int) -> Unit, frame: () -> Unit, error: (String) -> Unit) {
                 val peer = model.peer ?: return

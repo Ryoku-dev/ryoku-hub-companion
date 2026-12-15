@@ -6,6 +6,7 @@ On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing,
 
 - **Remote** controls your desktop. **Desk mode** keeps the clock, music and system stats in view.
 - **Remote → Mirror screen** works in both directions. For desktop to phone, turn on **Share desktop** in Super+K, then approve a display for each session. **Trackpad & keyboard** adds control.
+- **Binder** shows your system card and shares it as a PNG or GIF. Turn on **Card Binder** in Super+K → Phone → Share to scan a friend’s card into the desktop collection.
 - **Kit** opens Ryoget downloads and Ryoni chats. **Music** opens your RyoTunes library.
 - **Settings → About** checks for signed updates from GitHub or a paired computer.
 

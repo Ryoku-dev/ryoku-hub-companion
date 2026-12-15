@@ -28,6 +28,7 @@ internal fun Kit(s: HubState, a: Actions) {
         Header("Kit") {
             if (desktop != null) Text(desktop.name,style = type.labelLarge, color = colors.onSurfaceVariant,
                 modifier = Modifier.widthIn(max = 130.dp),maxLines = 1,overflow = TextOverflow.Ellipsis)
+            Glyph(icons.CollectionsBookmark,"Binder") { a.open(Page.Binder) }
             Glyph(icons.Refresh,"Refresh") { if (enabled) a.kit(KitEvent.Refresh) else a.refresh() }
         }
         Sections(KitTab.entries.map { it.name },kit.tab.ordinal) { a.kit(KitEvent.Switch(KitTab.entries[it])) }
