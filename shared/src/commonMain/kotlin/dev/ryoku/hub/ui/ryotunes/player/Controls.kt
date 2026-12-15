@@ -97,26 +97,13 @@ private fun LiveBars(
     levels: StateFlow<FloatArray>, playing: Boolean, accent: Color, modifier: Modifier,
     progress: (() -> Float)? = null
 ) {
-    val smooth = remember { mutableStateOf(FloatArray(0), neverEqualPolicy()) }
-    LaunchedEffect(levels, playing) {
+    val audio = if (playing) levels.collectAsState() else null
+    val smooth = remember(audio) { mutableStateOf(FloatArray(0), neverEqualPolicy()) }
+    if (audio != null) LaunchedEffect(audio) {
         var last = 0L
-        while (true) {
-            withFrameMillis { now ->
-                val samples = if (playing) levels.value else null
-                val bars = smooth.value
-                val elapsed = (now - last).coerceIn(1, 60)
-                last = now
-                if (samples != null && samples.size != bars.size) smooth.value = samples.copyOf()
-                else {
-                    for (i in bars.indices) {
-                        val target = samples?.get(i) ?: 0f
-                        val tau = if (target > bars[i]) 32f else 96f
-                        bars[i] += (target - bars[i]) * (elapsed / tau).coerceAtMost(1f)
-                    }
-                    smooth.value = bars
-                }
-            }
-            if (!playing) { smooth.value = FloatArray(0); break }
+        while (true) withFrameMillis { now ->
+            smooth.value = smooth.value.followLevels(audio.value, now - last)
+            last = now
         }
     }
     val cap = if (form.style == Design.Lithic) StrokeCap.Butt else StrokeCap.Round

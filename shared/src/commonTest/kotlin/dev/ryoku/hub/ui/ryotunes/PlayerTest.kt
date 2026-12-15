@@ -3,6 +3,17 @@ package dev.ryoku.hub.ui
 import kotlin.test.*
 
 class PlayerTest {
+    @Test fun waveformAcceptsTheFirstAudioBufferAndReleasesPeaksGradually() {
+        val source = floatArrayOf(0f,1f)
+        val bars = floatArrayOf().followLevels(source,16)
+        assertContentEquals(source,bars)
+        bars.followLevels(floatArrayOf(1f,0f),16)
+        assertEquals(.5f,bars[0])
+        assertTrue(bars[1] in .8f.. .9f)
+        assertContentEquals(floatArrayOf(0f,1f),source)
+        assertTrue(bars.followLevels(floatArrayOf(),16).isEmpty())
+    }
+
     @Test fun predictsBetweenSamplesButNeverKeepsPlayingPastAStall() {
         val head = PlaybackHead()
         assertEquals(3000.0, head.frame(3000, 80, 1.5f))

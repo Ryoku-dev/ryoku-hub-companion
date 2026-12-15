@@ -52,3 +52,13 @@ internal fun playbackFraction(player: RyoPlayback, duration: Long, animate: Bool
     }
     return progress
 }
+
+internal fun FloatArray.followLevels(target: FloatArray, elapsedMs: Long): FloatArray {
+    if (size != target.size) return target.copyOf()
+    val delta = elapsedMs.coerceIn(1,60)
+    for (i in indices) {
+        val tau = if (target[i] > this[i]) 32f else 96f
+        this[i] += (target[i] - this[i]) * (delta / tau).coerceAtMost(1f)
+    }
+    return this
+}
