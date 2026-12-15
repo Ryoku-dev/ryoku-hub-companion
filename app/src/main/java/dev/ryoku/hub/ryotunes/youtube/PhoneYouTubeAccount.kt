@@ -36,6 +36,11 @@ internal class PhoneYouTubeAccount(
         private set
     override val desktop get() = hub.state.selected?.takeIf { hub.state.desktop?.music == true }
 
+    override val canOpenDesktop get() = hub.state.desktop?.controls == true
+    override fun openDesktop(computer: Computer) {
+        if (canOpenDesktop && computer == desktop) hub.control("openTunes")
+    }
+
     private val consent = activity.registerForActivityResult(StartIntentSenderForResult()) { result ->
         val data = result.data
         authorizing = false

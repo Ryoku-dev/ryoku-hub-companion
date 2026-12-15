@@ -29,6 +29,8 @@ interface YouTubeAccount {
     val message: String?
     val desktop: Computer?
     val google: GoogleAccess
+    val canOpenDesktop: Boolean
+    fun openDesktop(computer: Computer)
     fun restore()
     fun signIn()
     fun signOut()

@@ -16,6 +16,10 @@ import kotlinx.coroutines.launch
 data class DesktopSong(val entry: MusicItem, val playable: RyoTrack?)
 data class DesktopShelf(val items: List<DesktopSong>, val next: Int?)
 
+private fun DesktopShelf.youtubeSongs() = YouTubeLibrary(
+    songs = items.mapNotNull { it.playable }, next = next?.toString()
+)
+
 private class ShelfBrowser {
     var page by mutableStateOf(DesktopShelf(emptyList(),null))
     var loading by mutableStateOf(false)
@@ -70,6 +74,10 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
             if (likes.loading || lists.loading) CircularProgressIndicator(Modifier.padding(13.dp).size(22.dp),strokeWidth = 2.dp)
             else IconButton({ revision++ }) { Icon(icons.Refresh,"Sync desktop library") }
         }
+        if (likes.failed && lists.failed) {
+            Text("Check your music source and sign-in on ${pc.name}.",style = type.bodyMedium,color = colors.onSurfaceVariant)
+            if (a.youtubeAccount.canOpenDesktop) TextButton({ a.youtubeAccount.openDesktop(pc) }) { Text("Open RyoTunes on PC") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (kind in listOf(Shelf.Liked,Shelf.Playlists)) {
                 val source = if (kind == Shelf.Liked) likes else lists
@@ -101,6 +109,18 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
             if (playlist != null) IconButton({ playlist = null }) { Icon(icons.ChevronLeft,"All playlists") }
             Text(playlist?.title ?: if (kind == Shelf.Liked) "Liked songs" else "Playlists",
                 Modifier.weight(1f).padding(horizontal=6.dp),style=type.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+            if (playable.isNotEmpty() || current.page.next != null) {
+                val playlistId = playlist?.id
+                val first = current.page
+                IconButton({
+                    a.sheets.downloads = DownloadRequest(playable) {
+                        first.youtubeSongs().allSongs { offset ->
+                            library.shelf(pc,kind,playlistId,offset.toInt()).youtubeSongs()
+                        }
+                    }
+                    dismiss()
+                }) { Icon(icons.CloudDownload,"Download playable songs on this phone") }
+            }
             if (playable.isNotEmpty()) FilledTonalIconButton({ a.listen(playable); dismiss() }) {
                 Icon(icons.PlayArrow,"Play on phone")
             }

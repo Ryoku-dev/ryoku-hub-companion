@@ -66,7 +66,7 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
             return@Column
         }
         if (playlist == null && computer != null && useDesktop) {
-            Text("Using your desktop’s YouTube library. " + account.message.orEmpty(),
+            Text("Using your desktop library. " + account.message.orEmpty(),
                 Modifier.padding(horizontal = 18.dp,vertical = 6.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
         if (playlist == null) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
@@ -106,7 +106,7 @@ private fun LibraryRows(a: RyoSession,data: RyoLibrary,active: String?,computer:
                 (page.playlists + next.playlists).distinctBy { it.id },next.next)
         } catch (e: CancellationException) { throw e }
         catch (e: YouTubeLibraryDenied) { error = e.reason }
-        catch (_: Exception) { error = if (computer != null) "Check that RyoTunes is running on your desktop."
+        catch (_: Exception) { error = if (computer != null) "Open RyoTunes on ${computer.name}, select YouTube Music and sign in there. Then retry."
             else "Couldn’t load your YouTube library." }
         loading = false
     }
@@ -133,7 +133,11 @@ private fun LibraryRows(a: RyoSession,data: RyoLibrary,active: String?,computer:
                     loading -> CircularProgressIndicator(Modifier.size(28.dp),strokeWidth = 3.dp)
                     error != null -> {
                         Text(error.orEmpty(),color = colors.onSurfaceVariant)
-                        TextButton({ retry++ }) { Text("Retry") }
+                        Row {
+                            if (computer != null && a.youtubeAccount.canOpenDesktop)
+                                TextButton({ a.youtubeAccount.openDesktop(computer) }) { Text("Open RyoTunes on PC") }
+                            TextButton({ retry++ }) { Text("Retry") }
+                        }
                     }
                     page?.next != null -> TextButton({ cursor = page.next }) { Text("Show more") }
                 }
