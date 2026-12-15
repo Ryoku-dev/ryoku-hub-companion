@@ -44,25 +44,28 @@ internal fun youtubeLibrary(token: String,shelf: Shelf,playlist: String?,cursor:
         when (connection.responseCode) {
             200 -> return parseLibrary(connection.inputStream.bufferedReader().use { JSONObject(it.readText()) },
                 shelf == Shelf.Playlists && playlist == null)
-            401 -> throw YouTubeAccessExpired()
-            403 -> {
+            401,403 -> {
                 val body = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw libraryDenied(body)
+                throw libraryFailure(connection.responseCode,body)
             }
             else -> throw IOException("YouTube library unavailable")
         }
     } finally { connection.disconnect() }
 }
 
-internal fun libraryDenied(body: String): YouTubeLibraryDenied {
-    val reason = runCatching {
-        JSONObject(body).getJSONObject("error").getJSONArray("errors").getJSONObject(0).getString("reason")
-    }.getOrNull()
-    return YouTubeLibraryDenied(when (reason) {
-        "accessNotConfigured" -> "The YouTube Data API isn’t enabled for this build. Use your desktop library."
-        "quotaExceeded","dailyLimitExceeded" -> "YouTube’s daily request limit was reached. Try again tomorrow."
-        "youtubeSignupRequired" -> "Create a YouTube channel for this Google account first."
-        else -> "YouTube didn’t grant access. Sign out and allow read access when signing in again."
+internal fun libraryFailure(status: Int,body: String): Exception {
+    val error = runCatching { JSONObject(body).optJSONObject("error") }.getOrNull()
+    val reason = error?.optJSONArray("errors")?.optJSONObject(0)?.optString("reason")
+    val details = error?.optJSONArray("details")
+    val disabled = (0 until (details?.length() ?: 0)).any { details?.optJSONObject(it)?.optString("reason") == "SERVICE_DISABLED" }
+    return YouTubeLibraryDenied(when {
+        reason == "youtubeSignupRequired" -> "Create a YouTube channel for this Google account or switch accounts."
+        reason == "accessNotConfigured" || disabled -> "Ryoku Hub needs the YouTube Data API enabled in Google Cloud."
+        reason == "quotaExceeded" || reason == "dailyLimitExceeded" -> "YouTube’s daily request limit was reached. Try again tomorrow."
+        reason == "unsupportedSupervisedAccount" -> "This account doesn’t allow YouTube access. Switch accounts to continue."
+        reason == "insufficientPermissions" -> "Allow read access to your YouTube library when you choose your account."
+        status == 401 -> return YouTubeAccessExpired()
+        else -> "YouTube didn’t grant access to this library."
     })
 }
 

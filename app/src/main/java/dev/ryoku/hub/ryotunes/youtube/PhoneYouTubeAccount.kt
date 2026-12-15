@@ -1,6 +1,5 @@
 package dev.ryoku.hub.ryotunes.youtube
 
-import android.app.Activity
 import androidx.activity.ComponentActivity
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
@@ -19,6 +18,25 @@ import kotlinx.coroutines.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+private const val readLibrary = "https://www.googleapis.com/auth/youtube.readonly"
+
+internal fun libraryToken(token: String?,granted: List<String>) =
+    token?.takeIf { it.isNotBlank() && readLibrary in granted }
+
+internal fun signInFailure(status: Int?,detail: String?): Pair<GoogleAccess,String> {
+    val reason = detail.orEmpty().lowercase()
+    if (status == CommonStatusCodes.DEVELOPER_ERROR || "developer console is not set up" in reason ||
+        "not registered to use oauth" in reason) {
+        return GoogleAccess.Unregistered to "Google rejected this build’s OAuth setup. Ryoku needs to register the app and signing certificate."
+    }
+    return GoogleAccess.Available to when (status) {
+        CommonStatusCodes.CANCELED -> "Google sign-in didn’t finish. Choose an account and allow read access."
+        CommonStatusCodes.SIGN_IN_REQUIRED,CommonStatusCodes.INVALID_ACCOUNT -> "Add a Google account in Android Settings or choose another account."
+        CommonStatusCodes.NETWORK_ERROR,CommonStatusCodes.TIMEOUT -> "Check your connection and try again."
+        else -> "Google couldn’t sign you in. Try again." + (status?.let { " (Google error $it)" } ?: "")
+    }
+}
+
 internal class PhoneYouTubeAccount(
     private val activity: ComponentActivity, private val hub: HubModel
 ) : YouTubeAccount {
@@ -26,7 +44,7 @@ internal class PhoneYouTubeAccount(
     private val play by lazy { GoogleApiAvailability.getInstance() }
     private val prefs by lazy { activity.getSharedPreferences("youtube-access",0) }
     private var access: String? = null
-    override var signedIn by mutableStateOf(false)
+    override var session by mutableIntStateOf(0)
         private set
     override var authorizing by mutableStateOf(false)
         private set
@@ -44,8 +62,8 @@ internal class PhoneYouTubeAccount(
     private val consent = activity.registerForActivityResult(StartIntentSenderForResult()) { result ->
         val data = result.data
         authorizing = false
-        if (data == null) {
-            if (result.resultCode != Activity.RESULT_CANCELED) message = "Google didn’t return an account. Try again."
+        if (data == null || data.hasExtra(StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION)) {
+            message = if (data == null) "Google sign-in didn’t finish." else "Couldn’t open the Google account picker. Try again."
             return@registerForActivityResult
         }
         try {
@@ -69,7 +87,7 @@ internal class PhoneYouTubeAccount(
     }
 
     override fun restore() {
-        if (!authorizing && !signedIn && available() && prefs.getBoolean("linked",false)) authorize(false)
+        if (!authorizing && !signedIn && message == null && available() && prefs.getBoolean("linked",false)) authorize(false)
     }
 
     override fun signIn() {
@@ -85,7 +103,7 @@ internal class PhoneYouTubeAccount(
     }
 
     private fun request(chooseAccount: Boolean) = AuthorizationRequest.builder()
-        .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/youtube.readonly")))
+        .setRequestedScopes(listOf(Scope(readLibrary)))
         .setOptOutIncludingGrantedScopes(true)
         .apply { if (chooseAccount) setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT) }
         .build()
@@ -98,22 +116,29 @@ internal class PhoneYouTubeAccount(
                 val pending = result.pendingIntent
                 when {
                     !result.hasResolution() -> accept(result)
-                    !interactive || pending == null -> authorizing = false
+                    !interactive || pending == null -> {
+                        authorizing = false
+                        message = if (interactive) "Couldn’t open the Google account picker. Try again."
+                            else "Choose your Google account again to refresh access."
+                    }
                     else -> try {
                         consent.launch(IntentSenderRequest.Builder(pending).build())
                     } catch (error: RuntimeException) { failed(error) }
                 }
-            }.addOnFailureListener(::failed).addOnCanceledListener { authorizing = false }
+            }.addOnFailureListener(::failed).addOnCanceledListener {
+                authorizing = false
+                message = "Google sign-in didn’t finish."
+            }
         } catch (error: RuntimeException) { failed(error) }
     }
 
     private fun accept(result: AuthorizationResult) {
-        val token = result.accessToken?.takeIf { it.isNotBlank() }
+        val token = libraryToken(result.accessToken,result.grantedScopes)
         if (token == null) {
             message = "Allow read access to see your YouTube library."
         } else {
             access = token
-            signedIn = true
+            session++
             message = null
             prefs.edit().putBoolean("linked",true).apply()
         }
@@ -122,15 +147,10 @@ internal class PhoneYouTubeAccount(
 
     private fun failed(error: Exception) {
         authorizing = false
-        message = when ((error as? ApiException)?.statusCode) {
-            CommonStatusCodes.CANCELED -> null
-            CommonStatusCodes.DEVELOPER_ERROR -> {
-                google = GoogleAccess.Unregistered
-                "Google sign-in isn’t registered for this build."
-            }
-            CommonStatusCodes.NETWORK_ERROR -> "Check your connection and try again."
-            else -> "Google couldn’t sign you in. Try again or use your desktop library."
-        }
+        val status = (error as? ApiException)?.status
+        val (availability,reason) = signInFailure(status?.statusCode,status?.statusMessage)
+        google = availability
+        message = reason
     }
 
     private fun clear(token: String) = client.clearToken(ClearTokenRequest.builder().setToken(token).build())
@@ -138,7 +158,7 @@ internal class PhoneYouTubeAccount(
     override fun signOut() {
         val previous = access
         access = null
-        signedIn = false
+        session = 0
         message = null
         prefs.edit().remove("linked").apply()
         if (previous != null) clear(previous)
@@ -157,6 +177,8 @@ internal class PhoneYouTubeAccount(
             return authorizedLibrary(token,{ renew(it)?.also { next -> token = next } }) { value ->
                 runInterruptible(Dispatchers.IO) { youtubeLibrary(value,shelf,playlist,cursor) }
             }
+        } catch (error: ApiException) {
+            throw YouTubeLibraryDenied(signInFailure(error.statusCode,error.status.statusMessage).second)
         } catch (error: YouTubeAccessExpired) {
             if (token == access) {
                 signOut()
@@ -172,7 +194,7 @@ internal class PhoneYouTubeAccount(
         if (token != access) return null
         val result = client.authorize(request(false)).resultOrThrow()
         if (token != access || result.hasResolution()) return null
-        return result.accessToken?.takeIf { it.isNotBlank() }?.also { access = it }
+        return libraryToken(result.accessToken,result.grantedScopes)?.also { access = it }
     }
 }
 

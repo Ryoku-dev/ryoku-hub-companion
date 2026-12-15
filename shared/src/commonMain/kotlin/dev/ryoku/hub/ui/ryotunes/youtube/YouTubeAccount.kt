@@ -24,7 +24,8 @@ class YouTubeLibraryDenied(val reason: String) : Exception(reason)
 enum class GoogleAccess { Available, UpdateRequired, Missing, Unregistered }
 
 interface YouTubeAccount {
-    val signedIn: Boolean
+    val session: Int
+    val signedIn get() = session != 0
     val authorizing: Boolean
     val message: String?
     val desktop: Computer?

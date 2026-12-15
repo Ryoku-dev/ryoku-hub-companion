@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
@@ -18,10 +17,9 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
     val account = a.youtubeAccount
     LaunchedEffect(account) { account.restore() }
     val desktop = account.desktop
-    val useDesktop = !account.signedIn && account.google in listOf(GoogleAccess.Missing,GoogleAccess.Unregistered)
-    var computer by remember(desktop,useDesktop) { mutableStateOf(desktop.takeIf { useDesktop }) }
-    var playlist by remember(computer,account.signedIn) { mutableStateOf<YouTubeCard?>(null) }
-    var shelf by remember(computer,account.signedIn) { mutableStateOf(Shelf.Liked) }
+    var computer by remember(desktop) { mutableStateOf<Computer?>(null) }
+    var playlist by remember(computer,account.session) { mutableStateOf<YouTubeCard?>(null) }
+    var shelf by remember(computer,account.session) { mutableStateOf(Shelf.Liked) }
     fun back() {
         if (playlist != null) playlist = null else if (computer != null) computer = null else close()
     }
@@ -30,44 +28,46 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
         Column(Modifier.padding(horizontal = 18.dp)) {
             Header(playlist?.title ?: computer?.name ?: "YouTube account",::back) {
                 if (account.signedIn && playlist == null && computer == null) {
-                    TextButton(account::signOut) { Text("Sign out") }
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        if (account.authorizing) CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp),strokeWidth = 2.dp)
+                        else IconButton({ menu = true }) { Icon(icons.MoreVert,"Account options") }
+                        DropdownMenu(menu,{ menu = false }) {
+                            DropdownMenuItem({ Text("Switch account") },{ menu = false; account.signIn() })
+                            DropdownMenuItem({ Text("Sign out") },{ menu = false; account.signOut() })
+                        }
+                    }
                 }
             }
         }
         if (!account.signedIn && computer == null) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp,vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Icon(icons.LibraryMusic,null,Modifier.size(50.dp),tint = colors.primary)
-                Text("Your YouTube library",style = type.headlineMedium)
-                Text("Listen to your likes and playlists on this phone. RyoTunes only requests read access.",
-                    style = type.bodyLarge,color = colors.onSurfaceVariant)
-                if (account.google != GoogleAccess.Missing) Button(account::signIn,Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    enabled = !account.authorizing,shape = form.action) {
-                    if (account.authorizing) CircularProgressIndicator(Modifier.size(20.dp),strokeWidth = 2.dp)
-                    else Text(when (account.google) {
-                        GoogleAccess.UpdateRequired -> "Update Google Play services"
-                        GoogleAccess.Unregistered -> "Retry Google sign-in"
-                        else -> "Sign in to YouTube"
-                    })
+                Panel {
+                    Item(icons.AccountCircle,"On this phone","Give RyoTunes read access to your YouTube likes and playlists.")
+                    account.message?.let { Text(it,Modifier.padding(horizontal = 16.dp),style = type.bodyMedium,color = colors.onSurfaceVariant) }
+                    Button(account::signIn,Modifier.padding(16.dp).fillMaxWidth().heightIn(min = 50.dp),
+                        enabled = !account.authorizing,shape = form.action) {
+                        if (account.authorizing) CircularProgressIndicator(Modifier.size(20.dp),strokeWidth = 2.dp)
+                        else Text(when (account.google) {
+                            GoogleAccess.Missing -> "Check Play services again"
+                            GoogleAccess.UpdateRequired -> "Update Google Play services"
+                            GoogleAccess.Unregistered -> "Retry Google sign-in"
+                            GoogleAccess.Available -> "Sign in to YouTube"
+                        })
+                    }
                 }
-                account.message?.let { Text(it,style = type.bodyMedium,color = colors.onSurfaceVariant) }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("From Ryoku",style = type.titleLarge)
-                Text(if (desktop == null) "Connect a desktop with RyoTunes enabled in Super + K to listen to its YouTube tracks."
-                    else "Play the YouTube tracks in your desktop likes and playlists without signing in here.",
-                    style = type.bodyMedium,color = colors.onSurfaceVariant)
-                OutlinedButton({ if (desktop != null) computer = desktop else a.connectDevices() },
-                    Modifier.fillMaxWidth().heightIn(min = 50.dp),shape = form.action,enabled = !account.authorizing) {
-                    Icon(icons.Computer,null)
-                    Text(desktop?.let { "Use " + it.name } ?: "Connect a desktop",Modifier.padding(start = 9.dp),
-                        maxLines = 1,overflow = TextOverflow.Ellipsis)
+                Panel {
+                    Item(icons.Computer,desktop?.name ?: "Connect a desktop",
+                        if (desktop == null) "Pair with Ryoku and enable RyoTunes in Super + K."
+                        else "Browse the desktop library without signing in on this phone.",
+                        if (account.authorizing) null else { { if (desktop != null) computer = desktop else a.connectDevices() } })
                 }
             }
             return@Column
         }
-        if (playlist == null && computer != null && useDesktop) {
-            Text("Using your desktop library. " + account.message.orEmpty(),
-                Modifier.padding(horizontal = 18.dp,vertical = 6.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
+        if (computer == null) account.message?.let {
+            Text(it,Modifier.padding(horizontal = 18.dp,vertical = 6.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
         if (playlist == null) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +78,7 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
                 IconButton({ computer = desktop }) { Icon(icons.Computer,"Use desktop library") }
             }
         }
-        key(computer,account.signedIn) {
+        key(computer,account.session) {
             LibraryRows(a,data,active,computer,shelf,playlist) { playlist = it }
         }
     }
@@ -136,6 +136,8 @@ private fun LibraryRows(a: RyoSession,data: RyoLibrary,active: String?,computer:
                         Row {
                             if (computer != null && a.youtubeAccount.canOpenDesktop)
                                 TextButton({ a.youtubeAccount.openDesktop(computer) }) { Text("Open RyoTunes on PC") }
+                            if (computer == null)
+                                TextButton(a.youtubeAccount::signIn,enabled = !a.youtubeAccount.authorizing) { Text("Choose account") }
                             TextButton({ retry++ }) { Text("Retry") }
                         }
                     }

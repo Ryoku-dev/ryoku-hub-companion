@@ -31,6 +31,7 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
     var retry by remember { mutableIntStateOf(0) }
     val collection = history.lastOrNull()
     val home = !searching && collection == null
+    if (home) LaunchedEffect(a.youtubeAccount) { a.youtubeAccount.restore() }
     val section = when {
         home -> YouTubeSection.Home
         collection != null -> YouTubeSection.Collection
