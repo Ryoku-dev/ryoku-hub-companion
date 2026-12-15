@@ -55,6 +55,16 @@ class LinkTest {
         assertEquals("Shared file", safeName(".."))
     }
 
+    @Test fun sendingRequiresTheReviewedNameAndSize() {
+        val reviewed = UploadInfo("song.flac",4000)
+        reviewed.copy().validate(reviewed)
+        assertThrows(LinkException::class.java) { reviewed.copy(name="archive.zip").validate(reviewed) }
+        assertThrows(LinkException::class.java) { reviewed.copy(size=5000).validate(reviewed) }
+        assertThrows(LinkException::class.java) { reviewed.copy(size=MAX_FILE+1).validate(null) }
+        val unknown = reviewed.copy(size=-1)
+        unknown.validate(unknown)
+    }
+
     @Test fun streamedFileHasProgressEvenWhenProviderOmitsLength() {
         val source = ByteArray(200_000) { it.toByte() }
         val output = ByteArrayOutputStream()

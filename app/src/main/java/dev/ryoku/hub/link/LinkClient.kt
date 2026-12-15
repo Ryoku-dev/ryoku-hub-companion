@@ -180,8 +180,8 @@ class LinkClient(context: Context) {
         store.bridge(peer).json("control", JSONObject().put("action", action).put("value", value))
     }
 
-    suspend fun send(peer: Peer, uri: Uri, progress: Progress = { _, _ -> }): String = io {
-        store.bridge(peer).upload(app.contentResolver, uri, progress)
+    suspend fun send(peer: Peer, uri: Uri, progress: Progress = { _, _ -> }, expected: UploadInfo? = null): String = io {
+        store.bridge(peer).upload(app.contentResolver, uri, progress, expected)
     }
 
     suspend fun receive(peer: Peer, file: RemoteFile, progress: Progress = { _, _ -> }): Uri = io {

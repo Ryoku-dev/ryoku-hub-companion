@@ -5,10 +5,14 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.util.Size
+import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.drawable.Icon
 import dev.ryoku.hub.link.Peer
-import dev.ryoku.hub.link.safeName
+import dev.ryoku.hub.link.MAX_FILE
+import dev.ryoku.hub.link.uploadInfo
+import dev.ryoku.hub.ui.Outgoing
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -42,11 +46,21 @@ internal fun Uri.externalContent(context: Context): Boolean {
     return scheme == "content" && provider.isNotEmpty() && !provider.startsWith(context.packageName + ".")
 }
 
-internal suspend fun Uri.displayName(context: Context): String? = withContext(Dispatchers.IO) {
-    runCatching {
-        val key = OpenableColumns.DISPLAY_NAME
-        context.contentResolver.query(this@displayName,arrayOf(key),null,null,null)?.use {
-            if (it.moveToFirst()) it.getString(0)?.let(::safeName) else null
-        }
-    }.getOrNull()
+internal suspend fun Context.previewFiles(files: List<Uri>) = withContext(Dispatchers.IO) {
+    val edge = if (files.size == 1) 720 else 180
+    files.mapIndexed { index, uri ->
+        ensureActive()
+        val info = try { contentResolver.uploadInfo(uri) }
+            catch (_: Exception) { return@mapIndexed Outgoing("File ${index+1}",-1,issue = "Can’t read this file. Choose it again.") }
+        if (info.size > MAX_FILE) return@mapIndexed Outgoing(info.name,info.size,issue = "Over the 512 MB limit")
+        val thumbnail = if (index < 12) try {
+            val media = contentResolver.getType(uri)?.substringBefore('/')
+            if (media == "image" || media == "video")
+                contentResolver.loadThumbnail(uri,Size(edge,edge),null).asImageBitmap()
+            else null
+        } catch (_: Exception) { null }
+          catch (_: OutOfMemoryError) { null }
+        else null
+        Outgoing(info.name,info.size,thumbnail)
+    }
 }

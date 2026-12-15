@@ -49,12 +49,19 @@ private fun Uri.requireContent() {
     }
 }
 
-internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress: Progress): String {
+data class UploadInfo(val name: String, val size: Long) {
+    internal fun validate(expected: UploadInfo?) {
+        if (size >= 0) checkSize(size)
+        if (expected != null && this != expected) throw LinkException("The file changed. Choose it again to review it.")
+    }
+}
+
+internal fun ContentResolver.uploadInfo(uri: Uri): UploadInfo {
     uri.requireContent()
     var name = "Shared file"
     var size = -1L
     val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-    resolver.query(uri, columns, null, null, null)?.use { cursor ->
+    query(uri, columns, null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) {
             val n = cursor.getColumnIndex(columns[0])
             val s = cursor.getColumnIndex(columns[1])
@@ -62,7 +69,11 @@ internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress
             if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s).coerceAtLeast(-1)
         }
     }
-    if (size >= 0) checkSize(size)
+    return UploadInfo(name,size)
+}
+
+internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress: Progress, expected: UploadInfo?): String {
+    val (name,size) = resolver.uploadInfo(uri).apply { validate(expected) }
     return request("files?name=${Uri.encode(name)}", "POST", write = { connection, check ->
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/octet-stream")

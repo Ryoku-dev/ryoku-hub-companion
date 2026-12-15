@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         if (uri != null) model.decodeCode(uri)
     }
     private val files = registerForActivityResult(OpenMultipleDocuments()) { selection ->
-        if (selection.isNotEmpty()) model.send(selection)
+        if (selection.isNotEmpty()) model.offer(selection,null,external = false)
     }
 
     private val installPermission = registerForActivityResult(StartActivityForResult()) {

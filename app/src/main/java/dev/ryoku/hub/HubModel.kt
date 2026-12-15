@@ -31,6 +31,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var focused = false
     private var pending = emptyList<Uri>()
     private var pendingText: String? = null
+    private var externalShare = false
+    private var preparingShare: Job? = null
     internal val shareResult = Channel<String?>(Channel.CONFLATED)
     var state by mutableStateOf(HubState(
         design = prefs.getString("look",null).orEmpty().design(),
@@ -526,7 +528,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         }
     }
 
-    fun offer(files: List<Uri>, text: String?) {
+    fun offer(files: List<Uri>, text: String?, external: Boolean = true) {
         if (files.any { !it.externalContent(getApplication()) }) return notice("Choose files from the system picker.")
         if (state.progress != null || state.share != null) return notice("Finish the current transfer first.")
         pending = files
@@ -536,10 +538,11 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             pendingText != null -> pendingText?.take(160)
             else -> return notice("No text or files to send.")
         }
+        externalShare = external
         state = state.copy(share = description,shareText = pendingText != null,notice = null)
-        if (files.size == 1) viewModelScope.launch {
-            val name = files.first().displayName(getApplication())
-            if (name != null && pending === files) state = state.copy(share = name)
+        if (files.isNotEmpty()) preparingShare = viewModelScope.launch {
+            val previews = getApplication<Application>().previewFiles(files)
+            if (pending === files) state = state.copy(outgoing = previews)
         }
         if (state.ready && state.selected == null && !state.onboarding) open(Page.Pair)
     }
@@ -547,12 +550,12 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun confirmShare() {
         val text = pendingText
         val files = pending
-        if (text == null && files.isEmpty()) return
+        if (!state.shareReady || text == null && files.size != state.outgoing.size) return
         transfer { p,progress ->
             val message = if (text != null) {
                 client.setClipboard(p,text)
                 "Copied to ${p.name}"
-            } else sendFiles(p,files,progress,true)
+            } else sendFiles(p,files,progress)
             finishShare(message)
             message
         }
@@ -561,10 +564,11 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun dismissShare() { if (state.progress == null) finishShare(null) }
 
     private fun finishShare(message: String?) {
+        preparingShare?.cancel()
         pending = emptyList()
         pendingText = null
-        state = state.copy(share = null,shareText = false)
-        shareResult.trySend(message)
+        state = state.copy(share = null,shareText = false,outgoing = emptyList())
+        if (externalShare) shareResult.trySend(message)
     }
 
     private fun transfer(block: suspend (Peer,(Long,Long) -> Unit) -> String) {
@@ -606,17 +610,16 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     fun noViewer() = notice("Open this file from Downloads → Ryoku Hub.")
 
-    fun send(files: List<Uri>) = transfer { p,progress -> sendFiles(p,files,progress,false) }
-
-    private suspend fun sendFiles(p: Peer, files: List<Uri>, progress: Progress, shared: Boolean): String {
+    private suspend fun sendFiles(p: Peer, files: List<Uri>, progress: Progress): String {
         var name = ""
         for ((index,uri) in files.withIndex()) {
             state = state.copy(transferLabel = if (files.size > 1) "Sending ${index + 1} of ${files.size}" else "Sending file",progress = -1f)
-            name = client.send(p,uri,progress)
+            val preview = state.outgoing.first()
+            name = client.send(p,uri,progress,UploadInfo(preview.name,preview.bytes))
             rememberFile(Exchange(name))
-            if (shared && index < files.lastIndex) {
+            if (index < files.lastIndex) {
                 pending = files.drop(index + 1)
-                state = state.copy(share = "${pending.size} remaining")
+                state = state.copy(share = "${pending.size} remaining",outgoing = state.outgoing.drop(1))
             }
         }
         return if (files.size == 1) "Sent $name to ${p.name}" else "Sent ${files.size} files to ${p.name}"

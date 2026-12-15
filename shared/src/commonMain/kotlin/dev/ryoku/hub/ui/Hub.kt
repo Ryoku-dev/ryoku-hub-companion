@@ -63,6 +63,7 @@ data class HubState(
     val pairing: Boolean = false,
     val share: String? = null,
     val shareText: Boolean = false,
+    val outgoing: List<Outgoing> = emptyList(),
     val recent: List<Exchange> = emptyList(),
     val transferLabel: String? = null,
     val progress: Float? = null,
