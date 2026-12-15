@@ -21,3 +21,18 @@ for action in LIBRARY RYOTUNES; do
         exit 1
     fi
 done
+
+# A stale Pause can arrive after Android has discarded the player.
+if device_shell run-as "$package" true 2>/dev/null &&
+        ! device_shell dumpsys media_session | grep -F "package=$package" >/dev/null; then
+    pid=$(device_shell pidof "$package")
+    player="$package/.ryotunes.playback.RyoPlaybackService"
+    device_shell run-as "$package" am start-foreground-service --user "$(device_shell am get-current-user)" \
+        -n "$player" -a "$package.ryotunes.widget.Pause"
+    sleep 1
+    if [[ "$(device_shell pidof "$package")" != "$pid" ]] ||
+            device_shell dumpsys activity services "$player" | grep -F 'isForeground=true' >/dev/null; then
+        echo "Stale Pause crashed Hub or left its playback service running" >&2
+        exit 1
+    fi
+fi

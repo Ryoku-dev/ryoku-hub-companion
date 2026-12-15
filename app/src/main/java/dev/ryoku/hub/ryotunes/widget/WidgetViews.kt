@@ -20,7 +20,7 @@ internal fun widgetViews(context: Context, options: Bundle, state: WidgetState, 
     val action = if (state.primary == null) "dev.ryoku.hub.LIBRARY" else "dev.ryoku.hub.RYOTUNES"
     val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java).setAction(action),
         PendingIntent.FLAG_IMMUTABLE)
-    fun transport(command: WidgetAction) = PendingIntent.getService(context, command.ordinal,
+    fun transport(command: WidgetAction) = PendingIntent.getForegroundService(context, command.ordinal,
         Intent(context, RyoPlaybackService::class.java).setAction(command.action), PendingIntent.FLAG_IMMUTABLE)
 
     val primary = state.primary?.let(::transport) ?: open

@@ -1,5 +1,8 @@
 package dev.ryoku.hub.ryotunes.playback
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
@@ -19,10 +22,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import dev.ryoku.hub.MainActivity
+import dev.ryoku.hub.R
 import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.music.TunePlayer
 import dev.ryoku.hub.ryotunes.HubApp
@@ -83,12 +88,28 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         else -> local.createMediaSource(item())
     }
 
+    private fun showWidgetStartup() {
+        val channel = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
+        val name = getString(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_NAME_RESOURCE_ID)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(channel, name, NotificationManager.IMPORTANCE_LOW))
+        val notice = Notification.Builder(this, channel)
+            .setContentTitle(getString(R.string.ryotunes))
+            .setSmallIcon(R.drawable.ryo_widget_meter)
+            .setOnlyAlertOnce(true)
+            .build()
+        startForeground(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID, notice)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val result = super.onStartCommand(intent, flags, startId)
         val action = WidgetAction.entries.firstOrNull { it.action == intent?.action } ?: return result
+        // Android requires foreground promotion even when the saved queue has disappeared.
+        val starting = !isPlaybackOngoing
+        if (starting) showWidgetStartup()
         scope.launch {
-            restored.join()
             try {
+                restored.join()
                 if (!state.value.widgetState().accepts(action)) return@launch
                 played = (application as HubApp).collection::played
                 when (action) {
@@ -102,7 +123,10 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
             } catch (_: RuntimeException) {
                 state.update { it.copy(error = "Couldn’t start playback. Try another song.") }
             } finally {
-                if (engine == null) stopSelfResult(startId)
+                if (starting && !isPlaybackOngoing && engine?.playWhenReady != true) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelfResult(startId)
+                }
             }
         }
         return START_NOT_STICKY
