@@ -1,0 +1,89 @@
+package dev.ryoku.hub.ryotunes.library
+
+import dev.ryoku.hub.ryotunes.playback.playable
+import dev.ryoku.hub.ryotunes.playback.toRyoTrack
+import dev.ryoku.hub.ryotunes.playback.toTrackJson
+import dev.ryoku.hub.ui.RyoLibrary
+import dev.ryoku.hub.ui.RyoPlaylist
+import dev.ryoku.hub.ui.RyoTrack
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+internal data class LibraryRecords(
+    val likes: Set<String> = emptySet(),
+    val playlists: List<RyoPlaylist> = emptyList(),
+    val recent: List<String> = emptyList(),
+    val plays: Map<String, Int> = emptyMap(),
+    val online: List<RyoTrack> = emptyList()
+) {
+    fun like(id: String) = copy(likes = if (id in likes) likes - id else likes + id)
+
+    fun played(id: String) = copy(
+        recent = (listOf(id) + (recent - id)).take(100),
+        plays = plays + (id to (plays.getOrDefault(id, 0) + 1))
+    )
+
+    fun create(name: String, ids: List<String>): LibraryRecords {
+        if (name.isBlank()) return this
+        val playlist = RyoPlaylist(UUID.randomUUID().toString(), name.trim(), ids.distinct())
+        return copy(playlists = playlists + playlist)
+    }
+
+    fun edit(id: String, change: RyoPlaylist.() -> RyoPlaylist?) =
+        copy(playlists = playlists.mapNotNull { if (it.id == id) it.change() else it })
+
+    fun remember(tracks: List<RyoTrack>): LibraryRecords {
+        val streams = tracks.filter { it.online && it.playable() }
+        if (streams.isEmpty() && online.isEmpty()) return this
+        val saved = likes + plays.keys + playlists.flatMap { it.tracks }
+        return copy(online = (streams + online).distinctBy { it.id }.filter { it.id in saved })
+    }
+
+    fun publish(previous: RyoLibrary, local: List<RyoTrack>): RyoLibrary {
+        val tracks = local + online
+        val available = tracks.mapTo(HashSet()) { it.id }
+        return previous.copy(
+            tracks = tracks,
+            likes = likes.intersect(available),
+            playlists = playlists.map { it.copy(tracks = it.tracks.filter(available::contains)) },
+            recent = recent.filter(available::contains),
+            plays = plays.filterKeys(available::contains),
+            loading = false
+        )
+    }
+
+    fun encode(): String = JSONObject()
+        .put("likes", JSONArray(likes))
+        .put("recent", JSONArray(recent))
+        .put("plays", JSONObject(plays))
+        .put("playlists", JSONArray(playlists.map {
+            JSONObject().put("id", it.id).put("name", it.name).put("tracks", JSONArray(it.tracks))
+        }))
+        .put("online", JSONArray(online.map(RyoTrack::toTrackJson))).toString()
+
+    companion object {
+        fun decode(value: String?): LibraryRecords {
+            if (value.isNullOrEmpty()) return LibraryRecords()
+            val json = JSONObject(value)
+            val plays = json.optJSONObject("plays") ?: JSONObject()
+            return LibraryRecords(
+                json.strings("likes").toSet(),
+                json.objects("playlists").map {
+                    RyoPlaylist(it.getString("id"), it.getString("name"), it.strings("tracks"))
+                },
+                json.strings("recent"),
+                plays.keys().asSequence().associateWith(plays::getInt),
+                json.objects("online").map(JSONObject::toRyoTrack).filter { it.online && it.playable() }
+            )
+        }
+
+        private fun JSONObject.strings(key: String) = (optJSONArray(key) ?: JSONArray()).let {
+            List(it.length(), it::getString)
+        }
+
+        private fun JSONObject.objects(key: String) = (optJSONArray(key) ?: JSONArray()).let {
+            List(it.length(), it::getJSONObject)
+        }
+    }
+}

@@ -98,7 +98,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         pointer.update(peer,foreground && d?.input == true &&
             (state.page == Page.Trackpad || (state.page == Page.Viewer && d.screen)))
         if (d == null) updater.update(null,null)
-        library.update(peer,foreground && state.page == Page.Music && state.desktop != null,
+        library.update(peer,foreground && state.page == Page.DesktopMusic && state.desktop != null,
             state.desktop?.music == true)
         val p = peer
         val current = if (p != null && d != null && d.music && d.track.isNotEmpty())
@@ -126,10 +126,11 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             try { peers = client.peers() } catch (e: LinkException) { notice(e.message) }
             val selected = peers.find { it.id == target } ?: peers.find { it.id == prefs.getString("selected",null) } ?: peers.firstOrNull()
             val initial = peers.isEmpty() && !prefs.getBoolean("started",false)
-            state = state.copy(ready = true,page = if (initial) Page.Welcome else Page.Home,
-                onboarding = initial,computers = peers.map { it.entry() })
+            val standalone = peers.isEmpty() && prefs.getBoolean("listen",false)
+            state = state.copy(ready = true,page = if (standalone) Page.RyoTunes else if (initial) Page.Welcome else Page.Home,
+                onboarding = initial && !standalone,computers = peers.map { it.entry() })
             choose(selected)
-            destination?.let { if (selected != null) open(it) }
+            destination?.let { if (selected != null || it == Page.RyoTunes) open(it) }
             if (photo.ready && selected != null && photo.owner == selected.id) cameraResult(true)
             viewModelScope.launch { publishComputers(app,peers) }
             viewModelScope.launch(Dispatchers.IO) {
@@ -179,6 +180,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (page!=Page.Ryoni) reviewTarget=null
         if (page == Page.Binder && state.page != Page.Binder) binderOrigin = state.page
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
+        if (page == Page.RyoTunes && state.selected == null) prefs.edit().putBoolean("listen",true).apply()
         if (page == Page.Home) prefs.edit().putBoolean("started",true).apply()
         state = state.copy(page = page,onboarding = state.onboarding && (page < Page.Home || page == Page.Network), notice = null)
         updateSections()
@@ -187,14 +189,14 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun back() {
         if (state.pairing) return
         if (state.page == Page.Kit && state.kit.bot != null) return kit(KitEvent.Back)
-        if (state.page == Page.Music && state.music.playlist != null) return music(MusicEvent.Back)
+        if (state.page == Page.DesktopMusic && state.music.playlist != null) return music(MusicEvent.Back)
         open(when (state.page) {
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
             Page.Network -> networkOrigin
             Page.Binder -> binderOrigin
             Page.About -> Page.Settings
             Page.Viewer -> Page.Mirror
-            Page.Mirror, Page.Trackpad, Page.Desk -> Page.Remote
+            Page.Mirror, Page.Trackpad, Page.Desk, Page.DesktopMusic -> Page.Remote
             Page.Scan -> Page.Pair
             Page.Pair -> if (state.onboarding) Page.Welcome else Page.Home
             else -> Page.Home
@@ -380,7 +382,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         target = id
         if (!state.ready) return
         if (id != null && peers.any { it.id == id } && id != peer?.id) select(id)
-        if (peer != null) open(page)
+        if (peer != null || page == Page.RyoTunes) open(page)
         refresh()
     }
 
@@ -507,6 +509,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 val track = Track(song.title,song.artist,song.positionMs)
                 client.cacheSong(p,RemoteFile(id,file.name,file.bytes,track),audio,progress)
                 if (!foreground) throw LinkException("Return to Hub and tap Play to switch devices.")
+                (app as dev.ryoku.hub.ryotunes.HubApp).player.stop()
                 TunePlayer.start(app,audio,song.title,song.artist,p.id,id,song.positionMs)
                 started = true
                 "Switching to this phone…"

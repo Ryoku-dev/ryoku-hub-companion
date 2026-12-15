@@ -19,7 +19,8 @@ import kotlinx.coroutines.withContext
 internal suspend fun publishComputers(context: Context, computers: List<Peer>) = withContext(Dispatchers.IO) {
     val shortcuts = context.getSystemService(ShortcutManager::class.java)
     try {
-        val visible = computers.take(shortcuts.maxShortcutCountPerActivity)
+        val slots = (shortcuts.maxShortcutCountPerActivity - shortcuts.manifestShortcuts.size).coerceAtLeast(0)
+        val visible = computers.take(slots)
         val ids = visible.map { it.id }
         val existing = shortcuts.dynamicShortcuts
         if (existing.sortedBy { it.rank }.map { it.id to it.shortLabel.toString() } ==

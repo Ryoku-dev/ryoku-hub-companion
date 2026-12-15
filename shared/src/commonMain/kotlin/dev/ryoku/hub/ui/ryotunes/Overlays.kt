@@ -1,0 +1,168 @@
+package dev.ryoku.hub.ui
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun RyoBar(a: RyoSession) {
+    val player by a.playback.collectAsState()
+    RyoMiniPlayer(player,a)
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun RyoOverlays(a: RyoSession) {
+    val ui = a.sheets
+    val data by a.library.collectAsState()
+    LaunchedEffect(ui.expanded) { if (ui.expanded && data.tracks.isEmpty() && !data.loading) a.refresh() }
+    BackHandler(ui.expanded,a::closePlayer)
+    AnimatedVisibility(ui.expanded,
+        enter = slideInVertically(spring(.88f,420f)) { it } + fadeIn(),
+        exit = slideOutVertically(tween(form.duration,easing = form.curve)) { it } + fadeOut()) {
+        val player by a.playback.collectAsState()
+        val empty = player.current == null
+        LaunchedEffect(empty) {
+            if (empty) {
+                delay(1600)
+                if (a.playback.value.current == null) a.closePlayer()
+            }
+        }
+        Surface(Modifier.fillMaxSize(),color = colors.background) {
+            Box(contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 820.dp).fillMaxSize()) {
+                    RyoNowPlaying(player,data,a,a.levels,data.lyricsRevision)
+                }
+            }
+        }
+    }
+    ui.menu?.let { TrackMenu(it, data, a) }
+    if (ui.naming) NameList(a)
+    else ui.adding?.let { PickList(it,data,a) }
+    val message = data.error ?: ui.message
+    if (message != null) {
+        fun dismiss() { if (data.error != null) a.dismissError() else ui.message = null }
+        LaunchedEffect(message) { delay(3500); dismiss() }
+        Snackbar(Modifier.statusBarsPadding().padding(16.dp).widthIn(max = 540.dp),shape = form.panel,
+            dismissAction = { IconButton(::dismiss) { Icon(icons.Close,"Dismiss") } }) { Text(message) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicSheet(dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = form.shape(form.dialog), containerColor = colors.surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),content = content)
+    }
+}
+
+@Composable
+private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession) {
+    val ui = a.sheets
+    var info by remember { mutableStateOf(false) }
+    val liked = track.id in data.likes
+    MusicSheet({ ui.menu = null }) {
+        Row(Modifier.padding(start = 16.dp,end = 8.dp,bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            RyoCover(track,a,Modifier.size(64.dp).clip(form.panel))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(track.title, style = type.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(track.byline(),style = type.bodyMedium,color = colors.onSurfaceVariant)
+            }
+            IconButton({ a.like(track) }) {
+                Icon(if (liked) androidx.compose.material.icons.Icons.Filled.Favorite else icons.FavoriteBorder,
+                    if (liked) "Unlike" else "Like",tint = if (liked) colors.primary else colors.onSurface)
+            }
+        }
+        HorizontalDivider(color = colors.outlineVariant)
+        Item(icons.QueuePlayNext,"Play next",action = {
+            a.enqueue(listOf(track),true)
+            ui.message = "Playing next"
+            ui.menu = null
+        }) {}
+        Item(Icons.AutoMirrored.Outlined.QueueMusic,"Add to queue",action = {
+            a.enqueue(listOf(track))
+            ui.message = "Added to queue"
+            ui.menu = null
+        }) {}
+        Item(icons.LibraryAdd,"Add to playlist",action = { ui.menu = null; ui.adding = listOf(track) }) {}
+        ui.playlist?.let { list ->
+            Item(icons.RemoveCircleOutline,"Remove from ${list.name}",action = {
+                a.remove(list.id,track.id)
+                ui.menu = null
+            }) {}
+        }
+        if (!track.radio) Item(icons.Lyrics,"Import lyrics","LRC or plain text",{
+            ui.menu = null
+            a.importLyrics(track)
+        }) {}
+        Item(icons.Info,"Track details",action = { info = !info }) {
+            Icon(if (info) icons.ExpandLess else icons.ExpandMore,null)
+        }
+        AnimatedVisibility(info) {
+            val source = when { track.radio -> "Radio Browser"; track.online -> "Audius"; else -> "This phone" }
+            Text(listOf(source,track.album,track.genre,track.year.takeIf { it > 0 }?.toString().orEmpty(),
+                if (track.durationMs > 0) ryoTime(track.durationMs) else "",track.folder,
+                data.plays[track.id]?.let { "Played $it times" }.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  "),
+                Modifier.padding(horizontal = 24.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun NameList(a: RyoSession) {
+    val ui = a.sheets
+    val list = ui.editing
+    var name by remember { mutableStateOf(list?.name.orEmpty()) }
+    val focus = remember { FocusRequester() }
+    fun close() {
+        ui.naming = false
+        ui.editing = null
+        ui.adding = null
+    }
+    AlertDialog(onDismissRequest = ::close,shape = form.shape(form.dialog),
+        title = { Text(if (list == null) "New playlist" else "Rename playlist") },
+        text = { LaunchedEffect(Unit) { focus.requestFocus() }
+            OutlinedTextField(name,{ name = it.take(90) },Modifier.focusRequester(focus),singleLine = true,shape = form.panel,
+            label = { Text("Playlist name") }) },
+        confirmButton = { Button({
+            if (list == null) a.create(name.trim(),ui.adding.orEmpty()) else a.rename(list.id,name.trim())
+            ui.message = if (list == null) "Created ${name.trim()}" else "Playlist renamed"
+            close()
+        },enabled = name.isNotBlank(),shape = form.action) { Text(if (list == null) "Create" else "Save") } },
+        dismissButton = { TextButton(::close) { Text("Cancel") } })
+}
+
+@Composable
+private fun PickList(tracks: List<RyoTrack>, data: RyoLibrary, a: RyoSession) {
+    val ui = a.sheets
+    MusicSheet({ ui.adding = null }) {
+        Text("Add to playlist",Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
+        Item(icons.Add,"New playlist",action = { ui.naming = true })
+        data.playlists.forEach { list ->
+            val already = tracks.all { it.id in list.tracks }
+            Item(icons.LibraryMusic,list.name,if (already) "Already added" else songCount(list.tracks.size),
+                if (already) null else ({
+                    a.add(list.id,tracks)
+                    ui.message = "Added to ${list.name}"
+                    ui.adding = null
+                }))
+        }
+    }
+}

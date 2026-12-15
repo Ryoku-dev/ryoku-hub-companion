@@ -1,0 +1,67 @@
+package dev.ryoku.hub.ui
+
+import androidx.compose.ui.graphics.ImageBitmap
+
+data class RyoTrack(
+    val id: String, val uri: String, val title: String, val artist: String = "",
+    val album: String = "", val albumId: String = "", val art: String = "",
+    val durationMs: Long = 0, val added: Long = 0, val trackNumber: Int = 0,
+    val genre: String = "", val folder: String = "", val year: Int = 0,
+    val radio: Boolean = false
+) {
+    val online get() = radio || id.startsWith("audius:")
+}
+
+data class RyoPlaylist(val id: String, val name: String, val tracks: List<String>)
+
+data class RyoLibrary(
+    val tracks: List<RyoTrack> = emptyList(),
+    val likes: Set<String> = emptySet(),
+    val playlists: List<RyoPlaylist> = emptyList(),
+    val recent: List<String> = emptyList(),
+    val plays: Map<String,Int> = emptyMap(),
+    val lyricsRevision: Int = 0,
+    val loading: Boolean = false, val error: String? = null
+)
+
+data class RyoLine(val text: String, val timeMs: Long? = null)
+enum class RyoRepeat { Off, All, One }
+
+data class RyoPlayback(
+    val queue: List<RyoTrack> = emptyList(), val index: Int = 0,
+    val playing: Boolean = false, val loading: Boolean = false,
+    val positionMs: Long = 0, val durationMs: Long = 0,
+    val repeat: RyoRepeat = RyoRepeat.Off, val shuffle: Boolean = false,
+    val speed: Float = 1f, val sleepMinutes: Int = 0,
+    val error: String? = null
+) {
+    val current get() = queue.getOrNull(index)
+}
+
+interface RyoControls {
+    fun play(tracks: List<RyoTrack>, index: Int = 0, shuffle: Boolean = false)
+    fun toggle()
+    fun next()
+    fun previous()
+    fun seek(positionMs: Long)
+    fun jump(index: Int)
+    fun enqueue(tracks: List<RyoTrack>, next: Boolean = false)
+    fun remove(index: Int)
+    fun move(from: Int, to: Int)
+    fun shuffle()
+    fun repeat()
+    fun speed(value: Float)
+    fun sleep(minutes: Int)
+    fun stop()
+    fun clearError()
+}
+
+interface RyoActions : RyoControls {
+    suspend fun artwork(track: RyoTrack, size: Int): ImageBitmap?
+    suspend fun lyrics(track: RyoTrack): List<RyoLine>
+    fun importLyrics(track: RyoTrack)
+    fun like(track: RyoTrack)
+    fun options(track: RyoTrack)
+    fun showPlayer()
+    fun closePlayer()
+}

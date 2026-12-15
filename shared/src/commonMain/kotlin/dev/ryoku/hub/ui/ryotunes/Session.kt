@@ -1,0 +1,39 @@
+package dev.ryoku.hub.ui
+
+import androidx.compose.runtime.*
+import kotlinx.coroutines.flow.StateFlow
+
+enum class RyoSource { Audius, Radio }
+class RyoSheets {
+    var expanded by mutableStateOf(false)
+    internal var menu by mutableStateOf<RyoTrack?>(null)
+    internal var playlist by mutableStateOf<RyoPlaylist?>(null)
+    internal var editing by mutableStateOf<RyoPlaylist?>(null)
+    internal var naming by mutableStateOf(false)
+    internal var adding by mutableStateOf<List<RyoTrack>?>(null)
+    var message by mutableStateOf<String?>(null)
+}
+
+interface RyoSession : RyoActions {
+    val sheets: RyoSheets
+    val access: Boolean
+    val library: StateFlow<RyoLibrary>
+    val playback: StateFlow<RyoPlayback>
+    val levels: StateFlow<FloatArray>
+    fun refresh()
+    fun allowMusic()
+    fun pickMusic()
+    fun create(name: String, tracks: List<RyoTrack>)
+    fun rename(id: String, name: String)
+    fun delete(id: String)
+    fun add(id: String, tracks: List<RyoTrack>)
+    fun remove(id: String, trackId: String)
+    fun dismissError()
+    suspend fun browse(source: RyoSource, query: String): List<RyoTrack>
+    override fun showPlayer() { sheets.expanded = true }
+    override fun closePlayer() { sheets.expanded = false }
+    override fun options(track: RyoTrack) {
+        sheets.playlist = null
+        sheets.menu = track
+    }
+}

@@ -1,0 +1,38 @@
+package dev.ryoku.hub.ui
+
+import kotlin.test.*
+
+class IndexTest {
+    private val first = RyoTrack("1","content://a","Sunday","Hana","Rain","A",trackNumber = 1,added = 2)
+    private val second = first.copy(id = "2",title = "April",trackNumber = 2,added = 3)
+    private val other = first.copy(id = "3",artist = "Rin",albumId = "B",folder = "Music/Acoustic")
+    private val live = RyoTrack("radio:4","https://example.org","Radio",radio = true)
+    private val data = RyoLibrary(listOf(second,first,other,live),likes = setOf("radio:4","2"),
+        playlists = listOf(RyoPlaylist("p","Mix",listOf("1","radio:4","unknown","2"))),
+        recent = listOf("radio:4","1","2"),plays = mapOf("1" to 7,"radio:4" to 2))
+
+    @Test fun deviceGroupsExcludeStreamsAndKeepAlbumIdentityAndTrackOrder() {
+        val index = RyoIndex(data)
+        assertEquals(3,index.local.size)
+        assertEquals(2,index.albums.size)
+        assertEquals(listOf(first,second),index.albums.single { it.id == "A" }.songs)
+        assertEquals(listOf(first,live,second),index.playlists.single().songs)
+        assertEquals(live,index.recent.first())
+        assertEquals(first,index.top.first())
+        assertTrue(live in index.liked)
+        assertEquals(second,index.newest.first())
+    }
+
+    @Test fun termsMaySpanTagsAndSortingDoesNotChangePlaybackSource() {
+        assertEquals(listOf(first),data.tracks.results("HANA sun",RyoOrder.Title))
+        assertEquals(listOf(other),data.tracks.results("acoustic",RyoOrder.Latest))
+        assertEquals(listOf(second,first),data.tracks.results("rain hana",RyoOrder.Title))
+        assertEquals("1:01:02",ryoTime(3_662_000))
+        assertEquals("0:00",ryoTime(-100))
+    }
+
+    @Test fun musicTabBelongsToThisPhone() {
+        assertTrue(Page.RyoTunes in Page.Home..Page.Kit)
+        assertFalse(Page.DesktopMusic in Page.Home..Page.Kit)
+    }
+}

@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Music(s: HubState, a: Actions) {
+internal fun DesktopMusic(s: HubState, a: Actions) {
     val d = s.desktop
     val m = s.music
     val list = rememberLazyListState()
@@ -33,11 +33,13 @@ internal fun Music(s: HubState, a: Actions) {
             item("masthead") {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Control", a::back)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("RyoTunes", Modifier.semantics { heading() }, style = type.headlineLarge)
+                        Text("Desktop music", Modifier.semantics { heading() }, style = type.titleLarge)
                         if (d != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(icons.Computer, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-                            Text(d.name, Modifier.padding(start = 6.dp), style = type.bodyMedium,
+                            Text("Plays on ${d.name}", Modifier.padding(start = 6.dp), style = type.bodyMedium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
                         }
                     }

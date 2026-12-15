@@ -61,7 +61,7 @@ internal fun Player(d: Desktop, cover: ImageBitmap?, a: Actions, full: Boolean =
         Column(Modifier.padding(10.dp),horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).clip(form.panel).clickable(onClickLabel = "Open RyoTunes") {
-                    a.open(Page.Music)
+                    a.open(Page.DesktopMusic)
                 },verticalAlignment = Alignment.CenterVertically) {
                     Album(Modifier.size(64.dp),cover)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -82,13 +82,17 @@ internal fun Remote(s: HubState, a: Actions) {
     var locking by remember { mutableStateOf(false) }
     ScrollPage {
         val d = s.desktop
-        Header("Remote") {
+        Header("Control") {
             if (d != null) FilledTonalButton({ a.open(Page.Desk) }, shape = form.action) {
                 Icon(icons.Dock,null,Modifier.size(19.dp))
                 Text("Desk mode",Modifier.padding(start = 8.dp))
             }
         }
         RemoteTools(d,a)
+        Panel {
+            Item(icons.GraphicEq,"Desktop music",d?.let { "Library and player on ${it.name}" } ?: "Control RyoTunes on your computer",
+                { a.open(Page.DesktopMusic) })
+        }
         if (d == null) ConnectionHint(s,a)
         else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "Unlock the computer and enable controls in Super + K → Phone.") }
         else {

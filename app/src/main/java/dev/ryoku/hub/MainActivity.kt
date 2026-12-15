@@ -25,6 +25,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<HubModel>()
+    private lateinit var music: dev.ryoku.hub.ryotunes.PhoneMusic
     private val camera = registerForActivityResult(RequestPermission()) { model.cameraAllowed(it) }
     private val notify = registerForActivityResult(RequestPermission()) { model.connectionAllowed(it) }
     private val take = registerForActivityResult(TakePicture()) { model.cameraResult(it) }
@@ -90,7 +91,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        music = dev.ryoku.hub.ryotunes.PhoneMusic(this)
         val actions = object : Actions, HubActions by model {
+            override val tunes: RyoSession get() = music
             @Composable
             override fun Ryoni(desktop: Desktop) {
                 val peer = model.peer ?: return
@@ -187,7 +190,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val state = model.state
-            BackHandler(state.page != Page.Home && state.page != Page.Welcome) { model.back() }
+            BackHandler(state.page != Page.Home && state.page != Page.Welcome &&
+                !(state.page == Page.RyoTunes && state.selected == null)) { model.back() }
             val viewer = state.page == Page.Viewer
             val awake = state.page == Page.Desk && state.desktop != null
             DisposableEffect(awake,viewer) {
@@ -229,6 +233,12 @@ class MainActivity : ComponentActivity() {
     private fun readShare(intent: Intent) {
         val target = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
         when (intent.action) {
+            "dev.ryoku.hub.LIBRARY" -> return model.navigate(Page.RyoTunes)
+            "dev.ryoku.hub.RYOTUNES" -> {
+                model.navigate(Page.RyoTunes)
+                music.showPlayer()
+                return
+            }
             HubAlerts.SHOW_REVIEWS -> return model.showReviews(target)
             HubAlerts.SHOW_CAMERA -> return model.navigate(Page.Home)
             HubAlerts.SHOW_FILES -> return model.navigate(Page.Files)
@@ -248,11 +258,17 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.visible(true)
+        if (model.state.page == Page.RyoTunes) music.refresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         model.focus(hasFocus)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) (application as dev.ryoku.hub.ryotunes.HubApp).player.release()
+        super.onDestroy()
     }
 
     override fun onStop() {

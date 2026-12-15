@@ -1,0 +1,90 @@
+package dev.ryoku.hub.ryotunes
+
+import android.Manifest
+import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.runtime.*
+import dev.ryoku.hub.ryotunes.library.RyoCollection
+import dev.ryoku.hub.ryotunes.library.canReadMusic
+import dev.ryoku.hub.ryotunes.playback.RyoPlayer
+import dev.ryoku.hub.ui.*
+import kotlinx.coroutines.*
+
+class HubApp : Application() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val collection by lazy { RyoCollection(this,scope) }
+    internal val player by lazy { RyoPlayer(this,scope,collection::played) }
+}
+
+internal class PhoneMusic(
+    private val activity: ComponentActivity,
+    app: HubApp = activity.application as HubApp
+) : RyoSession, RyoControls by app.player {
+    private val catalog = app.collection
+    private val prefs = app.getSharedPreferences("ryotunes-access",0)
+    private val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+    override val playback = app.player.state
+    override val levels = app.player.levels
+    override val library = catalog.state
+    override val sheets = RyoSheets()
+    override var access by mutableStateOf(app.canReadMusic())
+        private set
+
+    private val request = activity.registerForActivityResult(RequestPermission()) { granted ->
+        prefs.edit().putBoolean("denied",!granted).apply()
+        if (!granted) sheets.message = "You can still pick individual songs."
+        refresh()
+    }
+    private val audio = activity.registerForActivityResult(OpenMultipleDocuments()) {
+        if (it.isNotEmpty()) catalog.importFiles(it)
+    }
+    private var lyricTrack: RyoTrack? = null
+    private val text = activity.registerForActivityResult(OpenDocument()) { uri ->
+        lyricTrack?.let { if (uri != null) catalog.importLyrics(it,uri) }
+        lyricTrack = null
+    }
+
+    init { app.player.connect() }
+
+    override fun refresh() {
+        access = activity.canReadMusic()
+        catalog.refresh()
+    }
+
+    override fun allowMusic() = launch {
+        if (!access && prefs.getBoolean("denied",false) && !activity.shouldShowRequestPermissionRationale(permission)) {
+            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package",activity.packageName,null)))
+        } else request.launch(permission)
+    }
+
+    private inline fun launch(block: () -> Unit) {
+        try { block() }
+        catch (_: ActivityNotFoundException) { sheets.message = "No app is available for this action." }
+        catch (_: SecurityException) { sheets.message = "Android blocked access. Check permissions in Settings." }
+    }
+
+    override fun pickMusic() = launch { audio.launch(arrayOf("audio/*")) }
+    override fun importLyrics(track: RyoTrack) = launch {
+        lyricTrack = track
+        text.launch(arrayOf("*/*"))
+    }
+
+    override suspend fun browse(source: RyoSource, query: String) = discover(source,query)
+    override suspend fun artwork(track: RyoTrack, size: Int) = catalog.artwork(track,size)
+    override suspend fun lyrics(track: RyoTrack) = catalog.lyrics(track)
+    override fun dismissError() { catalog.clearError() }
+    override fun like(track: RyoTrack) { catalog.like(track) }
+    override fun create(name: String, tracks: List<RyoTrack>) { catalog.create(name,tracks) }
+    override fun rename(id: String, name: String) { catalog.rename(id,name) }
+    override fun delete(id: String) { catalog.delete(id) }
+    override fun add(id: String, tracks: List<RyoTrack>) { catalog.add(id,tracks) }
+    override fun remove(id: String, trackId: String) { catalog.remove(id,trackId) }
+}

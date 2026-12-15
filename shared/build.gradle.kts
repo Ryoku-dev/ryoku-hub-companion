@@ -17,6 +17,7 @@ kotlin {
             api(compose.foundation)
             api("org.jetbrains.compose.material3:material3:1.10.0-alpha05")
             implementation(compose.components.resources)
+            implementation("org.jetbrains.compose.ui:ui-backhandler:1.9.3")
             implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
         }
         commonTest.dependencies { implementation(kotlin("test")) }

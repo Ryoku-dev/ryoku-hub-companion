@@ -24,6 +24,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
     HubTheme(s) {
         if (!s.ready) return@HubTheme
         val tabs = s.page in Page.Home..Page.Kit
+        val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         val material = form.style == Design.Material
         val lithic = form.style == Design.Lithic
         val duration = if (lithic) 240 else form.duration
@@ -53,7 +54,8 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 Page.Scan -> Scanner(a,camera)
                                 Page.Home -> Home(s,a)
                                 Page.Files -> Files(s,a)
-                                Page.Music -> Music(s,a)
+                                Page.RyoTunes -> saved.SaveableStateProvider("ryotunes") { RyoBrowser(a.tunes) }
+                                Page.DesktopMusic -> DesktopMusic(s,a)
                                 Page.Remote -> Remote(s,a)
                                 Page.Kit -> Kit(s,a)
                                 Page.Trackpad -> Trackpad(s,a)
@@ -72,9 +74,12 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                             }
                         }
                     }
-                    if (tabs && s.playback != null) PhonePlayer(s.playback,a)
+                    if (tabs) {
+                        if (s.playback != null) PhonePlayer(s.playback,a) else RyoBar(a.tunes)
+                    }
                     if (tabs) Navigation(s,a)
                 }
+                RyoOverlays(a.tunes)
                 if (s.progress != null && s.photo == null && s.markup == null && s.share == null)
                     Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) { Transfer(s,a) }
                 s.notice?.let { message ->
@@ -100,7 +105,7 @@ internal fun Confirm(title: String, body: String, button: String, dismiss: () ->
 
 @Composable
 private fun Navigation(s: HubState,a: Actions) {
-    val items = listOf(Page.Home to icons.Home, Page.Files to icons.Folder, Page.Music to icons.GraphicEq,
+    val items = listOf(Page.Home to icons.Home, Page.Files to icons.Folder, Page.RyoTunes to icons.GraphicEq,
         Page.Remote to icons.Tune, Page.Kit to icons.Widgets)
     val count = s.desktop?.inbox?.size ?: 0
     val haptic = LocalHapticFeedback.current
@@ -119,7 +124,7 @@ private fun Navigation(s: HubState,a: Actions) {
         }
     }
     @Composable fun Label(page: Page) {
-        Text(if (page == Page.Home) "Desktop" else page.name,style = type.labelMedium,
+        Text(when (page) { Page.Home -> "Desktop"; Page.Remote -> "Control"; else -> page.name },style = type.labelMedium,
             maxLines = 1,overflow = TextOverflow.Ellipsis)
     }
     if (s.look == Design.Material) {

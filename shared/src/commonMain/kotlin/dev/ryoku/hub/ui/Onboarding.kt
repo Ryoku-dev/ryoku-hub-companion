@@ -27,7 +27,7 @@ internal fun Welcome(a: Actions) {
         val inset = if (compact) 22.dp else 28.dp
         val titleSize = ((maxWidth - inset * 2).value / 8.1f).coerceIn(30f, 46f)
         val header = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 82.dp
-        val cover = minOf(height * .56f, height - if (compact) 338.dp else 386.dp)
+        val cover = minOf(height * .56f, height - if (compact) 382.dp else 430.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .heightIn(min = height).navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(cover.coerceIn(256.dp, 600.dp))) {
@@ -66,6 +66,10 @@ internal fun Welcome(a: Actions) {
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Action("Scan desktop code", icons.QrCodeScanner, onClick = a::scan)
                 TextButton({ a.open(Page.Pair) }) { Text("Tailscale and more ways to pair", color = Ivory) }
+                TextButton({ a.open(Page.RyoTunes) }) {
+                    Icon(icons.Headphones,null,Modifier.size(19.dp))
+                    Text("Open RyoTunes on this phone",Modifier.padding(start = 8.dp))
+                }
             }
         }
     }
