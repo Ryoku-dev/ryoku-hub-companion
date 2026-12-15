@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class RyoSource { Audius, Radio }
 class RyoSheets {
+    internal var index = RyoIndex(RyoLibrary())
     var expanded by mutableStateOf(false)
     var sharedLink by mutableStateOf<String?>(null)
     internal var connecting by mutableStateOf(false)
@@ -33,6 +34,7 @@ interface RyoSession : RyoActions {
     val library: StateFlow<RyoLibrary>
     val playback: StateFlow<RyoPlayback>
     val levels: StateFlow<FloatArray>
+    fun loadLibrary()
     fun refresh()
     fun allowMusic()
     fun pickMusic()

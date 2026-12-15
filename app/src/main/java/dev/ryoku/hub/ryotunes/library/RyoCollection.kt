@@ -59,12 +59,15 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
         observing = enable
     }
 
-    fun refresh() {
+    private var scannedWithAccess: Boolean? = null
+
+    fun refresh(force: Boolean = true) {
         worker.launch {
+            val allowed = app.canReadMusic()
+            if (!force && scannedWithAccess == allowed) return@launch
             if (local.isEmpty()) current.update { it.copy(loading = true) }
             try {
                 val scanned = try {
-                    val allowed = app.canReadMusic()
                     watchMusic(allowed)
                     if (allowed) app.deviceMusic() else emptyList()
                 } catch (_: SecurityException) {
@@ -74,8 +77,10 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 val imported = readImports()
                 device = if (imported.isEmpty()) scanned else (scanned + imported).distinctBy { it.id }
                 updateDownloads()
+                scannedWithAccess = allowed
             } catch (e: Exception) {
                 ensureActive()
+                scannedWithAccess = null
                 failure("Couldn’t read your music. Check file access and try again.")
             }
         }

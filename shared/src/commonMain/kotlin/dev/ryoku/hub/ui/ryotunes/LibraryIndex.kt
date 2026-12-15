@@ -18,6 +18,9 @@ internal fun RyoTrack.byline() = artist.ifBlank {
 internal data class RyoGroup(val id: String, val title: String, val songs: List<RyoTrack>)
 
 internal class RyoIndex(private val data: RyoLibrary) {
+    fun matches(other: RyoLibrary) = data.tracks === other.tracks && data.likes === other.likes &&
+        data.plays === other.plays && data.playlists === other.playlists && data.recent === other.recent
+
     private val all = data.tracks.associateBy { it.id }
     val local = data.tracks.filterNot { it.online }
     val newest = local.sortedByDescending { it.added }

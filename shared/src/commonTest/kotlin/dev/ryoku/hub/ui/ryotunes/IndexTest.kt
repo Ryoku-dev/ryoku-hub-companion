@@ -3,6 +3,14 @@ package dev.ryoku.hub.ui
 import kotlin.test.*
 
 class IndexTest {
+    @Test fun progressUpdatesReuseTheIndexButLibraryChangesInvalidateIt() {
+        val index = RyoIndex(data)
+        assertTrue(index.matches(data.copy(loading = true, downloading = mapOf("1" to 25))))
+        assertFalse(index.matches(data.copy(likes = emptySet())))
+        assertFalse(index.matches(data.copy(tracks = data.tracks.drop(1))))
+        assertFalse(index.matches(data.copy(recent = listOf("4","2","1"))))
+    }
+
     private val first = RyoTrack("1","content://a","Sunday","Hana","Rain","A",trackNumber = 1,added = 2)
     private val second = first.copy(id = "2",title = "April",trackNumber = 2,added = 3)
     private val other = first.copy(id = "3",artist = "Rin",albumId = "B",folder = "Music/Acoustic")

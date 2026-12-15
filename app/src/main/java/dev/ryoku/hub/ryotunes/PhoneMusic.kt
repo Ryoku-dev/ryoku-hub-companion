@@ -51,6 +51,11 @@ internal class PhoneMusic(
 
     fun visible(active: Boolean) = catalog.visible(active)
 
+    override fun loadLibrary() {
+        access = activity.canReadMusic()
+        catalog.refresh(force = false)
+    }
+
     override fun refresh() {
         access = activity.canReadMusic()
         catalog.refresh()

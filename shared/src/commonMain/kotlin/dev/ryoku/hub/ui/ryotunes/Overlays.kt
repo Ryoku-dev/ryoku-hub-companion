@@ -34,7 +34,7 @@ internal fun RyoOverlays(state: HubState, hub: Actions) {
     val a = hub.tunes
     val ui = a.sheets
     val data by a.library.collectAsState()
-    LaunchedEffect(ui.expanded) { if (ui.expanded && data.tracks.isEmpty() && !data.loading) a.refresh() }
+    LaunchedEffect(ui.expanded) { if (ui.expanded) a.loadLibrary() }
     BackHandler(ui.expanded,a::closePlayer)
     AnimatedVisibility(ui.expanded,
         enter = slideInVertically(spring(.88f,420f)) { it } + fadeIn(),

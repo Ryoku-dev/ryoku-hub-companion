@@ -34,10 +34,14 @@ internal typealias OpenShelf = (RyoShelf,String?) -> Unit
 internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, handoff: (@Composable () -> Unit)?) {
     val data by a.library.collectAsState()
     val active by remember(a) { a.playback.map { it.current?.id }.distinctUntilChanged() }.collectAsState(null)
-    val index by produceState(RyoIndex(RyoLibrary()),data.tracks,data.likes,data.plays,data.playlists,data.recent) {
-        value = withContext(Dispatchers.Default) { RyoIndex(data) }
+    val index by produceState(a.sheets.index,data.tracks,data.likes,data.plays,data.playlists,data.recent) {
+        if (!value.matches(data)) {
+            val next = withContext(Dispatchers.Default) { RyoIndex(data) }
+            a.sheets.index = next
+            value = next
+        }
     }
-    LaunchedEffect(a) { a.refresh() }
+    LaunchedEffect(a) { a.loadLibrary() }
     var tab by rememberSaveable { mutableStateOf(MusicTab.Listen) }
     var shelf by rememberSaveable { mutableStateOf<RyoShelf?>(null) }
     var key by rememberSaveable { mutableStateOf<String?>(null) }
