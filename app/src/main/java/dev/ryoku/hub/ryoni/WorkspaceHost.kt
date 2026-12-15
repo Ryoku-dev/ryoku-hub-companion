@@ -36,7 +36,8 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     var tab by memory.tab
     var refreshing by remember { mutableStateOf(false) }
     var index by remember { mutableStateOf<WorkIndex?>(null) }
-    var current by remember { mutableStateOf<ThreadItem?>(null) }
+    var threadId by memory.threadId
+    val thread=index?.threads?.firstOrNull { it.id==threadId }
     var chat by remember { mutableStateOf<Transcript?>(null) }
     var reviews by remember { mutableStateOf(emptyList<Review>()) }
     var dialogs by remember { mutableStateOf(emptyList<Review>()) }
@@ -47,7 +48,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     var poll by remember { mutableStateOf<Job?>(null) }
 
     fun change(item:ThreadItem?) {
-        if (item!=null && current?.id==item.id) {drawer=false;return}
+        if (item!=null && threadId==item.id) {drawer=false;return}
         drawer=false
         picker?.cancel()
         models=null
@@ -56,12 +57,12 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         pending=false
         refreshing=false
         dialogs=emptyList()
-        current=item
+        threadId=item?.id
         chat=null
         error=null
     }
     fun select(next:WorkTab) {
-        if (next==tab && current==null) {refresh++;return}
+        if (next==tab && thread==null) {threadId=null;refresh++;return}
         change(null)
         tab=next
     }
@@ -117,14 +118,14 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         chat=null
         tab=WorkTab.Threads
         if (draft.isNotEmpty()) drafts[created.id]=draft
-        current=created
+        index=index?.withThread(created)
+        threadId=created.id
     }
     fun create(id:String) = startThread(id,"")
 
     LaunchedEffect(showReviews) {
         if (showReviews) { select(WorkTab.Review);consumed() }
     }
-    val thread = current
     LaunchedEffect(thread?.id,tab,refresh,life) {
         poll=currentCoroutineContext().job
         life.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -136,6 +137,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                         val updated=data.workspace()
                         reviews=data.reviews()
                         index=updated
+                        if (threadId!=null && updated.threads.none { it.id==threadId }) threadId=null
                         if (updated.projects.none { it.id==project }) project=""
                     } else {
                         val data=link.onDesktop(peer) { json("ryoni/threads/"+thread.id.ticket()) }
@@ -143,7 +145,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                         val latest=data.transcript(thread.id)
                         dialogs=data.reviews(thread.id)
                         chat=chat?.let { latest.merge(it) } ?: latest
-                        current=data.getJSONObject("thread").threadEntry()
+                        index=index?.withThread(data.getJSONObject("thread").threadEntry())
                     }
                     error=null
                     refreshing=false
@@ -182,7 +184,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                 }
                 if (request.name=="editQueue") edit(request.text)
                 if (request.name in listOf("snooze","settle","reopen","wake")) {
-                    current=null
+                    threadId=null
                     chat=null
                     dialogs=emptyList()
                 }

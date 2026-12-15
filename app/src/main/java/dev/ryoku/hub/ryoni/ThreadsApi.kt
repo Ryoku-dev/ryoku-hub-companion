@@ -44,6 +44,13 @@ internal fun JSONObject.workspace() = WorkIndex(
     rows("tasks") { WorkItem(it.getString("title"),it.optString("detail"),it.optString("bot"),it.optString("state")) }
 )
 
+internal fun WorkIndex.withThread(item:ThreadItem):WorkIndex {
+    val position=threads.indexOfFirst { it.id==item.id }
+    if (position<0) return copy(threads=listOf(item)+threads)
+    if (threads[position]==item) return this
+    return copy(threads=threads.toMutableList().apply { this[position]=item })
+}
+
 internal fun JSONObject.transcript(thread:String):Transcript {
     require(getJSONObject("thread").getString("id")==thread)
     val queue=optJSONArray("queued")

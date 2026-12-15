@@ -9,6 +9,7 @@ internal class ConversationMemory {
     private var desktop=""
     val tab=mutableStateOf(WorkTab.Threads)
     val project=mutableStateOf("")
+    val threadId=mutableStateOf<String?>(null)
     val drafts=mutableStateMapOf<String,String>()
     val media=mutableStateMapOf<String,List<Attachment>>()
     private val positions=mutableMapOf<String,LazyListState>()
@@ -23,6 +24,7 @@ internal class ConversationMemory {
     fun clear() {
         tab.value=WorkTab.Threads
         project.value=""
+        threadId.value=null
         drafts.clear()
         media.clear()
         positions.clear()
