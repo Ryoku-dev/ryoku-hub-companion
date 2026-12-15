@@ -45,9 +45,10 @@ internal fun RyoNowPlaying(
         return
     }
     var watching by remember(track.id) { mutableStateOf(false) }
-    if (watching && actions is RyoSession) {
-        actions.Video(player,Modifier.fillMaxSize().safeDrawingPadding()) { watching = false }
-        return
+    val videoContent = remember(actions,track.id) {
+        movableContentOf<RyoPlayback> { active ->
+            (actions as? RyoSession)?.Video(active,Modifier.fillMaxSize()) { watching = false }
+        }
     }
     var panel by rememberSaveable { mutableStateOf(RyoPanel.Cover) }
     BackHandler(panel != RyoPanel.Cover) { panel = RyoPanel.Cover }
@@ -68,7 +69,9 @@ internal fun RyoNowPlaying(
         val middle: @Composable (Modifier) -> Unit = { modifier ->
             Crossfade(panel, modifier, animationSpec = tween(form.duration / 2)) { page ->
                 when (page) {
-                    RyoPanel.Cover -> PlayerCover(track, player.playing || player.loading, actions, image)
+                    RyoPanel.Cover -> if (watching && actions is RyoSession) {
+                        videoContent(player)
+                    } else PlayerCover(track, player.playing || player.loading, actions, image)
                     RyoPanel.Queue -> RyoQueue(player, actions)
                     RyoPanel.Lyrics -> key(track.id) { RyoLyrics(track, player.positionMs, actions) }
                 }
@@ -93,8 +96,8 @@ internal fun RyoNowPlaying(
                     else Icon(icons.Close, "Back to artwork")
                 }
                 if (panel == RyoPanel.Cover && track.youtubeId != null && actions is RyoSession &&
-                    maxOf(track.durationMs,player.durationMs) <= 1_800_000L) {
-                    SongVideoToggle(false) { watching = true }
+                    (watching || maxOf(track.durationMs,player.durationMs) <= 1_800_000L)) {
+                    SongVideoToggle(watching) { watching = !watching }
                 } else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     val heading = when (panel) {
                         RyoPanel.Cover -> if (track.radio) "Live radio" else if (track.youtubeId != null) "YouTube Music" else "Now playing"
@@ -119,7 +122,7 @@ internal fun RyoNowPlaying(
                     .heightIn(max = controlLimit))
             }
         }
-        player.error?.let { message ->
+        if (!watching || panel != RyoPanel.Cover) player.error?.let { message ->
             Snackbar(Modifier.align(Alignment.TopCenter).padding(top = 54.dp), shape = form.panel, action = {
                 if (track.youtubeId != null && actions is RyoSession) TextButton({ actions.openYouTube(track) }) { Text("Open YouTube") }
             }, dismissAction = {

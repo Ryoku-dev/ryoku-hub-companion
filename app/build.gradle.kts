@@ -11,8 +11,8 @@ android {
         applicationId = "dev.ryoku.hub"
         minSdk = 29
         targetSdk = 36
-        versionCode = 55
-        versionName = "0.32.5"
+        versionCode = 56
+        versionName = "0.33.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -44,6 +44,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-ui-compose:1.11.1")
     implementation("androidx.media3:media3-inspector:1.11.1")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")

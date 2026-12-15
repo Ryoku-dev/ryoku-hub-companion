@@ -18,9 +18,12 @@ internal fun streamLength(size: Long, start: Long, length: Long): Long {
 internal fun nextRange(remaining: Long) = remaining.coerceAtMost(512 * 1024L)
 
 @OptIn(UnstableApi::class)
-internal class SongDataSource(private val pinned: AudioStream? = null) : DataSource {
+internal class SongDataSource(
+    private var pinned: PlaybackStream? = null,
+    private val renew: (String, PlaybackStream) -> PlaybackStream = songs::resolve
+) : DataSource {
     private val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(4500).setReadTimeoutMs(7000).createDataSource()
-    private lateinit var stream: AudioStream
+    private lateinit var stream: PlaybackStream
     private var request: DataSpec? = null
     private var offset = 0L
     private var remaining = 0L
@@ -56,7 +59,8 @@ internal class SongDataSource(private val pinned: AudioStream? = null) : DataSou
             refreshed = true
             http.close()
             chunk = 0
-            stream = songs.resolve(checkNotNull(request).uri.toString(),stream)
+            stream = renew(checkNotNull(request).uri.toString(),stream)
+            if (pinned != null) pinned = stream
             return read()
         }
     }

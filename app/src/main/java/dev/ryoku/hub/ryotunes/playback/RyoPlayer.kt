@@ -19,6 +19,7 @@ internal class RyoPlayer(
     private val app = context.applicationContext
     private var bound = false
     private val service = MutableStateFlow<RyoPlaybackService?>(null)
+    val boundService = service.asStateFlow()
     private val snapshot = MutableStateFlow(RyoPlayback())
     private var observing: Job? = null
     val state = snapshot.asStateFlow()

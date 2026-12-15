@@ -14,6 +14,8 @@ import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import dev.ryoku.hub.ryotunes.youtube.SongDataSource
 import dev.ryoku.hub.ryotunes.youtube.SongUnavailable
+import dev.ryoku.hub.ryotunes.youtube.videoSource
+import androidx.media3.exoplayer.source.MediaSource
 import dev.ryoku.hub.ui.youtubeId
 import dev.ryoku.hub.ui.isDesktopPreview
 import androidx.media3.datasource.ContentDataSource
@@ -174,6 +176,48 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
 
     private fun load(player: ExoPlayer, index: Int, positionMs: Long) {
         player.setMediaSources(queue.tracks.map { it.source() }, queue.source(index), positionMs)
+        applyOrder(player)
+    }
+
+    private class VideoRequest {
+        val failed = CompletableDeferred<Unit>()
+    }
+
+    suspend fun watch(song: RyoTrack, id: String, display: (Player) -> Unit) {
+        val request = VideoRequest()
+        val source = videoSource(id, song.item().buildUpon().setTag(request).build())
+        if (state.value.current?.id != song.id) return
+        val player = player()
+        try {
+            switchSource(player, player.currentMediaItemIndex, source)
+            display(player)
+            request.failed.await()
+            yield()
+            throw SongUnavailable()
+        } finally {
+            if (player === engine) {
+                val index = (0 until player.mediaItemCount).firstOrNull {
+                    player.getMediaItemAt(it).localConfiguration?.tag === request
+                }
+                if (index != null) switchSource(player, index, queue.tracks[index].source())
+            }
+        }
+    }
+
+    private fun switchSource(player: ExoPlayer, index: Int, source: MediaSource) {
+        val pendingPlay = countPlay
+        if (player.currentMediaItemIndex == index) {
+            val position = player.currentPosition.coerceAtLeast(0)
+            player.setMediaSources(queue.tracks.mapIndexed { i, track ->
+                if (i == index) source else track.source()
+            }, index, position)
+            player.prepare()
+        } else {
+            // The listener already advanced. Leave the new track and its buffer alone.
+            player.removeMediaItem(index)
+            player.addMediaSource(index, source)
+        }
+        countPlay = pendingPlay
         applyOrder(player)
     }
 
@@ -370,8 +414,14 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        val message = if (generateSequence<Throwable>(error) { it.cause }.any { it is SongUnavailable })
-            "This track is unavailable here. Try opening it in YouTube Music."
+        val video = engine?.currentMediaItem?.localConfiguration?.tag as? VideoRequest
+        if (video != null) {
+            video.failed.complete(Unit)
+            return
+        }
+        val unavailable = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<SongUnavailable>().firstOrNull()
+        val message = if (unavailable?.requiresConfirmation == true) "YouTube needs confirmation to play this track."
+        else if (unavailable != null) "This track is unavailable here."
         else when (error.errorCode) {
             PlaybackException.ERROR_CODE_IO_NO_PERMISSION, PlaybackException.ERROR_CODE_PERMISSION_DENIED ->
                 "Allow music access or pick this file again."

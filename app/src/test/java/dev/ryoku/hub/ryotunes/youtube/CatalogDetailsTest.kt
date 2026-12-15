@@ -123,8 +123,18 @@ class CatalogDetailsTest {
         assertEquals(listOf(song,video),songFirst(listOf(video),listOf(song,video)))
     }
 
-    @Test fun onlyValidatedVideoIdsEnterTheEmbed() {
-        assertTrue(embedPage("abcde123456",32_400,true).contains("start:32"))
-        assertTrue(runCatching { embedPage("</script>",0,false) }.isFailure)
+    @Test fun explicitVideoKeepsItsIdAndRespectsTheDurationLimit() = runBlocking {
+        val track = RyoTrack("youtube:abcde123456","url","Song",video = true,videoId = "</script>")
+        assertEquals("abcde123456",track.videoForPlayback { error("already a video") })
+        assertNull(track.copy(durationMs = 1_800_001L).videoForPlayback { error("too long") })
+        assertNull(track.copy(id = "local").videoForPlayback { error("local song") })
+    }
+
+    @Test fun preferAMatchingVideoOverAThumbnailFromTheAlbumVersion() = runBlocking {
+        val track = RyoTrack("youtube:abcde123456","url","Song","Artist",art = "https://i.ytimg.com/vi/abcde123456/hqdefault.jpg")
+        val clip = track.copy(id = "youtube:other123456",video = true,durationMs = 120_000L)
+        assertEquals("other123456",track.videoForPlayback { listOf(clip) })
+        assertEquals("abcde123456",track.videoForPlayback { emptyList() })
+        assertNull(track.copy(art = "").videoForPlayback { listOf(clip.copy(artist = "Unrelated")) })
     }
 }

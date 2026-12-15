@@ -91,7 +91,7 @@ class YouTubeTest {
         val response = """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[
             {"mimeType":"video/mp4","url":"$audio","contentLength":"36","bitrate":2000},
             {"mimeType":"audio/mp4","itag":140,"url":"$audio","contentLength":"10000"}]}}"""
-        assertEquals(AudioStream(audio,10000),JSONObject(response).audioStream())
+        assertEquals(PlaybackStream(audio,10000),JSONObject(response).audioStream())
         assertNull(JSONObject(response.replace("OK","LOGIN_REQUIRED")).audioStream())
         assertNull(JSONObject(response.replace("r1.googlevideo.com","example.org")).audioStream())
         assertNull(JSONObject(response.replace("\"itag\":140","\"drmFamilies\":[\"widevine\"]")).audioStream())
