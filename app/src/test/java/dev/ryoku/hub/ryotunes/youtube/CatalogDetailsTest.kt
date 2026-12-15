@@ -14,6 +14,24 @@ class CatalogDetailsTest {
         "subtitle":{"runs":[{"text":"Video"},{"text":" • "},{"text":"Remixer"},{"text":"$length"}]}
     }}"""
 
+    @Test fun albumKeepsOfficialVideosWithDurationInMobileColumns() {
+        fun row(id:String,time:String) = """{"musicResponsiveListItemRenderer":{
+            "playlistItemData":{"videoId":"$id"},
+            "navigationEndpoint":{"watchEndpoint":{"watchEndpointMusicSupportedConfigs":{
+                "watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_OMV"}}}},
+            "flexColumns":[
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Album track"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"67M plays"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$time"}]}}}
+            ]
+        }}"""
+        val page = parseCatalog(JSONObject("""{"contents":[${row("yWeuUwpEQfs","2:17")},${row("abcdefghi12","30:01")}]}"""))
+        val track = page.songs.single()
+        assertEquals("yWeuUwpEQfs",track.youtubeId)
+        assertEquals(137000L,track.durationMs)
+    }
+
     @Test fun includesUnofficialVideosUpToThirtyMinutes() {
         val page = parseCatalog(JSONObject("""{"contents":[${videoRow("abcde123456","30:00")},
             ${videoRow("abcde123457","30:01")},${videoRow("abcde123458","1:00:00")}]}"""))

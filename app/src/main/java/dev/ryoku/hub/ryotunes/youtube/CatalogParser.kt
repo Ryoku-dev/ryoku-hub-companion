@@ -81,6 +81,8 @@ private fun JSONObject.song(header: JSONObject?, artist: YouTubeCard? = null): R
     val time = optJSONObject("lengthText").text().ifBlank {
         optJSONArray("fixedColumns")?.optJSONObject(0)?.optJSONObject("musicResponsiveListItemFixedColumnRenderer")
             ?.optJSONObject("text").text()
+    }.ifBlank {
+        columns.drop(1).asReversed().firstNotNullOfOrNull { it.text().takeIf(playbackTime::matches) }.orEmpty()
     }.ifBlank { runs.lastOrNull()?.optString("text").orEmpty() }
     val seconds = if (playbackTime.matches(time))
         time.split(':').fold(0L) { total,t -> total * 60 + t.toLong() } else 0L
