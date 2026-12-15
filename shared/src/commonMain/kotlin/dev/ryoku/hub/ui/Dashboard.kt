@@ -89,10 +89,6 @@ internal fun Remote(s: HubState, a: Actions) {
             }
         }
         RemoteTools(d,a)
-        Panel {
-            Item(icons.GraphicEq,"Desktop music",d?.let { "Library and player on ${it.name}" } ?: "Control RyoTunes on your computer",
-                { a.open(Page.DesktopMusic) })
-        }
         if (d == null) ConnectionHint(s,a)
         else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "Unlock the computer and enable controls in Super + K → Phone.") }
         else {

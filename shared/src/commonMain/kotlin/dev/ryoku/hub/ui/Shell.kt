@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -23,7 +24,7 @@ import kotlinx.coroutines.delay
 fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
     HubTheme(s) {
         if (!s.ready) return@HubTheme
-        val tabs = s.page in Page.Home..Page.Kit
+        val tabs = s.page.hubTab
         val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         val material = form.style == Design.Material
         val lithic = form.style == Design.Lithic
@@ -45,7 +46,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                             }) togetherWith fadeOut(tween(duration/2))
                     }) { page ->
                         val inset = if (page == Page.Welcome || page == Page.Home || page == Page.Desk || page == Page.Viewer) Modifier else Modifier.statusBarsPadding()
-                            .then(if (page !in Page.Home..Page.Kit) Modifier.navigationBarsPadding() else Modifier)
+                            .then(if (!page.hubTab && page != Page.RyoTunes) Modifier.navigationBarsPadding() else Modifier)
                         Box(inset.fillMaxSize()) {
                             when (page) {
                                 Page.Welcome -> Welcome(a)
@@ -54,7 +55,10 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 Page.Scan -> Scanner(a,camera)
                                 Page.Home -> Home(s,a)
                                 Page.Files -> Files(s,a)
-                                Page.RyoTunes -> saved.SaveableStateProvider("ryotunes") { RyoBrowser(a.tunes) }
+                                Page.RyoTunes -> if (s.page == page) saved.SaveableStateProvider("ryotunes") {
+                                    RyoBrowser(a.tunes,a::open,
+                                        if (s.playback == null) null else ({ PhonePlayer(s.playback,a) }))
+                                }
                                 Page.DesktopMusic -> DesktopMusic(s,a)
                                 Page.Remote -> Remote(s,a)
                                 Page.Kit -> Kit(s,a)
@@ -75,9 +79,15 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                         }
                     }
                     if (tabs) {
-                        if (s.playback != null) PhonePlayer(s.playback,a) else RyoBar(a.tunes)
+                        if (s.playback != null && s.page != Page.DesktopMusic) PhonePlayer(s.playback,a)
+                        BottomNavigation(s.page,listOf(
+                            Destination(Page.Home,"Desktop",icons.Home),
+                            Destination(Page.Files,"Files",icons.Folder,s.desktop?.inbox?.size ?: 0),
+                            Destination(Page.DesktopMusic,"Music",icons.GraphicEq),
+                            Destination(Page.Remote,"Control",icons.Tune),
+                            Destination(Page.Kit,"Kit",icons.Widgets)
+                        ),a::open)
                     }
-                    if (tabs) Navigation(s,a)
                 }
                 RyoOverlays(a.tunes)
                 if (s.progress != null && s.photo == null && s.markup == null && s.share == null)
@@ -103,35 +113,35 @@ internal fun Confirm(title: String, body: String, button: String, dismiss: () ->
         confirmButton = { Button({ accept(); dismiss() }, enabled = enabled, shape = form.action) { Text(button) } })
 }
 
+internal val Page.hubTab get() = this in Page.Home..Page.Kit
+
+internal data class Destination<T>(val id: T, val label: String, val icon: ImageVector, val badge: Int = 0)
+
 @Composable
-private fun Navigation(s: HubState,a: Actions) {
-    val items = listOf(Page.Home to icons.Home, Page.Files to icons.Folder, Page.RyoTunes to icons.GraphicEq,
-        Page.Remote to icons.Tune, Page.Kit to icons.Widgets)
-    val count = s.desktop?.inbox?.size ?: 0
+internal fun <T> BottomNavigation(current: T, items: List<Destination<T>>, open: (T) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    fun choose(page: Page) {
-        if (s.page == page) return
-        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        a.open(page)
+    val look = form.style
+    fun choose(item: Destination<T>) {
+        if (current != item.id) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        open(item.id)
     }
-    @Composable fun Symbol(page: Page, tint: Color) {
-        val scale by animateFloatAsState(if (page == s.page) 1.09f else .94f,
-            if (s.look == Design.Material) spring(.6f,800f) else tween(form.press, easing = form.curve))
+    @Composable fun Symbol(item: Destination<T>, tint: Color) {
+        val scale by animateFloatAsState(if (item.id == current) 1.09f else .94f,
+            if (look == Design.Material) spring(.6f,800f) else tween(form.press, easing = form.curve))
         BadgedBox(badge = {
-            if (page == Page.Files && count > 0) Badge(containerColor = colors.primary) { Text(count.toString()) }
+            if (item.badge > 0) Badge(containerColor = colors.primary) { Text(item.badge.toString()) }
         }) {
-            Icon(items.first { it.first == page }.second,null,Modifier.size(23.dp).scale(scale),tint = tint)
+            Icon(item.icon,null,Modifier.size(23.dp).scale(scale),tint = tint)
         }
     }
-    @Composable fun Label(page: Page) {
-        Text(when (page) { Page.Home -> "Desktop"; Page.Remote -> "Control"; else -> page.name },style = type.labelMedium,
-            maxLines = 1,overflow = TextOverflow.Ellipsis)
+    @Composable fun Label(item: Destination<T>) {
+        Text(item.label,style = type.labelMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
     }
-    if (s.look == Design.Material) {
+    if (look == Design.Material) {
         NavigationBar(containerColor = colors.surfaceContainer,tonalElevation = 0.dp) {
-            items.forEach { (page,_) ->
-                NavigationBarItem(selected = page == s.page,onClick = { choose(page) },
-                    icon = { Symbol(page,LocalContentColor.current) },label = { Label(page) })
+            items.forEach { item ->
+                NavigationBarItem(selected = item.id == current,onClick = { choose(item) },
+                    icon = { Symbol(item,LocalContentColor.current) },label = { Label(item) })
             }
         }
         return
@@ -139,20 +149,18 @@ private fun Navigation(s: HubState,a: Actions) {
     Column(Modifier.background(colors.surface).navigationBarsPadding()) {
         HorizontalDivider(color = colors.outlineVariant)
         Row(Modifier.fillMaxWidth().selectableGroup().padding(4.dp),verticalAlignment = Alignment.CenterVertically) {
-            for ((page, _) in items) {
-                val active = s.page == page
-                val material = form.style == Design.Material
-        val lithic = s.look == Design.Lithic
+            for (item in items) {
+                val active = current == item.id
                 val fg by animateColorAsState(if (!active) colors.onSurfaceVariant
-                    else if (lithic) colors.onSurface else colors.primary,tween(form.press))
-                val bg by animateColorAsState(if (active && s.look != Design.Fluent)
+                    else if (look == Design.Lithic) colors.onSurface else colors.primary,tween(form.press))
+                val bg by animateColorAsState(if (active && look != Design.Fluent)
                     colors.primaryContainer else Color.Transparent,tween(form.press))
                 Column(Modifier.weight(1f).clip(form.action).background(bg)
-                    .selectable(active, role = Role.Tab) { choose(page) }.padding(vertical = 7.dp),
+                    .selectable(active, role = Role.Tab) { choose(item) }.padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Symbol(page,fg)
-                    CompositionLocalProvider(LocalContentColor provides fg) { Label(page) }
-                    if (s.look == Design.Fluent) Box(Modifier.size(18.dp,2.dp)
+                    Symbol(item,fg)
+                    CompositionLocalProvider(LocalContentColor provides fg) { Label(item) }
+                    if (look == Design.Fluent) Box(Modifier.size(18.dp,2.dp)
                         .background(if (active) fg else Color.Transparent,form.action))
                 }
             }

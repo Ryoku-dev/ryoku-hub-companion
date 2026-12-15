@@ -64,7 +64,7 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
 
 @Composable
 internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs: List<RyoTrack>,
-                      data: RyoLibrary,a: RyoSession,active: String?,back: () -> Unit) {
+                      data: RyoLibrary,a: RyoSession,active: String?,back: (() -> Unit)?) {
     var query by rememberSaveable { mutableStateOf("") }
     var order by rememberSaveable { mutableStateOf(RyoOrder.Original) }
     var options by remember { mutableStateOf(false) }
@@ -155,7 +155,7 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
         }
     }
     if (list != null && deleting) Confirm("Delete ${list.name}?","Your music files stay on this phone.",
-        "Delete",{ deleting = false }) { a.delete(list.id); back() }
+        "Delete",{ deleting = false }) { a.delete(list.id); back?.invoke() }
     if (list != null && adding) AddSongs(list,data,a) { adding = false }
 }
 

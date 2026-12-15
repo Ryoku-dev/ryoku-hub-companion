@@ -2,7 +2,7 @@ package dev.ryoku.hub.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, RyoTunes, Remote, Kit, DesktopMusic, Settings, About, Network, Trackpad, Mirror, Desk, Viewer, Binder, Ryoni }
+enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, DesktopMusic, Remote, Kit, Settings, About, Network, Trackpad, Mirror, Desk, Viewer, Binder, Ryoni, RyoTunes }
 enum class Design { Material, Lithic, Adwaita, Fluent }
 data class CaptureRequest(val id: String, val folder: String)
 data class PhotoPreview(val folder: String, val image: ImageBitmap)

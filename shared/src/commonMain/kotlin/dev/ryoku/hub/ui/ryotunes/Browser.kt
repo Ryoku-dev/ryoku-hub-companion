@@ -25,81 +25,95 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
+internal enum class MusicTab { Listen, Explore, Library, Downloads }
+
 internal typealias OpenShelf = (RyoShelf,String?) -> Unit
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun RyoBrowser(a: RyoSession) {
+internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, handoff: (@Composable () -> Unit)?) {
     val data by a.library.collectAsState()
     val active by remember(a) { a.playback.map { it.current?.id }.distinctUntilChanged() }.collectAsState(null)
     val index by produceState(RyoIndex(RyoLibrary()),data.tracks,data.likes,data.plays,data.playlists,data.recent) {
         value = withContext(Dispatchers.Default) { RyoIndex(data) }
     }
     LaunchedEffect(a) { a.refresh() }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(MusicTab.Listen) }
     var shelf by rememberSaveable { mutableStateOf<RyoShelf?>(null) }
     var key by rememberSaveable { mutableStateOf<String?>(null) }
     val state = rememberSaveableStateHolder()
     val open: OpenShelf = { section, item -> key = item; shelf = section }
     fun back() {
-        if (key != null && tab == 1) key = null
+        if (key != null && tab == MusicTab.Library) key = null
         else { shelf = null; key = null }
     }
-    BackHandler(!a.sheets.expanded && (shelf != null || tab != 0)) {
-        if (shelf != null) back() else tab = 0
+    BackHandler(!a.sheets.expanded && (shelf != null || tab != MusicTab.Listen)) {
+        if (shelf != null) back() else tab = MusicTab.Listen
     }
     val target = shelf
     Column(Modifier.fillMaxSize()) {
-        if (target == null) {
-            BrowserHeader(a,tab,{ tab = it }) { open(RyoShelf.Search,null) }
-            AnimatedContent(tab, Modifier.weight(1f),transitionSpec = {
-                val direction = if (targetState > initialState) 1 else -1
-                (fadeIn() + slideInHorizontally { direction * it / 6 }) togetherWith fadeOut(tween(120))
-            }) { page ->
-                state.SaveableStateProvider("root$page") {
-                    when (page) {
-                        0 -> Listen(index,data,a,active,open) { tab = 2 }
-                        1 -> Library(index,a,open)
-                        2 -> Explore(data,a,active)
+        BrowserHeader(a,openPage) { open(RyoShelf.Search,null) }
+        Box(Modifier.weight(1f)) {
+            if (target == null) {
+                AnimatedContent(tab,Modifier.fillMaxSize(),transitionSpec = {
+                    val direction = if (targetState > initialState) 1 else -1
+                    (fadeIn() + slideInHorizontally { direction * it / 6 }) togetherWith fadeOut(tween(120))
+                }) { page ->
+                    state.SaveableStateProvider("root$page") {
+                        when (page) {
+                            MusicTab.Listen -> Listen(index,data,a,active,open) { tab = MusicTab.Explore }
+                            MusicTab.Library -> Library(index,a,open)
+                            MusicTab.Explore -> Explore(data,a,active)
+                            MusicTab.Downloads -> SongList(RyoShelf.Downloads,null,null,index.songs(RyoShelf.Downloads),
+                                data,a,active,null)
+                        }
+                    }
+                }
+            } else {
+                state.SaveableStateProvider("shelf-${target.name}/${key.orEmpty()}") {
+                    val groups = index.groups(target)
+                    if (groups != null && key == null)
+                        Collections(target,groups,a,::back) { key = it }
+                    else {
+                        val group = groups?.firstOrNull { it.id == key }
+                        val list = data.playlists.find { it.id == key && target == RyoShelf.Lists }
+                        SongList(target,group,list,if (groups == null) index.songs(target) else group?.songs.orEmpty(),
+                            data,a,active,::back)
                     }
                 }
             }
-        } else {
-            state.SaveableStateProvider("shelf-${target.name}/${key.orEmpty()}") {
-                val groups = index.groups(target)
-                if (groups != null && key == null)
-                    Collections(target,groups,a,::back) { key = it }
-                else {
-                    val group = groups?.firstOrNull { it.id == key }
-                    val list = data.playlists.find { it.id == key && target == RyoShelf.Lists }
-                    SongList(target,group,list,if (groups == null) index.songs(target) else group?.songs.orEmpty(),
-                        data,a,active,::back)
-                }
-            }
+        }
+        if (handoff != null) handoff() else RyoBar(a)
+        BottomNavigation(tab,listOf(
+            Destination(MusicTab.Listen,"Listen",icons.Headphones),
+            Destination(MusicTab.Explore,"Explore",icons.Explore),
+            Destination(MusicTab.Library,"Library",icons.LibraryMusic),
+            Destination(MusicTab.Downloads,"Downloads",icons.Download,data.pending.size)
+        )) { destination ->
+            shelf = null
+            key = null
+            tab = destination
         }
     }
 }
 
 @Composable
-private fun BrowserHeader(a: RyoSession, tab: Int, change: (Int) -> Unit, search: () -> Unit) {
+private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, search: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = 18.dp).padding(top = 6.dp,bottom = 4.dp)) {
-        Row(Modifier.padding(vertical = 7.dp),verticalAlignment = Alignment.CenterVertically) {
-            Text("RyoTunes",Modifier.weight(1f),style = type.headlineLarge)
-            IconButton(search) { Icon(icons.Search,"Search library",Modifier.size(27.dp)) }
-            Box {
-                Glyph(icons.Add,"Add music") { menu = true }
-                DropdownMenu(menu,{ menu = false },shape = form.panel) {
-                    fun pick(action: () -> Unit) { menu = false; action() }
-                    DropdownMenuItem({ Text("Pick audio files") },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
-                    if (!a.access) DropdownMenuItem({ Text("Scan this phone") },{ pick(a::allowMusic) },
-                        leadingIcon = { Icon(icons.PhoneAndroid,null) })
-                    DropdownMenuItem({ Text("New playlist") },{ pick { a.sheets.naming = true } },leadingIcon = { Icon(icons.LibraryAdd,null) })
-                    DropdownMenuItem({ Text("Refresh library") },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
-                }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
+        IconButton(search) { Icon(icons.Search,"Search library",Modifier.size(27.dp)) }
+        Box {
+            Glyph(icons.Add,"Add music") { menu = true }
+            DropdownMenu(menu,{ menu = false },shape = form.panel) {
+                fun pick(action: () -> Unit) { menu = false; action() }
+                DropdownMenuItem({ Text("Pick audio files") },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
+                if (!a.access) DropdownMenuItem({ Text("Scan this phone") },{ pick(a::allowMusic) },
+                    leadingIcon = { Icon(icons.PhoneAndroid,null) })
+                DropdownMenuItem({ Text("New playlist") },{ pick { a.sheets.naming = true } },leadingIcon = { Icon(icons.LibraryAdd,null) })
+                DropdownMenuItem({ Text("Refresh library") },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
             }
         }
-        Sections(listOf("Listen","Library","Explore"),tab,change)
     }
 }
 
@@ -124,7 +138,6 @@ private fun Library(index: RyoIndex,a: RyoSession,open: OpenShelf) {
             Section("On this phone")
             Panel {
                 Entry(RyoShelf.Songs,icons.MusicNote)
-                Entry(RyoShelf.Downloads,icons.Download)
                 Entry(RyoShelf.Albums,icons.Album)
                 Entry(RyoShelf.Artists,icons.Mic)
                 Entry(RyoShelf.Folders,icons.Folder)

@@ -31,24 +31,14 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 28.dp)) {
             item("masthead") {
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Control", a::back)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Desktop music", Modifier.semantics { heading() }, style = type.titleLarge)
-                        if (d != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(icons.Computer, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-                            Text("Plays on ${d.name}", Modifier.padding(start = 6.dp), style = type.bodyMedium,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
-                        }
-                    }
+                Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Home,a::open) }
                     if (available) Glyph(icons.Refresh, "Refresh library") { a.music(MusicEvent.Refresh) }
                 }
-            }
-            d?.inbox?.filter { it.tune != null }?.let { offers ->
-                items(offers, key = { "handoff/${it.id}" }) { offer ->
-                    Panel(Modifier.padding(bottom = 8.dp)) { TuneOffer(offer, a) }
+                if (d != null) Row(Modifier.padding(vertical = 14.dp),verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icons.Computer,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
+                    Text("Plays on ${d.name}", Modifier.padding(start = 8.dp),style = type.titleMedium,
+                        maxLines = 1,overflow = TextOverflow.Ellipsis)
                 }
             }
             if (d == null || !available) {
@@ -88,7 +78,7 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
                 MusicRow(item, m.media, current, pending, item.playlist || (d.controls && m.pending == null),
                     Modifier.animateItem(), i == 0, i == m.items.lastIndex && !m.more) {
                     a.music(MusicEvent.Choose(item))
-                    scope.launch { list.animateScrollToItem(if (item.playlist) 2 + d.inbox.count { it.tune != null } else 0) }
+                    scope.launch { list.animateScrollToItem(if (item.playlist) 2 else 0) }
                 }
             }
             item("footer") {
@@ -141,12 +131,12 @@ private fun MusicAccess(s: HubState, a: Actions) {
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         RecordSleeve(Modifier.fillMaxWidth().height(212.dp))
         Text(when {
-            unpaired -> "Bring your library along"
+            unpaired -> "Control music on your PC"
             disabled -> "Share your music library"
             else -> "Waiting for ${s.selected?.name}"
         }, Modifier.padding(top = 22.dp), style = type.headlineSmall, textAlign = TextAlign.Center)
         Text(when {
-            unpaired -> "Pair your computer to browse liked songs, downloads and playlists."
+            unpaired -> "Pair a computer to control RyoTunes and browse its library."
             disabled -> "On ${s.desktop?.name}, press Super+K, open Phone and turn on RyoTunes library."
             else -> s.offlineReason ?: "Looking for your computer on LAN or Tailscale…"
         }, Modifier.padding(top = 8.dp, bottom = 22.dp), style = type.bodyLarge, color = colors.onSurfaceVariant,

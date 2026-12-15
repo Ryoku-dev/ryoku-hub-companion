@@ -49,8 +49,10 @@ class IndexTest {
         assertNull(sheets.adding)
     }
 
-    @Test fun musicTabBelongsToThisPhone() {
-        assertTrue(Page.RyoTunes in Page.Home..Page.Kit)
-        assertFalse(Page.DesktopMusic in Page.Home..Page.Kit)
+    @Test fun musicReplacesTheHubNavigation() {
+        assertEquals(listOf(Page.Home,Page.Ryoni,Page.RyoTunes),workspaces)
+        assertEquals(listOf(Page.Home,Page.Files,Page.DesktopMusic,Page.Remote,Page.Kit),Page.entries.filter { it.hubTab })
+        assertEquals(listOf("Listen","Explore","Library","Downloads"),MusicTab.entries.map { it.name })
+        assertFalse(Page.RyoTunes.hubTab)
     }
 }

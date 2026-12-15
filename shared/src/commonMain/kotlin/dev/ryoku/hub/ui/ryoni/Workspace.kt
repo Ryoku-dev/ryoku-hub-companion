@@ -48,37 +48,16 @@ internal fun RyoniMark(color: Color, modifier: Modifier) {
 }
 
 @Composable
-internal fun WorkspaceSwitch(ryoni:Boolean, change:()->Unit) {
-    Row(Modifier.clip(form.action).background(if (ryoni) colors.surfaceContainerHigh else Ink.copy(.62f))
-        .padding(3.dp),verticalAlignment = Alignment.CenterVertically) {
-        for (work in listOf(false,true)) {
-            val picked = ryoni == work
-            val bg by animateColorAsState(if (picked) colors.primary else Color.Transparent,tween(form.press))
-            val ink = if (picked) colors.onPrimary else if (ryoni) colors.onSurface else Ivory
-            Row(Modifier.clip(form.action).background(bg)
-                .selectable(picked,role = Role.Tab,onClick = { if (!picked) change() })
-                .heightIn(min = 42.dp).padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (work) RyoniMark(ink,Modifier.size(18.dp)) else Icon(icons.Devices,null,Modifier.size(18.dp),tint = ink)
-                Text(if (work) "Ryoni" else "Hub",color = ink,style = type.labelLarge,maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
 fun Workspace(
-    name:String, tab:WorkTab, choose:(WorkTab)->Unit, exit:()->Unit,
+    name:String, tab:WorkTab, choose:(WorkTab)->Unit, switch:(Page)->Unit,
     reviewCount:Int, loading:Boolean, error:String?, refresh:()->Unit,
     page:@Composable (WorkTab)->Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WorkspaceSwitch(true,exit)
-            Text(name,Modifier.weight(1f),maxLines = 1,overflow = TextOverflow.Ellipsis,
-                color = colors.onSurfaceVariant,style = type.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-            if (tab!=WorkTab.Issues) Glyph(icons.Refresh,"Refresh Ryoni",refresh)
+            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Ryoni,switch) }
+            if (tab!=WorkTab.Issues) Glyph(icons.Refresh,"Refresh Ryoni on $name",refresh)
         }
         Box(Modifier.fillMaxWidth().height(3.dp)) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -132,7 +111,7 @@ fun WorkFailure(text:String, retry:()->Unit) {
 internal fun RyoniAccess(s:HubState,a:Actions) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        WorkspaceSwitch(true,a::back)
+        WorkspaceSwitch(Page.Ryoni,a::open)
         Spacer(Modifier.height(12.dp))
         RyoniMark(colors.primary,Modifier.size(68.dp))
         Text("Your Ryoni workspace",style = type.headlineMedium)

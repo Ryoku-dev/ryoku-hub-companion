@@ -223,7 +223,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     }
     val data=index
     val attention=data?.threads.orEmpty().filter { it.state=="attention" }
-    Workspace(desktop.name,tab,::select,actions::back,reviews.size+attention.size,pending || (data==null && error==null),error,::again) { selected ->
+    Workspace(desktop.name,tab,::select,actions::open,reviews.size+attention.size,pending || (data==null && error==null),error,::again) { selected ->
         if (data!=null && selected==tab) when(selected) {
             WorkTab.Threads -> threadState.SaveableStateProvider("threads") {
                 ThreadList(data,list,project,{ project=it; scope.launch { list.scrollToItem(0) } },

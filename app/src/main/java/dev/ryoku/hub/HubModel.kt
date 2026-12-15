@@ -196,7 +196,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             Page.Binder -> binderOrigin
             Page.About -> Page.Settings
             Page.Viewer -> Page.Mirror
-            Page.Mirror, Page.Trackpad, Page.Desk, Page.DesktopMusic -> Page.Remote
+            Page.Mirror, Page.Trackpad, Page.Desk -> Page.Remote
             Page.Scan -> Page.Pair
             Page.Pair -> if (state.onboarding) Page.Welcome else Page.Home
             else -> Page.Home
