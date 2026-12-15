@@ -29,7 +29,7 @@ internal val RyoPlayback.canSkip get() = current != null && (index < queue.lastI
 @Composable
 internal fun RyoNowPlaying(
     player: RyoPlayback, library: RyoLibrary, actions: RyoActions,
-    levels: StateFlow<FloatArray>, lyricsRevision: Int
+    levels: StateFlow<FloatArray>
 ) {
     val track = player.current
     if (track == null) {
@@ -61,7 +61,7 @@ internal fun RyoNowPlaying(
                 when (page) {
                     RyoPanel.Cover -> PlayerCover(track, player.playing || player.loading, actions, image)
                     RyoPanel.Queue -> RyoQueue(player, actions)
-                    RyoPanel.Lyrics -> key(track.id, lyricsRevision) { RyoLyrics(track, player.positionMs, actions) }
+                    RyoPanel.Lyrics -> key(track.id) { RyoLyrics(track, player.positionMs, actions) }
                 }
             }
         }
@@ -96,9 +96,7 @@ internal fun RyoNowPlaying(
                     if (subtitle.isNotBlank()) Text(subtitle, style = type.bodySmall, color = colors.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (panel == RyoPanel.Lyrics) IconButton({ actions.importLyrics(track) }) {
-                    Icon(icons.UploadFile, "Import lyrics")
-                } else IconButton({ actions.options(track) }) { Icon(icons.MoreVert, "Track options") }
+                IconButton({ actions.options(track) }) { Icon(icons.MoreVert, "Track options") }
             }
             if (wide) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 middle(Modifier.weight(1f).fillMaxHeight())

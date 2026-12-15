@@ -50,7 +50,6 @@ internal fun RyoLyrics(track: RyoTrack, positionMs: Long, actions: RyoActions) {
             else {
                 Icon(icons.Lyrics, null, Modifier.size(40.dp), tint = colors.onSurfaceVariant)
                 Text("No lyrics for this track", style = type.titleMedium)
-                Button({ actions.importLyrics(track) }, shape = form.action) { Text("Open LRC or text file") }
             }
         }
         return

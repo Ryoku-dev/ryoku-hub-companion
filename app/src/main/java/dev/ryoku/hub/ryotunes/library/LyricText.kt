@@ -11,16 +11,16 @@ private val offset = Regex("""(?im)^[ \t]*\[offset:[ \t]*([+-]?\d{1,9})][ \t]*$"
 private val tag = Regex("""(?i)\[(?:ar|al|ti|au|by|length|offset|re|ve|tool|la|id):.*]""")
 private val word = Regex("""<\d{1,4}:[0-5]\d(?:\.\d{1,3})?>""")
 
-internal fun InputStream.lyricText(): String {
+internal fun InputStream.lyricText(limit: Int = maxText): String {
     val reader = InputStreamReader(this, Charsets.UTF_8.newDecoder())
-    val chars = CharArray(maxText + 1)
+    val chars = CharArray(limit + 1)
     var used = 0
     while (used < chars.size) {
         val count = reader.read(chars, used, chars.size - used)
         if (count < 0) break
         used += count
     }
-    require(used <= maxText)
+    require(used <= limit)
     val text = String(chars, 0, used).removePrefix("\uFEFF")
     require(text.none { it.isISOControl() && it !in "\t\n\r" })
     return text

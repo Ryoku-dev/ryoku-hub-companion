@@ -23,7 +23,6 @@ data class RyoLibrary(
     val plays: Map<String,Int> = emptyMap(),
     val downloading: Map<String,Int> = emptyMap(),
     val pending: List<RyoTrack> = emptyList(),
-    val lyricsRevision: Int = 0,
     val loading: Boolean = false, val error: String? = null
 )
 
@@ -62,7 +61,6 @@ interface RyoControls {
 interface RyoActions : RyoControls {
     suspend fun artwork(track: RyoTrack, size: Int): ImageBitmap?
     suspend fun lyrics(track: RyoTrack): List<RyoLine>
-    fun importLyrics(track: RyoTrack)
     fun like(track: RyoTrack)
     fun options(track: RyoTrack)
     fun connectDevices()

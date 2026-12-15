@@ -50,7 +50,7 @@ internal fun RyoOverlays(state: HubState, hub: Actions) {
         Surface(Modifier.fillMaxSize(),color = colors.background) {
             Box(contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = 820.dp).fillMaxSize()) {
-                    RyoNowPlaying(player,data,a,a.levels,data.lyricsRevision)
+                    RyoNowPlaying(player,data,a,a.levels)
                 }
             }
         }
@@ -153,10 +153,6 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
         if (track.youtubeId != null) Item(icons.OpenInNew,"Open in YouTube Music",action = {
             ui.menu = null
             a.openYouTube(track)
-        }) {}
-        if (!track.radio) Item(icons.Lyrics,"Import lyrics","LRC or plain text",{
-            ui.menu = null
-            a.importLyrics(track)
         }) {}
         Item(icons.Info,"Track details",action = { info = !info }) {
             Icon(if (info) icons.ExpandLess else icons.ExpandMore,null)

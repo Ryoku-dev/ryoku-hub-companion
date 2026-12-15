@@ -47,12 +47,6 @@ internal class PhoneMusic(
     private val audio = activity.registerForActivityResult(OpenMultipleDocuments()) {
         if (it.isNotEmpty()) catalog.importFiles(it)
     }
-    private var lyricTrack: RyoTrack? = null
-    private val text = activity.registerForActivityResult(OpenDocument()) { uri ->
-        lyricTrack?.let { if (uri != null) catalog.importLyrics(it,uri) }
-        lyricTrack = null
-    }
-
     init { app.player.connect() }
 
     fun visible(active: Boolean) = catalog.visible(active)
@@ -93,11 +87,6 @@ internal class PhoneMusic(
     override fun pickMusic() = launch { audio.launch(arrayOf("audio/*")) }
     override fun download(track: RyoTrack) = catalog.download(track)
     override fun cancelDownload(track: RyoTrack) = catalog.cancelDownload(track)
-    override fun importLyrics(track: RyoTrack) = launch {
-        lyricTrack = track
-        text.launch(arrayOf("*/*"))
-    }
-
     override suspend fun youtube(section: YouTubeSection, value: String) = youtubeMusic.load(section,value)
     override fun openYouTube(track: RyoTrack) = launch {
         track.youtubeUrl?.let { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(it))) }

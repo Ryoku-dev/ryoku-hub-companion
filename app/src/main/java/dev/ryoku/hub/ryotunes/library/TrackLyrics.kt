@@ -23,21 +23,6 @@ import java.util.concurrent.TimeUnit
 private fun Context.lyricFile(id: String) =
     AtomicFile(File(filesDir, "ryotunes/${UUID.nameUUIDFromBytes(id.toByteArray())}.lrc"))
 
-internal fun Context.saveLyrics(track: RyoTrack, uri: Uri) {
-    require(uri.externalContent(this))
-    val text = contentResolver.openInputStream(uri)?.use { it.lyricText() } ?: error("No lyrics")
-    require(parseLyrics(text).isNotEmpty())
-    val file = lyricFile(track.id)
-    val out = file.startWrite()
-    try {
-        out.write(text.toByteArray())
-        file.finishWrite(out)
-    } catch (e: Exception) {
-        file.failWrite(out)
-        throw e
-    }
-}
-
 private val names = setOf("LYRICS", "UNSYNCEDLYRICS", "SYNCEDLYRICS", "UNSYNCED LYRICS", "SYNCED LYRICS")
 
 @OptIn(UnstableApi::class)

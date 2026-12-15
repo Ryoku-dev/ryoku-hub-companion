@@ -160,17 +160,11 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
 
     suspend fun artwork(track: RyoTrack, size: Int) = artwork.load(track, size)
 
-    suspend fun lyrics(track: RyoTrack): List<RyoLine> = runInterruptible(Dispatchers.IO) {
-        try { app.trackLyrics(track) } catch (_: Exception) { emptyList() }
-    }
+    private val lyricCache by lazy { LyricCache(app.cacheDir) }
 
-    fun importLyrics(track: RyoTrack, uri: Uri) {
-        worker.launch {
-            try {
-                app.saveLyrics(track, uri)
-                current.update { it.copy(lyricsRevision = it.lyricsRevision + 1, error = null) }
-            } catch (_: Exception) { failure("Choose a small UTF-8 .lrc or plain text file.") }
-        }
+    suspend fun lyrics(track: RyoTrack): List<RyoLine> = runInterruptible(Dispatchers.IO) {
+        val local = try { app.trackLyrics(track) } catch (_: Exception) { emptyList() }
+        local.ifEmpty { lyricCache.lookup(track) }
     }
 
     private fun change(tracks: List<RyoTrack> = emptyList(), edit: LibraryRecords.() -> LibraryRecords) {
