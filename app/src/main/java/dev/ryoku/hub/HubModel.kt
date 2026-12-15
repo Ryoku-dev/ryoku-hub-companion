@@ -5,22 +5,17 @@ import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.lifecycle.*
 import dev.ryoku.hub.link.*
+import dev.ryoku.hub.enhanced.EnhancedState
+import dev.ryoku.hub.music.TunePlayer
+import androidx.core.content.FileProvider
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 
-private fun Peer.entry() = Computer(id,name)
-private fun String.design() = Design.entries.firstOrNull { it.name.equals(this,true) } ?: Design.Material
-private fun Status.view(previous: Desktop?): Desktop {
-    val before = previous?.vitals?.history.orEmpty()
-    val history = if (cpu < 0) before else (before + cpu).takeLast(32)
-    val stats = if (preview) Vitals(cpu, history, memoryUsed, memoryTotal, diskUsed, diskTotal) else null
-    val image = previous?.takeIf { preview && it.revision == wallpaper }?.wallpaper
-    return Desktop(name, style.design(), dark, accent, files, clipboard, controls, volume,
-        muted, battery, nowPlaying, artist, playing, inbox.map { Incoming(it.id,it.name,it.size) },
-        hasPlayer, canLaunchTunes, route, stats, image, wallpaper)
-}
-
-class HubModel(app: Application) : AndroidViewModel(app), HubActions {
+class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app), HubActions {
+    private val photo = CameraHandoff(app,saved)
+    private var target: String? = null
+    private var destination: Page? = null
     private val prefs = app.getSharedPreferences("hub",0)
     private val client = LinkClient(app)
     private val clip = Clipboard(app,client)
@@ -28,10 +23,12 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
     private val peer get() = peers.firstOrNull { it.id == state.selected?.id }
     private var poll: Job? = null
     private var transfer: Job? = null
+    private var loadingImage: Job? = null
     private var foreground = false
     private var focused = false
     private var pending = emptyList<Uri>()
     private var pendingText: String? = null
+    internal val shareResult = Channel<String?>(Channel.CONFLATED)
     var state by mutableStateOf(HubState(
         design = prefs.getString("look",null).orEmpty().design(),
         follow = prefs.getBoolean("follow",true),dark = prefs.getBoolean("dark",true)
@@ -41,11 +38,39 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
     init {
         viewModelScope.launch {
             try { peers = client.peers() } catch (e: LinkException) { notice(e.message) }
-            val selected = peers.find { it.id == prefs.getString("selected",null) } ?: peers.firstOrNull()
+            val selected = peers.find { it.id == target } ?: peers.find { it.id == prefs.getString("selected",null) } ?: peers.firstOrNull()
             val initial = peers.isEmpty() && !prefs.getBoolean("started",false)
             state = state.copy(ready = true,page = if (initial) Page.Welcome else Page.Home,
                 onboarding = initial,computers = peers.map { it.entry() })
             choose(selected)
+            destination?.let { if (selected != null) open(it) }
+            if (photo.ready && selected != null && photo.owner == selected.id) cameraResult(true)
+            viewModelScope.launch { publishComputers(app,peers) }
+            viewModelScope.launch(Dispatchers.IO) {
+                photo.clean()
+                TunePlayer.cleanup(app)
+            }
+        }
+        viewModelScope.launch {
+            TunePlayer.state.collect { playback ->
+                playback.error?.let {
+                    notice(it)
+                    TunePlayer.clearError()
+                }
+                val current = if (playback.peerId == null) null else LocalPlayback(
+                    Song(playback.title,playback.artist,playback.positionMs),
+                    playback.durationMs,playback.playing,playback.preparing)
+                state = state.copy(playback = current)
+            }
+        }
+        viewModelScope.launch {
+            StayConnected.session.collect { session ->
+                val active = session.id != null && session.id == state.selected?.id
+                val mode = if (active) session.auto else AutoCopy.Off
+                if (mode != state.autoCopy) clip.reset()
+                state = state.copy(connected = active,autoCopy = mode,reconnecting = active && session.offline)
+                session.message?.let(::notice)
+            }
         }
     }
 
@@ -53,7 +78,13 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
     override fun clearNotice() = notice(null)
 
     private fun run(block: suspend () -> Unit) = viewModelScope.launch {
-        try { block() } catch (error: LinkException) { notice(error.message) }
+        try {
+            block()
+        } catch (error: LinkException) {
+            notice(error.message)
+        } catch (_: java.io.IOException) {
+            notice("Check that this phone has enough storage, then try again.")
+        }
     }
 
     override fun open(page: Page) {
@@ -98,20 +129,28 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
                 try {
                     val data = client.status(p)
                     val screen = data.view(state.desktop)
-                    state = state.copy(desktop = screen, offlineReason = null)
+                    val capture = data.capture?.let { CaptureRequest(it.id,it.folder) }
+                    if (photo.ready && data.files && photo.request != capture?.id && state.progress == null) {
+                        discardPhoto()
+                        notice("That camera request ended.")
+                    }
+                    state = state.copy(desktop = screen, capture = capture, offlineReason = null)
                     if (screen.wallpaper == null && data.preview && data.wallpaper.isNotEmpty()) {
                         try {
                             val image = client.wallpaper(p)
                             state = state.copy(desktop = screen.copy(wallpaper = image))
                         } catch (_: LinkException) { }
                     }
-                    if (focused && state.syncing && data.clipboard && state.progress == null && state.share == null) {
+                    if (focused && state.syncing && state.autoCopy != AutoCopy.Active && data.clipboard && state.progress == null && state.share == null) {
                         try { clip.tick(p) } catch (_: LinkException) { clip.reset() }
                     } else if (!data.clipboard || state.share != null) clip.reset()
                 } catch (e: LinkException) {
                     clip.reset()
-                    state = state.copy(desktop = null,offlineReason = e.message)
-                    if (e.code == 401) break
+                    state = state.copy(desktop = null,capture = null,offlineReason = e.message)
+                    if (e.code == 401) {
+                        if (TunePlayer.state.value.peerId == p.id) stopSong()
+                        break
+                    }
                 }
                 delay(if (state.desktop == null) 5000L else if (state.syncing || state.page == Page.Home) 1600L else 3000L)
             }
@@ -120,8 +159,15 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
 
     private fun choose(p: Peer?) {
         clip.reset()
+        val session = StayConnected.session.value
+        val connected = p != null && session.id == p.id
+        if (session.id != null && !connected) StayConnected.stop(getApplication())
+        if (photo.owner != p?.id) discardPhoto()
+        if (state.selected?.id != p?.id) discardMarkup()
         prefs.edit().putString("selected",p?.id).apply()
-        state = state.copy(selected = p?.entry(),desktop = null,offlineReason = null,
+        state = state.copy(selected = p?.entry(),desktop = null,offlineReason = null,capture = null,
+            connected = connected, autoCopy = if (connected) session.auto else AutoCopy.Off,
+            reconnecting = connected && session.offline,
             recent = if (p?.id == state.selected?.id) state.recent else emptyList(),
             syncing = p != null && prefs.getBoolean("sync-${p.id}",false))
         refresh()
@@ -137,8 +183,11 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
         if (transfer?.isActive == true) return notice("Finish the transfer first.")
         val current = peers.find { it.id == id } ?: return
         run {
+            if (StayConnected.session.value.id == id) StayConnected.stop(getApplication())
+            if (TunePlayer.state.value.peerId == id) stopSong()
             client.forget(current)
             peers = peers - current
+            launchShortcuts()
             prefs.edit().remove("sync-$id").apply()
             state = state.copy(computers = peers.map { it.entry() })
             if (state.selected?.id == id) choose(peers.firstOrNull())
@@ -159,6 +208,7 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
             try {
                 val linked = client.pair(uri)
                 peers = client.peers()
+                launchShortcuts()
                 state = state.copy(computers = peers.map { it.entry() })
                 choose(linked)
                 open(Page.Home)
@@ -178,10 +228,172 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
     override fun sync(enable: Boolean) {
         val p = peer ?: return
         prefs.edit().putBoolean("sync-${p.id}",enable).apply()
+        if (!enable && state.connected && state.autoCopy != AutoCopy.Off) startSession(false)
         state = state.copy(syncing = enable)
         clip.reset()
         refresh()
     }
+
+    private fun launchShortcuts() {
+        viewModelScope.launch { publishComputers(getApplication(),peers) }
+    }
+
+    fun navigate(page: Page, id: String? = null) {
+        destination = page
+        target = id
+        if (!state.ready) return
+        if (id != null && peers.any { it.id == id } && id != peer?.id) select(id)
+        if (peer != null) open(page)
+        refresh()
+    }
+
+    fun connectionAllowed(granted: Boolean) {
+        if (!granted) return notice("Allow notifications to receive files and camera requests outside Hub.")
+        startSession(false)
+    }
+
+    fun startSession(enhanced: Boolean) {
+        val p = peer ?: return
+        if (!foreground) return notice("Open Hub to start a connection.")
+        if (enhanced && (!state.connected || !state.syncing)) return
+        try {
+            StayConnected.start(getApplication(), p.id, enhanced)
+        } catch (_: IllegalStateException) {
+            notice("Open Hub to start a connection.")
+        } catch (_: SecurityException) {
+            notice("Check notification access and try again.")
+        }
+    }
+
+    internal fun access(result: EnhancedState) {
+        if (!state.connected || !state.syncing) return
+        if (result == EnhancedState.Ready || result == EnhancedState.Active) startSession(true)
+        else state = state.copy(autoCopy = when (result) {
+            EnhancedState.PermissionRequired -> AutoCopy.PermissionRequired
+            EnhancedState.Unsupported -> AutoCopy.Unsupported
+            else -> AutoCopy.Unavailable
+        })
+    }
+
+    fun newPhoto(): Uri? {
+        val p = peer ?: return null
+        val request = state.capture
+        if (request == null) {
+            notice("That request is no longer available.")
+            return null
+        }
+        if (state.progress != null) return null
+        state = state.copy(photo = null,notice = null)
+        return photo.begin(p.id,request)
+    }
+
+    fun cameraError(message: String) {
+        if (!photo.ready) discardPhoto()
+        notice(message)
+    }
+
+    fun cameraResult(success: Boolean) {
+        if (!success) return discardPhoto()
+        if (photo.owner == null) return
+        run {
+            try {
+                val preview = photo.preview()
+                if (photo.owner == peer?.id && photo.ready) state = state.copy(photo = preview,notice = null)
+            } catch (error: LinkException) {
+                discardPhoto()
+                notice(error.message)
+            }
+        }
+    }
+
+    override fun discardPhoto() {
+        photo.clear()
+        state = state.copy(photo = null)
+    }
+
+    override fun declinePhoto() {
+        val p = peer ?: return
+        val id = state.capture?.id ?: return
+        discardPhoto()
+        run {
+            client.decline(p,id)
+            if (peer == p && state.capture?.id == id) state = state.copy(capture = null)
+            refresh()
+        }
+    }
+
+    override fun sendPhoto() {
+        val request = state.capture ?: return notice("Reconnect to your computer before sending.")
+        if (photo.owner != peer?.id || photo.request != request.id || !photo.ready) return
+        transfer { p, progress ->
+            val file = client.photo(p,request.id,photo.jpeg,progress)
+            rememberFile(Exchange(file))
+            discardPhoto()
+            state = state.copy(capture = null)
+            "Saved to ${request.folder} on ${p.name}"
+        }
+    }
+
+    override fun markup(file: Exchange) {
+        val p = peer ?: return
+        if (loadingImage?.isActive == true || state.markup != null) return
+        if (file.uri == null || file !in state.recent || state.progress != null) return
+        loadingImage = run {
+            val doc = MarkupImages.open(getApplication(),file)
+            if (peer == p && state.page == Page.Files && state.markup == null)
+                state = state.copy(markup = doc,notice = null)
+        }
+    }
+
+    override fun discardMarkup() { state = state.copy(markup = null) }
+
+    override fun sendMarkup() {
+        val doc = state.markup ?: return
+        transfer { p, progress ->
+            val app = getApplication<Application>()
+            val output = MarkupImages.render(app,doc)
+            try {
+                val uri = FileProvider.getUriForFile(app,app.packageName + ".photos",output)
+                val name = client.send(p,uri,progress)
+                rememberFile(Exchange(name))
+                discardMarkup()
+                "Sent $name to ${p.name}"
+            } finally { output.delete() }
+        }
+    }
+
+    override fun playHere(id: String) {
+        val current = state.desktop ?: return
+        val file = current.inbox.firstOrNull { it.id == id } ?: return
+        val song = file.tune ?: return
+        if (!current.controls) return notice("Allow playback controls in Ryoku Settings → Phone.")
+        if (TunePlayer.state.value.transferId == id) return
+        val app = getApplication<Application>()
+        transfer { p, progress ->
+            val audio = try {
+                withContext(Dispatchers.IO) { TunePlayer.file(app,id) }
+            } catch (_: IllegalStateException) {
+                throw LinkException("Check available space on your phone.")
+            }
+            var started = false
+            try {
+                val track = Track(song.title,song.artist,song.positionMs)
+                client.cacheSong(p,RemoteFile(id,file.name,file.bytes,track),audio,progress)
+                if (!foreground) throw LinkException("Return to Hub and tap Play to switch devices.")
+                TunePlayer.start(app,audio,song.title,song.artist,p.id,id,song.positionMs)
+                started = true
+                "Switching to this phone…"
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IllegalStateException) {
+                throw LinkException("Open Hub to start playing on this phone.")
+            } finally { if (!started) audio.delete() }
+        }
+    }
+
+    override fun toggleSong() { TunePlayer.toggle(getApplication()) }
+    override fun seekSong(positionMs: Long) { TunePlayer.seek(getApplication(),positionMs) }
+    override fun stopSong() { TunePlayer.stop(getApplication()) }
 
     override fun control(action: String,value: Int) {
         val p = peer ?: return
@@ -193,7 +405,8 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
     }
 
     fun offer(files: List<Uri>, text: String?) {
-        if (files.any { it.scheme != "content" }) return notice("Choose files from the system picker.")
+        if (files.any { !it.externalContent(getApplication()) }) return notice("Choose files from the system picker.")
+        if (state.progress != null || state.share != null) return notice("Finish the current transfer first.")
         pending = files
         pendingText = text?.takeIf { files.isEmpty() && it.isNotBlank() }
         val description = when {
@@ -201,29 +414,41 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
             pendingText != null -> pendingText?.take(160)
             else -> return notice("No text or files to send.")
         }
-        state = state.copy(share = description,shareText = pendingText != null)
+        state = state.copy(share = description,shareText = pendingText != null,notice = null)
+        if (files.size == 1) viewModelScope.launch {
+            val name = files.first().displayName(getApplication())
+            if (name != null && pending === files) state = state.copy(share = name)
+        }
         if (state.ready && state.selected == null && !state.onboarding) open(Page.Pair)
     }
 
     override fun confirmShare() {
-        val p = peer ?: return
         val text = pendingText
-        if (text != null) run {
-            client.setClipboard(p,text)
-            notice("Copied to ${p.name}")
-        } else send(pending)
+        val files = pending
+        if (text == null && files.isEmpty()) return
+        transfer { p,progress ->
+            val message = if (text != null) {
+                client.setClipboard(p,text)
+                "Copied to ${p.name}"
+            } else sendFiles(p,files,progress,true)
+            finishShare(message)
+            message
+        }
     }
 
-    override fun dismissShare() {
+    override fun dismissShare() { if (state.progress == null) finishShare(null) }
+
+    private fun finishShare(message: String?) {
         pending = emptyList()
         pendingText = null
         state = state.copy(share = null,shareText = false)
+        shareResult.trySend(message)
     }
 
     private fun transfer(block: suspend (Peer,(Long,Long) -> Unit) -> String) {
         val p = peer ?: return
         if (transfer?.isActive == true) return notice("A transfer is already running.")
-        state = state.copy(progress = -1f)
+        state = state.copy(progress = -1f,notice = null)
         transfer = run {
             try {
                 var last = -1
@@ -250,13 +475,19 @@ class HubModel(app: Application) : AndroidViewModel(app), HubActions {
 
     fun noViewer() = notice("Open this file from Downloads → Ryoku Hub.")
 
-    fun send(files: List<Uri>) = transfer { p,progress ->
+    fun send(files: List<Uri>) = transfer { p,progress -> sendFiles(p,files,progress,false) }
+
+    private suspend fun sendFiles(p: Peer, files: List<Uri>, progress: Progress, shared: Boolean): String {
         var name = ""
-        for (uri in files) {
+        for ((index,uri) in files.withIndex()) {
             name = client.send(p,uri,progress)
             rememberFile(Exchange(name))
+            if (shared && index < files.lastIndex) {
+                pending = files.drop(index + 1)
+                state = state.copy(share = "${pending.size} remaining")
+            }
         }
-        if (files.size == 1) "Sent $name to ${p.name}" else "Sent ${files.size} files to ${p.name}"
+        return if (files.size == 1) "Sent $name to ${p.name}" else "Sent ${files.size} files to ${p.name}"
     }
 
     override fun receive(id: String) {

@@ -4,9 +4,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Remote, Settings }
 enum class Design { Material, Lithic, Adwaita, Fluent }
+data class CaptureRequest(val id: String, val folder: String)
+data class PhotoPreview(val folder: String, val image: ImageBitmap)
+enum class AutoCopy { Off, Starting, Active, Unavailable, PermissionRequired, Unsupported }
+
 data class Computer(val id: String, val name: String)
 data class Exchange(val name: String, val uri: String? = null)
-data class Incoming(val id: String, val name: String, val bytes: Long)
+data class Song(val title: String, val artist: String, val positionMs: Long)
+data class LocalPlayback(val song: Song, val durationMs: Long, val playing: Boolean, val preparing: Boolean)
+data class Incoming(val id: String, val name: String, val bytes: Long, val tune: Song? = null)
 data class Vitals(
     val cpu: Int, val history: List<Int>,
     val memoryUsed: Long, val memoryTotal: Long,
@@ -35,6 +41,13 @@ data class HubState(
     val follow: Boolean = true,
     val dark: Boolean = true,
     val syncing: Boolean = false,
+    val connected: Boolean = false,
+    val reconnecting: Boolean = false,
+    val autoCopy: AutoCopy = AutoCopy.Off,
+    val capture: CaptureRequest? = null,
+    val photo: PhotoPreview? = null,
+    val markup: MarkupDocument? = null,
+    val playback: LocalPlayback? = null,
     val pairing: Boolean = false,
     val share: String? = null,
     val shareText: Boolean = false,
@@ -48,6 +61,9 @@ data class HubState(
 }
 
 interface Actions : HubActions {
+    fun connection(enable: Boolean)
+    fun enhanced(enable: Boolean)
+    fun takePhoto()
     fun scan()
     fun chooseCode()
     fun pickFiles()
@@ -64,6 +80,16 @@ interface HubActions {
     fun appearance(design: Design, dark: Boolean, follow: Boolean)
     fun clipboard(send: Boolean)
     fun sync(enable: Boolean)
+    fun declinePhoto()
+    fun discardPhoto()
+    fun sendPhoto()
+    fun markup(file: Exchange)
+    fun discardMarkup()
+    fun sendMarkup()
+    fun playHere(id: String)
+    fun toggleSong()
+    fun seekSong(positionMs: Long)
+    fun stopSong()
     fun confirmShare()
     fun dismissShare()
     fun cancelTransfer()

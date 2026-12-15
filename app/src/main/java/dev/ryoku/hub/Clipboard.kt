@@ -26,12 +26,13 @@ internal class Clipboard(context: Context, private val client: LinkClient) {
     private fun sensitive() = manager.primaryClipDescription?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
 
     private fun safe(text: String?) = text?.takeUnless {
-        it.isBlank() || it.trimStart().startsWith("ryokuhub://") || it.length > 262144
+        it.isBlank() || it.trimStart().startsWith("ryokuhub://",ignoreCase = true) || it.length > 262144
     }
 
     private fun local(): String? {
         if (sensitive()) return null
         val clip = manager.primaryClip ?: return null
+        if (clip.itemCount != 1 || clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return null
         return safe(clip.getItemAt(0).text?.toString())
     }
 

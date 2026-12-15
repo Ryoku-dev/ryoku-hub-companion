@@ -45,9 +45,10 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                             }
                         }
                     }
+                    if (tabs && s.playback != null) PhonePlayer(s.playback,a)
                     if (tabs) Navigation(s,a)
                 }
-                if (s.progress != null)
+                if (s.progress != null && s.photo == null && s.markup == null && s.share == null)
                     Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) { Transfer(s,a) }
                 s.notice?.let { message ->
                     LaunchedEffect(message) { delay(3000); a.clearNotice() }
@@ -56,33 +57,9 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                 }
             }
         }
-        if (s.share != null && tabs && s.selected != null) {
-            val canSend = if (s.shareText) s.desktop?.clipboard else s.desktop?.files
-            val title = if (s.shareText) "Copy to ${s.selected.name}?" else "Send to ${s.selected.name}?"
-            val hint = when {
-                canSend == true -> s.share
-                s.desktop == null -> "Waiting for ${s.selected.name} on LAN or Tailscale…"
-                else -> "Unlock your computer and allow sharing in Ryoku Settings → Phone."
-            }
-            AlertDialog(onDismissRequest = a::dismissShare, title = { Text(title) }, shape = form.shape(form.dialog),
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text(hint)
-                        if (s.computers.size > 1) {
-                            Section("Send to")
-                            s.computers.forEach { computer ->
-                                Item(if (computer == s.selected) icons.CheckCircle else icons.Computer,
-                                    computer.name, action = { a.select(computer.id) })
-                            }
-                        }
-                    }
-                },
-                dismissButton = { TextButton(a::dismissShare) { Text("Cancel") } },
-                confirmButton = {
-                    Button({ a.confirmShare(); a.dismissShare() }, enabled = canSend == true && s.progress == null,
-                        shape = form.action) { Text(if (s.shareText) "Copy" else "Send") }
-                })
-        }
+        if (s.markup != null) Markup(s.markup,s,a)
+        else if (s.photo != null) PhotoReview(s.photo,s,a)
+        else if (s.share != null && tabs && s.selected != null) ShareReview(s,a)
     }
 }
 

@@ -11,6 +11,8 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 
 private fun gb(value: Long): String {
@@ -26,12 +28,20 @@ internal fun Meters(stats: Vitals) {
     var expanded by remember { mutableStateOf(false) }
     val memory = percent(stats.memoryUsed,stats.memoryTotal)
     val disk = percent(stats.diskUsed,stats.diskTotal)
-    Column(Modifier.fillMaxWidth().clip(form.panel).clickable { expanded = !expanded }
-        .padding(top = 4.dp,bottom = 11.dp)) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(25.dp)) {
-            Meter("CPU",stats.cpu,stats.history)
-            Meter("Memory",memory)
-            Meter("Storage",disk)
+    val stack = LocalDensity.current.fontScale > 1.2f
+    Column(Modifier.fillMaxWidth().clip(form.panel)
+        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+        .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide system details" else "Show system details") {
+            expanded = !expanded
+        }.padding(top = 4.dp, bottom = 11.dp)) {
+        if (stack) {
+            Resource("CPU", reading(stats.cpu))
+            Resource("Memory", reading(memory))
+            Resource("Storage", reading(disk))
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Meter("CPU", stats.cpu, stats.history)
+            Meter("Memory", memory)
+            Meter("Storage", disk)
         }
         AnimatedVisibility(expanded) {
             Column(Modifier.fillMaxWidth().padding(top = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -44,11 +54,16 @@ internal fun Meters(stats: Vitals) {
 
 @Composable
 private fun Resource(label: String, value: String) {
-    Row {
-        Text(label,Modifier.weight(1f),style = type.bodyMedium,color = colors.onSurfaceVariant)
-        Text(value,style = type.bodyMedium)
+    if (LocalDensity.current.fontScale > 1.2f && value.length > 8) {
+        Text(label, style = type.bodyMedium, color = colors.onSurfaceVariant)
+        Text(value, style = type.bodyMedium)
+    } else Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = type.bodyMedium, color = colors.onSurfaceVariant)
+        Text(value, style = type.bodyMedium)
     }
 }
+
+private fun reading(value: Int) = if (value < 0) "…" else "$value%"
 
 @Composable
 private fun RowScope.Meter(label: String, value: Int, history: List<Int>? = null) {
@@ -57,7 +72,7 @@ private fun RowScope.Meter(label: String, value: Int, history: List<Int>? = null
     val fraction by animateFloatAsState(value.coerceIn(0,100) / 100f,tween(form.duration,easing = form.curve))
     Column(Modifier.weight(1f)) {
         Text(label,style = type.bodyMedium,color = colors.onSurfaceVariant)
-        Text(if (value < 0) "…" else "$value%",style = type.headlineSmall,
+        Text(reading(value), style = type.headlineSmall,
             modifier = Modifier.padding(top = 3.dp,bottom = 8.dp))
         Canvas(Modifier.fillMaxWidth().height(25.dp)) {
             val w = size.width

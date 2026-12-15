@@ -5,6 +5,11 @@ import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import dev.ryoku.hub.enhanced.EnhancedClipboard
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
@@ -18,11 +23,27 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 class MainActivity : ComponentActivity() {
     private val model by viewModels<HubModel>()
     private val camera = registerForActivityResult(RequestPermission()) { model.cameraAllowed(it) }
+    private val notify = registerForActivityResult(RequestPermission()) { model.connectionAllowed(it) }
+    private val take = registerForActivityResult(TakePicture()) { model.cameraResult(it) }
+    private val photoPermission = registerForActivityResult(RequestPermission()) { granted ->
+        if (granted) openCamera() else model.cameraError("Camera access is off. You can decline the request.")
+    }
     private val image = registerForActivityResult(OpenDocument()) { uri ->
         if (uri != null) model.decodeCode(uri)
     }
     private val files = registerForActivityResult(OpenMultipleDocuments()) { selection ->
         if (selection.isNotEmpty()) model.send(selection)
+    }
+
+    private fun openCamera() {
+        val uri = model.newPhoto() ?: return
+        try {
+            take.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            model.cameraError("Install a camera app to take a photo.")
+        } catch (_: SecurityException) {
+            model.cameraError("Camera access was denied.")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,12 +63,43 @@ class MainActivity : ComponentActivity() {
                     model.noViewer()
                 }
             }
+            override fun takePhoto() {
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openCamera()
+                else photoPermission.launch(Manifest.permission.CAMERA)
+            }
+
+            override fun connection(enable: Boolean) {
+                if (!enable) StayConnected.stop(this@MainActivity)
+                else if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else model.connectionAllowed(getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+            }
+
+            override fun enhanced(enable: Boolean) {
+                val computer = model.state.selected ?: return
+                if (!enable) model.startSession(false)
+                else EnhancedClipboard.requestAccess { result ->
+                    if (model.state.selected == computer) model.access(result)
+                }
+            }
+
             override fun scan() = camera.launch(Manifest.permission.CAMERA)
             override fun chooseCode() = image.launch(arrayOf("image/*"))
             override fun pickFiles() = files.launch(arrayOf("*/*"))
         }
         if (savedInstanceState == null) readShare(intent)
         setContent {
+            LaunchedEffect(model) {
+                for (message in model.shareResult) {
+                    if (intent.action in setOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE,Intent.ACTION_PROCESS_TEXT)) {
+                        if (message != null) android.widget.Toast.makeText(this@MainActivity,message,android.widget.Toast.LENGTH_SHORT).show()
+                        if (intent.action == Intent.ACTION_PROCESS_TEXT || !isTaskRoot) finish()
+                        else moveTaskToBack(true)
+                        setIntent(Intent(this@MainActivity,MainActivity::class.java))
+                    }
+                }
+            }
             val state = model.state
             BackHandler(state.page != Page.Home && state.page != Page.Welcome) { model.back() }
             SideEffect {
@@ -62,11 +114,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         readShare(intent)
     }
 
     private fun readShare(intent: Intent) {
-        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return
+        val target = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
+        when (intent.action) {
+            HubAlerts.SHOW_CAMERA -> return model.navigate(Page.Home)
+            HubAlerts.SHOW_FILES -> return model.navigate(Page.Files)
+            Intent.ACTION_VIEW -> return model.navigate(Page.Home,target)
+            Intent.ACTION_PROCESS_TEXT -> return model.offer(emptyList(),
+                intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString())
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> if (target != null) model.navigate(Page.Home,target)
+            else -> return
+        }
         val items = if (intent.action == Intent.ACTION_SEND_MULTIPLE)
             IntentCompat.getParcelableArrayListExtra(intent,Intent.EXTRA_STREAM,Uri::class.java).orEmpty().filterIsInstance<Uri>()
         else listOfNotNull(IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,Uri::class.java))

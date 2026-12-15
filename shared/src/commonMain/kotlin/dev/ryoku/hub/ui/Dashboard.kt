@@ -117,9 +117,9 @@ internal fun Settings(s: HubState, a: Actions) {
         Section("Preferences")
         Panel {
             Item(icons.Palette,"Appearance",s.look.name + if (s.follow) " · Follow desktop" else "",{ a.open(Page.Appearance) })
-            if (s.selected != null) Toggle(icons.ContentPaste,"Sync clipboard","Sync new text while Hub is open or when you return within two minutes. Use only with a trusted PC.",s.syncing,a::sync)
         }
         if (s.selected != null) {
+            Connections(s,a)
             Text("Manage file, clipboard and remote permissions on your computer in Ryoku Settings → Phone.",
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
         }

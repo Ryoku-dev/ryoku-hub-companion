@@ -64,7 +64,6 @@ class LinkClient(context: Context) {
     }
 
     private fun snapshot(data: JSONObject, host: String): Status {
-        val inbox = data.optJSONArray("inbox")
         return Status(
             name = data.getString("name"),
             route = when {
@@ -93,11 +92,35 @@ class LinkClient(context: Context) {
             nowPlaying = data.optString("nowPlaying"),
             artist = data.optString("artist"),
             playing = data.optBoolean("playing"),
-            inbox = if (inbox == null) emptyList() else List(inbox.length()) { index ->
-                val row = inbox.getJSONObject(index)
-                RemoteFile(row.getString("id"), safeName(row.getString("name")), row.getLong("size"))
-            }
+            inbox = data.pending(),
+            capture = if (data.optBoolean("files")) data.capture() else null
         )
+    }
+
+    internal suspend fun events(peer: Peer, revision: String, clips: Boolean): Events = io {
+        store.bridge(peer).events(revision,clips)
+    }
+
+    internal suspend fun decline(peer: Peer, id: String): Unit = io {
+        if (validId.matches(id)) store.bridge(peer).json("capture/$id", method = "DELETE")
+    }
+
+    internal suspend fun photo(peer: Peer, id: String, file: java.io.File, progress: Progress) = io {
+        store.bridge(peer).photo(id,file,progress)
+    }
+
+    internal suspend fun cacheSong(peer: Peer, file: RemoteFile, target: java.io.File, progress: Progress) = io {
+        store.bridge(peer).cacheSong(file,target,progress)
+    }
+
+    internal suspend fun pauseTune(peer: Peer, id: String): Long = io {
+        require(validId.matches(id))
+        store.bridge(peer).json("tune/$id", JSONObject().put("action","pause")).getLong("positionMs")
+    }
+
+    internal suspend fun finishTune(peer: Peer, id: String): Unit = io {
+        require(validId.matches(id))
+        store.bridge(peer).json("files/$id", method = "DELETE")
     }
 
     suspend fun wallpaper(peer: Peer): ImageBitmap = io {

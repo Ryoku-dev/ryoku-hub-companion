@@ -4,14 +4,13 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
@@ -19,42 +18,49 @@ import androidx.compose.ui.unit.*
 
 @Composable
 internal fun Welcome(a: Actions) {
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(750, easing = EaseOutCubic)) }
+    val enter = remember { Animatable(0f) }
+    val design = form
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(design.duration, easing = design.curve)) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
         val height = maxHeight
         val compact = height < 760.dp || maxWidth < 380.dp
-        val spacing = if (compact) 16.dp else 24.dp
         val inset = if (compact) 22.dp else 28.dp
-        val size = ((maxWidth - inset * 2).value / 6.8f).coerceIn(34f, if (compact) 40f else 46f)
-        val cover = minOf(height * .59f, height - if (compact) 348.dp else 380.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = height).navigationBarsPadding()) {
-            Box(Modifier.fillMaxWidth().height(cover.coerceIn(228.dp,600.dp))) {
-                Cover(Modifier.fillMaxSize().clipToBounds().graphicsLayer {
-                    scaleX = 1.06f - .06f * reveal.value; scaleY = scaleX
-                })
-                Box(Modifier.fillMaxWidth().height(148.dp).background(Brush.verticalGradient(
-                    0f to Ink.copy(.16f), .55f to Ink.copy(if (compact) .46f else .18f), 1f to Color.Transparent)))
-                Row(Modifier.statusBarsPadding().padding(inset,18.dp), verticalAlignment = Alignment.CenterVertically) {
+        val titleSize = ((maxWidth - inset * 2).value / 8.1f).coerceIn(30f, 46f)
+        val header = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 82.dp
+        val cover = minOf(height * .56f, height - if (compact) 338.dp else 386.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .heightIn(min = height).navigationBarsPadding()) {
+            Box(Modifier.fillMaxWidth().height(cover.coerceIn(256.dp, 600.dp))) {
+                Devices(Modifier.fillMaxSize(), header = header)
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                    0f to Ink.copy(.5f), .24f to Color.Transparent,
+                    .76f to Color.Transparent, 1f to Ink)))
+                Row(Modifier.statusBarsPadding().padding(horizontal = inset, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Mark(29)
-                    Text("Ryoku Hub", Modifier.weight(1f).padding(start = 10.dp), style = type.titleLarge.copy(fontWeight = FontWeight.Bold), color = Ivory)
-                    IconButton({ a.open(Page.Appearance) }, Modifier.background(Ink.copy(.6f),form.action)) {
+                    Text("Ryoku Hub", Modifier.weight(1f).padding(start = 10.dp),
+                        style = type.titleLarge.copy(fontWeight = FontWeight.Bold), color = Ivory)
+                    IconButton({ a.open(Page.Appearance) }, Modifier.size(48.dp).background(Ink.copy(.6f), form.action)) {
                         Icon(icons.Palette, "Appearance", tint = Ivory)
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = spacing).graphicsLayer {
-                translationY = 22.dp.toPx() * (1 - reveal.value); alpha = .4f + .6f * reveal.value
-            }) {
+            Column(Modifier.padding(horizontal = inset).graphicsLayer {
+                translationY = 16.dp.toPx() * (1 - enter.value)
+                alpha = enter.value
+            }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(buildAnnotatedString {
-                    append("Pair your\ndesktop")
+                    append("Copy here.\nPaste on Ryoku")
                     withStyle(SpanStyle(color = Sun)) { append(".") }
-                }, style = type.displayMedium.copy(fontSize = size.sp, lineHeight = (size + 3).sp), color = Ivory)
-                Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
-                Text("Open Ryoku Settings → Phone on your computer. Choose Pair phone on LAN or Tailscale.",
-                    style = if (compact) type.bodyLarge.copy(fontSize = 15.sp,lineHeight = 22.sp) else type.bodyLarge,
-                    color = colors.onSurfaceVariant)
+                }, Modifier.semantics { heading() }, color = Ivory,
+                    style = type.displayMedium.copy(fontSize = titleSize.sp, lineHeight = (titleSize + 4).sp))
+                Text(buildAnnotatedString {
+                    append("On your computer, open Ryoku Settings → Connections → Phone and choose ")
+                    withStyle(SpanStyle(color = Ivory, fontWeight = FontWeight.Medium)) { append("Pair phone") }
+                    append(".")
+                }, style = type.bodyLarge, color = colors.onSurfaceVariant)
             }
+            Spacer(Modifier.height(22.dp))
             Spacer(Modifier.weight(1f))
             Column(Modifier.padding(horizontal = inset).padding(bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -79,7 +85,7 @@ internal fun Appearance(s: HubState, a: Actions) {
                     val outline = if (checked) colors.primary else colors.outlineVariant
                     Column(Modifier.weight(1f).clip(f.panel).background(colors.surface)
                         .border(if (checked) 2.dp else 1.dp, outline, f.panel)
-                        .clickable { a.appearance(design,s.night,false) }.padding(14.dp)) {
+                        .semantics { selected = checked }.clickable(role = Role.RadioButton) { a.appearance(design,s.night,false) }.padding(14.dp)) {
                         Column(Modifier.fillMaxWidth().height(94.dp).background(colors.surfaceVariant, f.panel)
                             .padding(11.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -119,17 +125,23 @@ internal fun Pairing(s: HubState, a: Actions) {
     var manual by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf("") }
     ScrollPage {
-        Header(if (s.onboarding) "Connect" else "Add computer", a::back)
+        Header(if (s.onboarding) "Pair your computer" else "Add computer", a::back)
         PairIllustration()
-        Text("Pair your computer",style = type.headlineLarge)
-        Text("Use the same local network or connect both devices to Tailscale.",style = type.bodyLarge,color = colors.onSurfaceVariant)
-        Panel {
-            Item(icons.Tune, "Open Ryoku Settings", "Choose Connections → Phone.")
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            Item(icons.QrCode, "Enable Ryoku Hub", "Choose LAN or Tailscale, then Pair phone.")
-        }
-        if (s.pairing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else {
+        if (s.pairing) {
+            Text("Connecting…", style = type.headlineSmall)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else {
+            Text("Get a pairing code", Modifier.semantics { heading() }, style = type.headlineLarge)
+            Text("Connect both devices to the same network or Tailscale. In Ryoku Settings, open Connections → Phone.",
+                style = type.bodyLarge, color = colors.onSurfaceVariant)
+            Text(buildAnnotatedString {
+                append("Turn on ")
+                withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.Medium)) { append("Connect Ryoku Hub") }
+                append(" and choose ")
+                withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.Medium)) { append("Pair phone") }
+                append(".")
+            }, style = type.bodyLarge, color = colors.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
             Action("Scan QR code",icons.QrCodeScanner) { a.scan() }
             Action("Open a QR image",icons.Image,filled = false) { a.chooseCode() }
             if (manual) {

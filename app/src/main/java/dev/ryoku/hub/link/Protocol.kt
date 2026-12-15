@@ -4,7 +4,8 @@ import java.io.IOException
 import java.net.URI
 
 data class Peer(val id: String, val name: String, val host: String, val port: Int, val pin: String, val alternatives: List<String> = emptyList())
-data class RemoteFile(val id: String, val name: String, val size: Long)
+data class Track(val title: String, val artist: String, val positionMs: Long)
+data class RemoteFile(val id: String, val name: String, val size: Long, val tune: Track? = null)
 data class Status(
     val name: String = "",
     val style: String = "material",
@@ -29,7 +30,8 @@ data class Status(
     val memoryUsed: Long = 0,
     val memoryTotal: Long = 0,
     val diskUsed: Long = 0,
-    val diskTotal: Long = 0
+    val diskTotal: Long = 0,
+    val capture: Request? = null
 )
 
 class LinkException(message: String, val code: Int = 0) : IOException(message)

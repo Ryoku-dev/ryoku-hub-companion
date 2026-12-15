@@ -23,7 +23,8 @@ internal fun Files(s: HubState, a: Actions) {
             if (d.inbox.isNotEmpty() || s.recent.isEmpty()) Panel {
                 if (d.inbox.isEmpty()) Item(icons.Inbox,"No files waiting","Choose Send file in Ryoku Settings → Phone. Files you accept here go to Downloads.")
                 d.inbox.forEach { file ->
-                    Item(Icons.AutoMirrored.Outlined.InsertDriveFile, file.name, fileSize(file.bytes), { a.receive(file.id) }) {
+                    if (file.tune != null) TuneOffer(file,a)
+                    else Item(Icons.AutoMirrored.Outlined.InsertDriveFile, file.name, fileSize(file.bytes), { a.receive(file.id) }) {
                         Icon(icons.Download,"Download",tint = colors.primary)
                     }
                 }
@@ -35,7 +36,12 @@ internal fun Files(s: HubState, a: Actions) {
                         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         if (file.uri == null) Item(icons.Upload,file.name,"Sent to ${d.name}")
                         else Item(icons.Download,file.name,"Saved to Downloads",{ a.openFile(file.uri) }) {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew,"Open file",tint = colors.primary)
+                            if (file.name.substringAfterLast('.', "").lowercase() in editableImages) {
+                                TextButton({ a.markup(file) }, enabled = s.progress == null, shape = form.action) {
+                                    Icon(icons.Edit, null, Modifier.size(18.dp))
+                                    Text("Mark up", Modifier.padding(start = 6.dp), style = type.labelLarge)
+                                }
+                            } else Icon(Icons.AutoMirrored.Outlined.OpenInNew,"Open file",tint = colors.primary)
                         }
                     }
                 }
@@ -43,6 +49,8 @@ internal fun Files(s: HubState, a: Actions) {
         }
     }
 }
+
+private val editableImages = setOf("png", "jpg", "jpeg", "webp", "bmp", "heic", "heif", "avif")
 
 internal fun fileSize(size: Long) = when {
     size < 1024 -> "$size B"
