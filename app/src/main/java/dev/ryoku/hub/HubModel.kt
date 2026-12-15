@@ -107,7 +107,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     private fun updateSections() {
         val d = state.desktop
-        tools.update(peer,foreground && state.page == Page.Kit && d != null,d?.downloads == true,d?.bots == true)
+        tools.update(peer,foreground && state.page == Page.Kit && d != null,d?.downloads == true,bots = false)
         pointer.update(peer,foreground && d?.input == true &&
             (state.page == Page.Trackpad || (state.page == Page.Viewer && d.screen)))
         if (d == null) updater.update(null,null)
@@ -207,7 +207,6 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (state.pairing) return
         if (state.page == Page.Pair && pairOrigin == Page.RyoTunes && !externalShare && state.share != null)
             dismissShare()
-        if (state.page == Page.Kit && state.kit.bot != null) return kit(KitEvent.Back)
         if (state.page == Page.DesktopMusic && state.music.playlist != null) return music(MusicEvent.Back)
         open(when (state.page) {
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
