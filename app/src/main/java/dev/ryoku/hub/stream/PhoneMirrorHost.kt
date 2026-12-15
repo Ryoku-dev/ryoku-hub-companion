@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @Composable
-internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, actions: Actions) {
+internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, actions: Actions, compact: Boolean) {
     val context = LocalContext.current
     val cast by PhoneCastService.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -43,7 +43,7 @@ internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, a
     val active = current?.live == true || current?.pending == true
     SharePhone(desktop.name, Build.VERSION.SDK_INT >= 34, checking || choosing,
         current?.pending == true, current?.live == true, problem ?: current?.error,
-        advanced, { advanced = !advanced }, { PhoneCastService.stop(context) }) {
+        compact, advanced, { advanced = !advanced }, { PhoneCastService.stop(context) }) {
         if (!checking && !choosing && !active) scope.launch {
             checking = true
             problem = null

@@ -101,9 +101,9 @@ class MainActivity : ComponentActivity() {
             }
 
             @Composable
-            override fun PhoneMirror(desktop: Desktop) {
+            override fun PhoneMirror(desktop: Desktop, compact: Boolean) {
                 val peer = model.peer ?: return
-                key(peer.id) { dev.ryoku.hub.stream.PhoneMirrorHost(model.client,peer,desktop,this) }
+                key(peer.id) { dev.ryoku.hub.stream.PhoneMirrorHost(model.client,peer,desktop,this,compact) }
             }
 
             @Composable

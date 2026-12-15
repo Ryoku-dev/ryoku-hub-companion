@@ -26,8 +26,8 @@ import androidx.compose.ui.window.DialogProperties
 internal fun Home(s: HubState, a: Actions) {
     val d = s.desktop
     val scroll = rememberScrollState()
-    LaunchedEffect(s.capture?.id) {
-        if (s.capture != null) scroll.scrollTo(0)
+    LaunchedEffect(s.capture?.id, d?.sharing) {
+        if (s.capture != null || d?.sharing == ScreenPhase.Ready || d?.sharing == ScreenPhase.Invited) scroll.scrollTo(0)
     }
     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         DesktopScene(s,a,scroll)
@@ -35,6 +35,10 @@ internal fun Home(s: HubState, a: Actions) {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (d == null) ConnectionHint(s,a)
             else {
+                if (d.sharing.phone) a.PhoneMirror(d,compact = true)
+                if (d.sharing == ScreenPhase.Ready) {
+                    Action("View desktop", icons.CastConnected) { a.open(Page.Viewer) }
+                }
                 if (d.files) {
                     s.capture?.let { CameraOffer(it, s.progress == null, a) }
                     if (d.inbox.isNotEmpty()) Panel {

@@ -140,7 +140,9 @@ internal fun Network(s: HubState, a: Actions) {
 
 @Composable
 internal fun Mirror(s: HubState, a: Actions) {
-    var desktop by remember { mutableStateOf(true) }
+    var desktop by remember(s.selected) {
+        mutableStateOf(s.desktop?.let { !it.sharing.phone && (it.screen || !it.mirror) } ?: true)
+    }
     ScrollPage {
         Header("Mirror screen",a::back)
         Sections(listOf("Desktop to phone","Phone to desktop"),if (desktop) 0 else 1) { desktop = it == 0 }
@@ -158,7 +160,7 @@ internal fun Mirror(s: HubState, a: Actions) {
         else {
             Panel {
                 Item(icons.DesktopAccessDisabled,"Allow phone mirroring",
-                    "On ${d.name}, open Super + K → Phone → Access → Remote. Turn on Mirror phone and keep the desktop unlocked.")
+                    "On ${d.name}, open Super + K → Phone → Mirror screen. Turn on Mirror phone for this device.")
             }
             Action("Check access",icons.Refresh,onClick = a::refresh)
         }

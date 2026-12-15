@@ -24,6 +24,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun Viewer(s: HubState,a: Actions) {
     val d = s.desktop
+    var attempt by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<String?>(null) }
     var live by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf(true) }
@@ -60,9 +61,17 @@ internal fun Viewer(s: HubState,a: Actions) {
         LaunchedEffect(message) { failure = message }
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Header("Session ended",a::back)
+            Header(if (live) "Session ended" else "Couldn’t start sharing",a::back)
             Panel { Item(icons.Cast,message) }
-            Action("Back to Mirror screen",onClick = a::back)
+            if (d?.screen == true) Action("Try again",icons.Refresh) {
+                attempt++
+                failure = null
+                live = false
+                controls = true
+                keyboard = false
+                viewport.value = Viewport()
+            }
+            Action("Back to Mirror screen",filled = false,onClick = a::back)
         }
         return
     }
@@ -96,14 +105,14 @@ internal fun Viewer(s: HubState,a: Actions) {
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().onSizeChanged { area ->
                 viewport.value = viewport.value.transform(area,fit(area,ratio),Offset.Zero,Offset.Zero,1f)
             },contentAlignment = Alignment.Center) {
-                a.Video(if (s.sharp) "sharp" else "balanced",
+                key(attempt) { a.Video(if (s.sharp) "sharp" else "balanced",
                     Modifier.aspectRatio(ratio).graphicsLayer {
                         scaleX = viewport.value.scale
                         scaleY = viewport.value.scale
                         translationX = viewport.value.offset.x
                         translationY = viewport.value.offset.y
                     },
-                    { w,h -> dimensions = IntSize(w,h) }, { live = true }, { failure = it })
+                    { w,h -> dimensions = IntSize(w,h) }, { live = true }, { failure = it }) }
                 if (live) {
                     var tap by remember { mutableStateOf(Offset.Zero) }
                     var pulse by remember { mutableIntStateOf(0) }
@@ -123,7 +132,7 @@ internal fun Viewer(s: HubState,a: Actions) {
                         drawCircle(color.copy(.32f*(1-glow.value)),radius,tap)
                         drawCircle(color.copy(1-glow.value),radius,tap,style = Stroke(2.dp.toPx()))
                     }
-                } else WaitingForScreen(d.name,a::back)
+                } else WaitingForScreen(d,a::back)
             }
             if (portrait && live && !keyboard) {
                 Surface(color = colors.background,shape = form.shape(form.dialog)) {
@@ -204,14 +213,16 @@ private fun ViewerTools(mode: ScreenMode, direct: Boolean, viewport: MutableStat
 }
 
 @Composable
-private fun WaitingForScreen(name: String,back: () -> Unit) {
+private fun WaitingForScreen(d: Desktop,back: () -> Unit) {
+    val ready = d.sharing == ScreenPhase.Ready || d.sharing == ScreenPhase.Streaming
     Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.Center) {
         Spacer(Modifier.weight(1f))
         CircularProgressIndicator(Modifier.size(40.dp))
         Spacer(Modifier.height(24.dp))
-        Text("Choose a display",style = type.headlineSmall,color = Ivory)
-        Text("Approve sharing on $name",style = type.bodyLarge,color = Ivory.copy(.8f),textAlign = TextAlign.Center)
+        Text(if (ready) "Connecting…" else "Check ${d.name}",style = type.headlineSmall,color = Ivory)
+        Text(if (ready) "Starting the video stream" else "Choose a display in the sharing window on your computer.",
+            style = type.bodyLarge,color = Ivory.copy(.8f),textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         FilledTonalButton(back,shape = form.action) { Text("Cancel") }
         Spacer(Modifier.weight(1f))

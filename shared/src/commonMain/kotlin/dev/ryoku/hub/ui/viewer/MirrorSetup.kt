@@ -14,6 +14,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
+enum class ScreenPhase(val phone: Boolean = false) {
+    Idle, Choosing, Ready, Streaming, Invited(true), Casting(true);
+
+    companion object {
+        fun from(wire: String, screen: Boolean, mirror: Boolean) = entries.firstOrNull {
+            it.name.equals(wire,ignoreCase = true) && (if (it.phone) mirror else screen)
+        } ?: Idle
+    }
+}
+
 @Composable
 internal fun ColumnScope.ShareDesktop(s: HubState, a: Actions) {
     val d = s.desktop
@@ -54,11 +64,22 @@ internal fun ColumnScope.ShareDesktop(s: HubState, a: Actions) {
     if (!d.screen) {
         Panel {
             Item(icons.DesktopAccessDisabled,"Allow desktop sharing",
-                "On ${d.name}, open Super + K → Phone → Remote and turn on Share desktop.")
+                "On ${d.name}, open Super + K → Phone → Mirror screen → Desktop to phone, then turn on Share desktop.")
             Item(icons.TouchApp,"Want to control it too?",
                 "Enable Trackpad & keyboard in the same place. You can leave it off to just watch.")
         }
     } else {
+        val phase = d.sharing
+        if (phase.phone) {
+            Panel { Item(icons.CastConnected,"Phone sharing is open","End the session in Phone to desktop first.") }
+            return
+        }
+        Action(if (phase == ScreenPhase.Ready) "View desktop" else "Begin sharing", icons.CastConnected) { a.open(Page.Viewer) }
+        Text(when (phase) {
+            ScreenPhase.Ready -> "Your display is ready. Leaving Hub ends the session."
+            ScreenPhase.Choosing -> "The display picker is open on ${d.name}."
+            else -> "The display picker will open on ${d.name}. Choose a display there to start."
+        },style = type.bodyMedium,color = colors.onSurfaceVariant)
         Section("Picture")
         Sections(listOf("Balanced","Sharper"),if (s.sharp) 1 else 0) { a.quality(it == 1) }
         AnimatedContent(s.sharp) { sharp ->
@@ -66,10 +87,7 @@ internal fun ColumnScope.ShareDesktop(s: HubState, a: Actions) {
                 else "Up to 720p at 30 fps. Uses less bandwidth.",
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
-        Action("Start session",icons.CastConnected) { a.open(Page.Viewer) }
-        Text("Choose a display on ${d.name} to start. Leaving Hub stops the session.",
-            style = type.bodyMedium,color = colors.onSurfaceVariant)
-        if (!d.input) Panel { Item(icons.Visibility,"View only","For control, enable Trackpad & keyboard in Super + K → Phone → Remote.") }
+        if (!d.input) Panel { Item(icons.Visibility,"View only","For control, enable Trackpad & keyboard in Super + K → Phone → Access → Remote.") }
     }
     var guide by remember { mutableStateOf(false) }
     Panel { Item(icons.Gesture,"Gestures","Tap, scroll, zoom and type",{ guide = true }) }

@@ -30,7 +30,8 @@ data class Desktop(
     val input: Boolean = false, val downloads: Boolean = false, val bots: Boolean = false,
     val updates: Boolean = false, val tailscale: Boolean = false,
     val screen: Boolean = false, val directTouch: Boolean = false, val binder: Boolean = false,
-    val mirror: Boolean = false, val ryoni: Boolean = false, val reviews: Boolean = false
+    val mirror: Boolean = false, val ryoni: Boolean = false, val reviews: Boolean = false,
+    val sharing: ScreenPhase = ScreenPhase.Idle
 )
 
 data class HubState(
@@ -80,7 +81,7 @@ interface Actions : HubActions {
     @androidx.compose.runtime.Composable
     fun Ryoni(desktop: Desktop)
     @androidx.compose.runtime.Composable
-    fun PhoneMirror(desktop: Desktop)
+    fun PhoneMirror(desktop: Desktop, compact: Boolean = false)
     @androidx.compose.runtime.Composable
     fun Binder(back: () -> Unit)
     @androidx.compose.runtime.Composable

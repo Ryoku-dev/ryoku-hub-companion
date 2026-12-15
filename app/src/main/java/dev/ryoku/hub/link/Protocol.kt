@@ -42,7 +42,8 @@ data class Status(
     val memoryTotal: Long = 0,
     val diskUsed: Long = 0,
     val diskTotal: Long = 0,
-    val capture: Request? = null
+    val capture: Request? = null,
+    val screenPhase: String = ""
 )
 
 class LinkException(message: String, val code: Int = 0) : IOException(message)
