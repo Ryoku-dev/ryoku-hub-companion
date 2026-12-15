@@ -13,6 +13,7 @@ data class Status(
     val accent: String = "",
     val clipboard: Boolean = false,
     val files: Boolean = false,
+    val music: Boolean = false,
     val controls: Boolean = false,
     val volume: Int = 0,
     val muted: Boolean = false,

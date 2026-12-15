@@ -21,6 +21,9 @@ class LinkClient(context: Context) {
     private val app = context.applicationContext
     private val store by lazy { PeerStore.get(app) }
 
+    internal suspend fun <T> music(peer: Peer, block: suspend Bridge.() -> T): T =
+        io { store.bridge(peer).block() }
+
     suspend fun peers(): List<Peer> = io { store.peers() }
     suspend fun forget(peer: Peer): Unit = io {
         val desktop = store.bridge(peer)
@@ -85,6 +88,7 @@ class LinkClient(context: Context) {
             accent = data.optString("accent"),
             clipboard = data.optBoolean("clipboard"),
             files = data.optBoolean("files"),
+            music = data.optBoolean("music"),
             controls = data.optBoolean("controls"),
             volume = data.optInt("volume").coerceIn(0, 100),
             muted = data.optBoolean("muted"),

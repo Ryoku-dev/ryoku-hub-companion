@@ -15,7 +15,7 @@ kotlin {
         commonMain.dependencies {
             api(compose.runtime)
             api(compose.foundation)
-            api(compose.material3)
+            api("org.jetbrains.compose.material3:material3:1.10.0-alpha05")
             implementation(compose.components.resources)
             implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
         }

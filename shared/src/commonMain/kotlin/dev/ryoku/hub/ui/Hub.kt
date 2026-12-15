@@ -2,7 +2,7 @@ package dev.ryoku.hub.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Remote, Settings }
+enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, Settings }
 enum class Design { Material, Lithic, Adwaita, Fluent }
 data class CaptureRequest(val id: String, val folder: String)
 data class PhotoPreview(val folder: String, val image: ImageBitmap)
@@ -26,7 +26,7 @@ data class Desktop(
     val artist: String, val playing: Boolean, val inbox: List<Incoming>,
     val hasPlayer: Boolean, val canLaunchTunes: Boolean,
     val route: String, val vitals: Vitals?,
-    val wallpaper: ImageBitmap?, val revision: String
+    val wallpaper: ImageBitmap?, val revision: String, val music: Boolean = false
 )
 
 data class HubState(
@@ -47,11 +47,15 @@ data class HubState(
     val capture: CaptureRequest? = null,
     val photo: PhotoPreview? = null,
     val markup: MarkupDocument? = null,
+    val cover: ImageBitmap? = null,
+    val copiedToDesktop: Boolean? = null,
+    val music: MusicState = MusicState(),
     val playback: LocalPlayback? = null,
     val pairing: Boolean = false,
     val share: String? = null,
     val shareText: Boolean = false,
     val recent: List<Exchange> = emptyList(),
+    val transferLabel: String? = null,
     val progress: Float? = null,
     val notice: String? = null
 ) {
@@ -86,6 +90,7 @@ interface HubActions {
     fun markup(file: Exchange)
     fun discardMarkup()
     fun sendMarkup()
+    fun music(event: MusicEvent)
     fun playHere(id: String)
     fun toggleSong()
     fun seekSong(positionMs: Long)
@@ -94,6 +99,8 @@ interface HubActions {
     fun dismissShare()
     fun cancelTransfer()
     fun receive(id: String)
+    fun receiveAll()
+    fun clearTransfers()
     fun control(action: String, value: Int = 0)
     fun clearNotice()
 }

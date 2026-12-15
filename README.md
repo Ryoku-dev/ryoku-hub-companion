@@ -1,6 +1,6 @@
 # Ryoku Hub
 
-In **Ryoku Settings → Connections → Phone**, turn on **Connect Ryoku Hub**. Choose LAN or Tailscale, then **Pair phone**. Scan the code within two minutes.
+On Ryoku, open **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the QR code within two minutes. Turn on **RyoTunes library** there to browse your music.
 
 Use **Stay connected** for incoming files and camera requests. For optional background text sync, start Shizuku in ADB mode and turn on **Sync clipboard → Background clipboard** in Hub settings.
 

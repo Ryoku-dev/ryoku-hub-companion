@@ -1,6 +1,7 @@
 package dev.ryoku.hub.link
 
 import android.content.Context
+import android.os.BatteryManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -18,6 +19,12 @@ internal class PeerStore private constructor(context: Context) {
     companion object {
         private var instance: PeerStore? = null
         @Synchronized fun get(context: Context) = instance ?: PeerStore(context).also { instance = it }
+    }
+
+    private val battery = context.getSystemService(BatteryManager::class.java)
+    private fun power(): Pair<Int,Boolean>? {
+        val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return if (level in 0..100) level to battery.isCharging else null
     }
 
     private val connections = mutableMapOf<Pair<String, String>, Bridge>()
@@ -50,7 +57,7 @@ internal class PeerStore private constructor(context: Context) {
         val (saved, token) = stored(peer)
         val address = host ?: saved.host
         require(address == saved.host || address in saved.alternatives)
-        return connections.getOrPut(saved.id to address) { Bridge(address, saved.port, saved.pin, token) }
+        return connections.getOrPut(saved.id to address) { Bridge(address, saved.port, saved.pin, token, ::power) }
     }
 
     @Synchronized fun connected(peer: Peer, host: String, advertised: List<String>) {

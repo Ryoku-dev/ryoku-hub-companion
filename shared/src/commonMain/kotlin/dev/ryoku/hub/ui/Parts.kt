@@ -46,11 +46,12 @@ internal fun Action(
     val down by source.collectIsPressedAsState()
     val round by animateFloatAsState(
         (if (down) form.pressed else form.button).coerceAtMost(28).toFloat(),
-        tween(form.press, easing = form.curve))
+        if (form.style == Design.Material) spring(.6f,800f) else tween(form.press, easing = form.curve))
     val scale by animateFloatAsState(if (down && form.style == Design.Adwaita) .97f else 1f, tween(form.press))
+    val sink by animateDpAsState(if (down && form.style == Design.Lithic) 1.dp else 0.dp, tween(90))
     val shape = if (form.style == Design.Lithic) CutCornerShape(round.dp) else RoundedCornerShape(round.dp)
     Surface(
-        modifier = Modifier.fillMaxWidth().scale(scale).heightIn(min = 56.dp),
+        modifier = Modifier.fillMaxWidth().scale(scale).alpha(if (enabled) 1f else .5f).heightIn(min = 56.dp),
         color = if (filled) colors.primary else colors.surfaceVariant,
         contentColor = if (filled) colors.onPrimary else colors.onSurface,
         shape = shape,
@@ -58,7 +59,7 @@ internal fun Action(
         shadowElevation = if (form.style == Design.Adwaita) 2.dp else 0.dp
     ) {
         Row(Modifier.clickable(source, LocalIndication.current, enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.Center,
+            .offset(y = sink).padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, null, Modifier.size(21.dp))
@@ -71,8 +72,14 @@ internal fun Action(
 
 @Composable
 internal fun Glyph(icon: ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(48.dp).clip(form.action).background(colors.surfaceVariant)) {
-        Icon(icon, label, Modifier.size(22.dp))
+    val source = remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (down) .85f else 1f, if (form.style == Design.Material)
+        spring(.6f,800f) else tween(form.press,easing = form.curve))
+    Box(Modifier.size(48.dp).clip(form.action).background(colors.surfaceVariant)
+        .clickable(source, LocalIndication.current, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Icon(icon, label, Modifier.size(22.dp).scale(scale))
     }
 }
 

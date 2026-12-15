@@ -2,6 +2,14 @@ package dev.ryoku.hub.ui
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.*
@@ -50,6 +58,7 @@ internal fun accentOf(hex: String?, night: Boolean): Color {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun HubTheme(state: HubState, content: @Composable () -> Unit) {
     val dark = state.night
@@ -58,16 +67,45 @@ internal fun HubTheme(state: HubState, content: @Composable () -> Unit) {
     val paper = if (dark) Ink else Color(0xfff4f1ec)
     val panel = if (dark) Color(0xff201e1b) else Color.White
     val muted = if (dark) Color(0xffbdb6ad) else Color(0xff625c54)
-    val color = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    val base = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = accent, onPrimary = if (accent.luminance() > .18f) Color.Black else Color.White,
         background = paper, onBackground = ink, surface = panel, onSurface = ink,
-        surfaceContainer = panel, surfaceContainerHigh = panel, surfaceTint = Color.Transparent,
+        surfaceContainerLowest = paper, surfaceContainerLow = lerp(paper,panel,.7f),
+        surfaceContainer = panel, surfaceContainerHigh = lerp(panel,ink,.055f),
+        surfaceContainerHighest = lerp(panel,ink,.09f), surfaceTint = accent,
         primaryContainer = lerp(panel, accent, .14f), onPrimaryContainer = accent,
         surfaceVariant = lerp(panel, ink, .08f), onSurfaceVariant = muted,
         outline = lerp(panel, ink, .36f), outlineVariant = lerp(panel, ink, .13f),
         inverseSurface = ink, inverseOnSurface = paper, inversePrimary = accent,
-        secondary = accent, secondaryContainer = lerp(panel, accent, .2f), onSecondaryContainer = accent
+        secondary = accent, secondaryContainer = lerp(panel, accent, .24f), onSecondaryContainer = lerp(ink,accent,.4f),
+        onSecondary = if (accent.luminance() > .18f) Color.Black else Color.White
     )
+    val color = when (state.look) {
+        Design.Material -> base.copy(
+            background = lerp(paper,accent,.026f),
+            surface = lerp(panel,accent,.052f),
+            surfaceContainerLow = lerp(panel,accent,.02f),
+            surfaceContainer = lerp(panel,accent,.075f),
+            surfaceContainerHigh = lerp(panel,accent,.105f),
+            surfaceContainerHighest = lerp(panel,accent,.145f),
+            primaryContainer = lerp(panel,accent,.28f), onPrimaryContainer = lerp(ink,accent,.35f)
+        )
+        Design.Lithic -> {
+            val ground = if (dark) Color.Black else Color(0xffe8e6e4)
+            val fg = if (dark) Color(0xffcdc4ba) else Color(0xff1e1a15)
+            val field = if (dark) Color(0xff23211f) else Color(0xfff6f4f2)
+            val sun = state.synced?.accent?.takeIf { it.isNotBlank() }?.let { accent } ?: Color(0xffce5e32)
+            base.copy(background = ground, surface = ground, onSurface = fg, onBackground = fg,
+                onSurfaceVariant = if (dark) Color(0xffb0a9a0) else Color(0xff56504a),
+                surfaceVariant = field, surfaceContainer = field,
+                surfaceContainerHigh = if (dark) Color(0xff1b1918) else Color(0xfffbf9f7),
+                outline = if (dark) Color(0xff66625e) else Color(0xffbcb9b5),
+                outlineVariant = if (dark) Color(0xff46433f) else Color(0xffcac7c3),
+                primary = sun, onPrimary = if (sun.luminance() > .18f) Color.Black else Color.White,
+                primaryContainer = lerp(ground,sun,if (dark) .24f else .16f), onPrimaryContainer = fg)
+        }
+        else -> base
+    }
     val family = FontFamily(Font(Res.font.geo_regular), Font(Res.font.geo_medium, FontWeight.Medium),
         Font(Res.font.geo_bold, FontWeight.Bold))
     fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, space: Float = 0f) =
@@ -80,6 +118,38 @@ internal fun HubTheme(state: HubState, content: @Composable () -> Unit) {
         labelMedium = style(12,16,FontWeight.Medium), labelSmall = style(11,16,FontWeight.Medium,1.5f)
     )
     CompositionLocalProvider(LocalForm provides state.look.form) {
-        MaterialTheme(colorScheme = color, typography = typography, content = content)
+        when (state.look) {
+            Design.Material -> MaterialExpressiveTheme(colorScheme = color, typography = typography, content = content)
+            Design.Lithic -> MaterialTheme(colorScheme = color, typography = typography) {
+                CompositionLocalProvider(LocalRippleConfiguration provides null,
+                    LocalIndication provides StonePress, content = content)
+            }
+            else -> MaterialTheme(colorScheme = color, typography = typography, content = content)
+        }
+    }
+}
+
+private data object StonePress : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): Modifier.Node = Wash(interactionSource)
+
+    private class Wash(val source: InteractionSource) : Modifier.Node(), DrawModifierNode {
+        private val opacity = Animatable(0f)
+        override fun onAttach() {
+            coroutineScope.launch {
+                source.interactions.collect { event ->
+                    val target = when (event) {
+                        is PressInteraction.Press -> .10f
+                        is PressInteraction.Cancel, is PressInteraction.Release -> 0f
+                        else -> return@collect
+                    }
+                    launch { opacity.animateTo(target,tween(90)) }
+                }
+            }
+        }
+
+        override fun ContentDrawScope.draw() {
+            drawContent()
+            drawRect(Ivory, alpha = opacity.value)
+        }
     }
 }

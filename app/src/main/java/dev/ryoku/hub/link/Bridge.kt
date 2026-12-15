@@ -36,7 +36,9 @@ private class DesktopTrust(pin: String) : X509TrustManager {
     }
 }
 
-internal class Bridge(val host: String, private val port: Int, pin: String, private val token: String? = null) {
+internal class Bridge(val host: String, private val port: Int, pin: String, private val token: String? = null,
+    private val phonePower: (() -> Pair<Int,Boolean>?)? = null
+) {
     init { require(networkKind(host) != null) }
     private val trust = DesktopTrust(pin)
     private val sockets = SSLContext.getInstance("TLS").apply {
@@ -77,7 +79,15 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
                 readTimeout = if (path == "status") 8000 else 15000
                 requestMethod = method
                 setRequestProperty("Accept-Encoding", "identity")
-                if (token != null) setRequestProperty("Authorization", "Bearer $token")
+                if (token != null) {
+                    setRequestProperty("Authorization", "Bearer $token")
+                    if (method == "GET" && (path == "status" || path == "events")) {
+                        phonePower?.invoke()?.let { (level, charging) ->
+                            setRequestProperty("X-Ryoku-Battery", level.toString())
+                            setRequestProperty("X-Ryoku-Charging", if (charging) "1" else "0")
+                        }
+                    }
+                }
             }
             check()
             write(connection, check)

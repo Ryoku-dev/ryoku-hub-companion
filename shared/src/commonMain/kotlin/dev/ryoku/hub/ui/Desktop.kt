@@ -30,8 +30,8 @@ internal fun Home(s: HubState, a: Actions) {
         if (s.capture != null) scroll.scrollTo(0)
     }
     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-        DesktopScene(s,a)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp),
+        DesktopScene(s,a,scroll)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (d == null) ConnectionHint(s,a)
             else {
@@ -43,10 +43,10 @@ internal fun Home(s: HubState, a: Actions) {
                     }
                 }
                 if (d.clipboard) ClipBar(s,a)
-                if (d.files && !s.connected) StayConnected(a)
-                if (d.controls && d.track.isNotBlank()) Player(d,a)
+                if (d.controls && d.track.isNotBlank()) Player(d,s.cover,a)
                 d.vitals?.let { key(s.selected) { Meters(it) } }
                 if (d.controls) Volume(d,a)
+                if (d.files && !s.connected) StayConnected(a)
                 if (!d.files && !d.clipboard && !d.controls && d.vitals == null) {
                     Panel { Item(icons.Lock, "Sharing paused", "Unlock your computer and check permissions in Ryoku Settings.") }
                 }
@@ -56,17 +56,24 @@ internal fun Home(s: HubState, a: Actions) {
 }
 
 @Composable
-private fun DesktopScene(s: HubState, a: Actions) {
+private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
     val d = s.desktop
     val image = d?.wallpaper
     var expand by remember(s.selected) { mutableStateOf(false) }
     var choose by remember(s.selected) { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.fillMaxWidth().background(Ink)) {
+    val design = form
+    val opening = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { opening.animateTo(1f,tween(design.duration + 130, easing = design.curve)) }
+    BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds().background(Ink)) {
         val largeText = LocalDensity.current.fontScale > 1.18f || maxWidth < 354.dp
         val gap = (maxWidth * if (largeText) .17f else .33f).coerceIn(42.dp, 176.dp)
-        val inline = !largeText && (d?.name?.length ?: 0) <= 9
+        val inline = !largeText && maxWidth >= 385.dp && (d?.name?.length ?: 0) <= 8
         val shade = Shadow(Ink.copy(.82f), Offset(0f, 2f), 8f)
-        Crossfade(image, Modifier.matchParentSize(), animationSpec = tween(form.duration)) { poster ->
+        Crossfade(image, Modifier.matchParentSize().graphicsLayer {
+            translationY = scroll.value * .36f
+            scaleX = 1f + .055f * (1f - opening.value)
+            scaleY = scaleX
+        }, animationSpec = tween(form.duration)) { poster ->
             if (poster == null) Cover(Modifier.fillMaxSize())
             else Image(poster, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
@@ -91,7 +98,10 @@ private fun DesktopScene(s: HubState, a: Actions) {
                 }
             }
             Spacer(Modifier.height(gap))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.graphicsLayer {
+                translationY = (1f - opening.value) * 14.dp.toPx()
+                alpha = opening.value
+            }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(form.panel)
                     .clickable(role = Role.Button, onClickLabel = "Choose computer") {
                         if (s.selected == null) a.open(Page.Pair) else choose = true
@@ -99,14 +109,16 @@ private fun DesktopScene(s: HubState, a: Actions) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(d?.name ?: s.selected?.name ?: "Add computer",
                             Modifier.weight(1f, fill = false).semantics { heading() },
-                            style = type.headlineLarge.copy(shadow = shade), color = Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            style = (if (inline) type.displayMedium else type.headlineLarge).copy(shadow = shade), color = Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Icon(icons.ExpandMore, null, Modifier.padding(start = 5.dp).size(22.dp), tint = Ivory)
                     }
                     Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).background(if (d != null) Jade else Sun, CircleShape))
+                        val light by animateColorAsState(if (d != null) Jade else Sun,tween(form.duration))
+                        val shape = if (s.look == Design.Lithic) form.shape(3) else CircleShape
+                        Box(Modifier.size(14.dp).background(light.copy(.28f),shape).padding(3.dp).background(light,shape))
                         Spacer(Modifier.width(8.dp))
                         Text(when {
-                            d != null -> "Connected via ${d.route}" +
+                            d != null -> "Connected · ${d.route}" +
                                 if (largeText && d.battery >= 0) " · Battery ${d.battery}%" else ""
                             s.selected == null -> "Ready to pair"
                             s.offlineReason != null -> "Offline"
@@ -115,11 +127,8 @@ private fun DesktopScene(s: HubState, a: Actions) {
                     }
                 }
                 if (inline && d?.files == true) {
-                    Button(a::pickFiles, shape = form.action, enabled = s.progress == null,
-                        modifier = Modifier.heightIn(min = 54.dp),
-                        contentPadding = PaddingValues(horizontal = 17.dp, vertical = 12.dp)) {
-                        Icon(icons.UploadFile, null, Modifier.size(21.dp))
-                        Text("Send files", Modifier.padding(start = 8.dp), style = type.labelLarge)
+                    Box(Modifier.width(161.dp)) {
+                        Action("Send files", icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
                     }
                 }
             }

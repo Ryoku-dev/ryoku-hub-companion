@@ -7,6 +7,7 @@ import androidx.lifecycle.*
 import dev.ryoku.hub.link.*
 import dev.ryoku.hub.enhanced.EnhancedState
 import dev.ryoku.hub.music.TunePlayer
+import dev.ryoku.hub.library.*
 import androidx.core.content.FileProvider
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
@@ -34,6 +35,38 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         follow = prefs.getBoolean("follow",true),dark = prefs.getBoolean("dark",true)
     ))
         private set
+
+    private val library = MusicController(viewModelScope,client) { music ->
+        state = state.copy(music = music)
+    }
+
+    private var sleeve: Job? = null
+    private var track: Triple<String,String,String>? = null
+
+    private fun updateMusic() {
+        library.update(peer,foreground && state.page == Page.Music && state.desktop != null,
+            state.desktop?.music == true)
+        val p = peer
+        val d = state.desktop
+        val current = if (p != null && d != null && d.music && d.track.isNotEmpty())
+            Triple(p.id,d.track,d.artist) else null
+        if (current == track) return
+        sleeve?.cancel()
+        state = state.copy(cover = null)
+        track = current
+        if (p == null || current == null) return
+        sleeve = viewModelScope.launch {
+            try {
+                val song = client.music(p) { json("music/now").nowPlaying() } ?: return@launch
+                if (song.title == current.second && song.artist == current.third && song.art.isNotEmpty()) {
+                    val cover = DesktopMedia(client,p).artwork(song.art)
+                    if (current == track) state = state.copy(cover = cover)
+                }
+            } catch (_: LinkException) { }
+        }
+    }
+
+    override fun music(event: MusicEvent) = library.dispatch(event)
 
     init {
         viewModelScope.launch {
@@ -90,10 +123,12 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun open(page: Page) {
         if (page == Page.Home) prefs.edit().putBoolean("started",true).apply()
         state = state.copy(page = page,onboarding = state.onboarding && page < Page.Home, notice = null)
+        updateMusic()
     }
 
     override fun back() {
         if (state.pairing) return
+        if (state.page == Page.Music && state.music.playlist != null) return music(MusicEvent.Back)
         open(when (state.page) {
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
             Page.Scan -> Page.Pair
@@ -122,6 +157,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun refresh() {
         poll?.cancel()
+        updateMusic()
         if (!foreground) return
         val p = peer ?: return
         poll = viewModelScope.launch {
@@ -135,6 +171,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                         notice("That camera request ended.")
                     }
                     state = state.copy(desktop = screen, capture = capture, offlineReason = null)
+                    updateMusic()
                     if (screen.wallpaper == null && data.preview && data.wallpaper.isNotEmpty()) {
                         try {
                             val image = client.wallpaper(p)
@@ -142,11 +179,12 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                         } catch (_: LinkException) { }
                     }
                     if (focused && state.syncing && state.autoCopy != AutoCopy.Active && data.clipboard && state.progress == null && state.share == null) {
-                        try { clip.tick(p) } catch (_: LinkException) { clip.reset() }
+                        try { clip.tick(p)?.let(::copied) } catch (_: LinkException) { clip.reset() }
                     } else if (!data.clipboard || state.share != null) clip.reset()
                 } catch (e: LinkException) {
                     clip.reset()
                     state = state.copy(desktop = null,capture = null,offlineReason = e.message)
+                    updateMusic()
                     if (e.code == 401) {
                         if (TunePlayer.state.value.peerId == p.id) stopSong()
                         break
@@ -165,10 +203,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (photo.owner != p?.id) discardPhoto()
         if (state.selected?.id != p?.id) discardMarkup()
         prefs.edit().putString("selected",p?.id).apply()
-        state = state.copy(selected = p?.entry(),desktop = null,offlineReason = null,capture = null,
+        state = state.copy(selected = p?.entry(),copiedToDesktop = null,desktop = null,offlineReason = null,capture = null,
             connected = connected, autoCopy = if (connected) session.auto else AutoCopy.Off,
             reconnecting = connected && session.offline,
-            recent = if (p?.id == state.selected?.id) state.recent else emptyList(),
+            recent = p?.let { Transfers.decode(prefs.getString("files-${it.id}",null)) }.orEmpty(),
             syncing = p != null && prefs.getBoolean("sync-${p.id}",false))
         refresh()
     }
@@ -188,7 +226,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             client.forget(current)
             peers = peers - current
             launchShortcuts()
-            prefs.edit().remove("sync-$id").apply()
+            prefs.edit().remove("sync-$id").remove("files-$id").apply()
             state = state.copy(computers = peers.map { it.entry() })
             if (state.selected?.id == id) choose(peers.firstOrNull())
         }
@@ -217,11 +255,22 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         }
     }
 
+    private var copyHint: Job? = null
+
+    private fun copied(send: Boolean) {
+        copyHint?.cancel()
+        state = state.copy(copiedToDesktop = send)
+        copyHint = viewModelScope.launch {
+            delay(3200)
+            state = state.copy(copiedToDesktop = null)
+        }
+    }
+
     override fun clipboard(send: Boolean) {
         val p = peer ?: return
         run {
             clip.transfer(p,send)
-            notice(if (send) "Copied to ${p.name}" else "Copied to this phone")
+            if (p == peer && focused) copied(send)
         }
     }
 
@@ -366,7 +415,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         val current = state.desktop ?: return
         val file = current.inbox.firstOrNull { it.id == id } ?: return
         val song = file.tune ?: return
-        if (!current.controls) return notice("Allow playback controls in Ryoku Settings → Phone.")
+        if (!current.controls) return notice("Allow playback controls in Super + K → Phone.")
         if (TunePlayer.state.value.transferId == id) return
         val app = getApplication<Application>()
         transfer { p, progress ->
@@ -399,7 +448,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         val p = peer ?: return
         run {
             client.control(p,action,value)
-            if (action == "openTunes") notice("Opening Ryotunes on ${p.name}")
+            if (action == "openTunes") notice("Opening RyoTunes on ${p.name}")
             if (p == peer) refresh()
         }
     }
@@ -463,14 +512,23 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 }
                 notice(done)
             } finally {
-                state = state.copy(progress = null)
+                state = state.copy(progress = null,transferLabel = null)
                 refresh()
             }
         }
     }
 
     private fun rememberFile(file: Exchange) {
-        state = state.copy(recent = (listOf(file) + state.recent).take(12))
+        val id = peer?.id ?: return
+        val recent = (listOf(file) + state.recent).take(Transfers.limit)
+        prefs.edit().putString("files-$id",Transfers.encode(recent)).apply()
+        state = state.copy(recent = recent)
+    }
+
+    override fun clearTransfers() {
+        val id = peer?.id ?: return
+        prefs.edit().remove("files-$id").apply()
+        state = state.copy(recent = emptyList())
     }
 
     fun noViewer() = notice("Open this file from Downloads → Ryoku Hub.")
@@ -480,6 +538,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private suspend fun sendFiles(p: Peer, files: List<Uri>, progress: Progress, shared: Boolean): String {
         var name = ""
         for ((index,uri) in files.withIndex()) {
+            state = state.copy(transferLabel = if (files.size > 1) "Sending ${index + 1} of ${files.size}" else "Sending file",progress = -1f)
             name = client.send(p,uri,progress)
             rememberFile(Exchange(name))
             if (shared && index < files.lastIndex) {
@@ -490,15 +549,23 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         return if (files.size == 1) "Sent $name to ${p.name}" else "Sent ${files.size} files to ${p.name}"
     }
 
-    override fun receive(id: String) {
-        val f = state.desktop?.inbox?.find { it.id == id } ?: return
+    override fun receive(id: String) = saveFiles(state.desktop?.inbox.orEmpty().filter { it.id == id })
+
+    override fun receiveAll() = saveFiles(state.desktop?.inbox.orEmpty().filter { it.tune == null })
+
+    private fun saveFiles(files: List<Incoming>) {
+        if (files.isEmpty()) return
         transfer { p,progress ->
-            val uri = client.receive(p,RemoteFile(f.id,f.name,f.bytes),progress)
-            rememberFile(Exchange(f.name,uri.toString()))
-            state.desktop?.let { latest ->
-                state = state.copy(desktop = latest.copy(inbox = latest.inbox.filterNot { it.id == id }))
+            files.forEachIndexed { index, f ->
+                val label = if (files.size == 1) "Receiving ${f.name}" else "Receiving ${index + 1} of ${files.size}"
+                state = state.copy(transferLabel = label, progress = -1f)
+                val uri = client.receive(p,RemoteFile(f.id,f.name,f.bytes),progress)
+                rememberFile(Exchange(f.name,uri.toString()))
+                state.desktop?.let { latest ->
+                    state = state.copy(desktop = latest.copy(inbox = latest.inbox.filterNot { it.id == f.id }))
+                }
             }
-            "Saved ${f.name} to Downloads"
+            if (files.size == 1) "Saved ${files.first().name} to Downloads" else "Saved ${files.size} files to Downloads"
         }
     }
 

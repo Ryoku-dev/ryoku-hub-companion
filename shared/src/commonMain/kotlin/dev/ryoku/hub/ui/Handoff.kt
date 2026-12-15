@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -14,7 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.scale
 import kotlin.math.abs
 
 @Composable
@@ -86,35 +87,48 @@ internal fun ClipBar(s: HubState, a: Actions) {
                 Text(state, Modifier.padding(start = 6.dp), style = type.labelLarge, color = tint)
             }
         }
-        CopyTargets(s.desktop?.wallpaper, s.syncing, a)
+        CopyTargets(s.desktop?.wallpaper, s.syncing, s.copiedToDesktop, a)
     }
 }
 
 @Composable
-private fun CopyTargets(wallpaper: ImageBitmap?, syncing: Boolean, a: Actions) {
+private fun CopyTargets(wallpaper: ImageBitmap?, syncing: Boolean, copied: Boolean?, a: Actions) {
     val stack = LocalDensity.current.fontScale > 1.2f
     val motion = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val design = form
-    fun copy(send: Boolean) {
-        a.clipboard(send)
-        if (!stack) scope.launch {
-            motion.snapTo(0f)
-            motion.animateTo(if (send) -1f else 1f, tween(design.duration, easing = design.curve))
-        }
+    val copy = a::clipboard
+    LaunchedEffect(copied) {
+        motion.snapTo(0f)
+        if (copied != null) motion.animateTo(if (copied) -1f else 1f, tween(design.duration,easing = design.curve))
     }
-    Panel {
+    val material = design.style == Design.Material
+    val shape = if (material) form.shape(26) else form.panel
+    Surface(Modifier.fillMaxWidth(),color = if (material) colors.surfaceContainer else colors.surface, shape = shape,
+        border = if (material) null else BorderStroke(1.dp,colors.outlineVariant)) {
         if (stack) {
-            CopyRow(Modifier.fillMaxWidth(), true, ::copy)
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
-            CopyRow(Modifier.fillMaxWidth(), false, ::copy)
+            Column {
+                CopyRow(Modifier.fillMaxWidth(), true, copy)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
+                CopyRow(Modifier.fillMaxWidth(), false, copy)
+                if (copied != null) Text(if (copied) "Ready to paste on desktop" else "Ready to paste on phone",
+                    Modifier.padding(14.dp),style = type.bodyMedium)
+            }
         } else Box {
             Row(Modifier.fillMaxWidth()) {
                 for (send in listOf(true, false)) {
-                    Column(Modifier.weight(1f).copyTo(send, ::copy).padding(vertical = 14.dp, horizontal = 8.dp),
+                    Column(Modifier.weight(1f).copyTo(send, copy).padding(vertical = 14.dp, horizontal = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Destination(send, wallpaper)
-                        Text(if (send) "To desktop" else "To phone", style = type.labelLarge)
+                        val arrived = copied == send
+                        val lift by animateFloatAsState(if (arrived) 1.12f else 1f,
+                            if (material) spring(.6f,800f) else tween(form.press,easing = form.curve))
+                        Box(Modifier.scale(lift)) { Destination(send, wallpaper) }
+                        AnimatedContent(arrived, transitionSpec = {
+                            (fadeIn() + slideInVertically { it/2 }) togetherWith fadeOut(tween(90))
+                        }) { done ->
+                            Text(if (done) "Ready to paste" else if (send) "To desktop" else "To phone",
+                                style = type.labelLarge,color = if (done) musicAccent() else colors.onSurface,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        }
                     }
                 }
             }

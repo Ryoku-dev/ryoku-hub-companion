@@ -55,8 +55,8 @@ internal fun Welcome(a: Actions) {
                 }, Modifier.semantics { heading() }, color = Ivory,
                     style = type.displayMedium.copy(fontSize = titleSize.sp, lineHeight = (titleSize + 4).sp))
                 Text(buildAnnotatedString {
-                    append("On your computer, open Ryoku Settings → Connections → Phone and choose ")
-                    withStyle(SpanStyle(color = Ivory, fontWeight = FontWeight.Medium)) { append("Pair phone") }
+                    append("On your computer, press Super + K and open ")
+                    withStyle(SpanStyle(color = Ivory, fontWeight = FontWeight.Medium)) { append("Phone") }
                     append(".")
                 }, style = type.bodyLarge, color = colors.onSurfaceVariant)
             }
@@ -132,15 +132,8 @@ internal fun Pairing(s: HubState, a: Actions) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             Text("Get a pairing code", Modifier.semantics { heading() }, style = type.headlineLarge)
-            Text("Connect both devices to the same network or Tailscale. In Ryoku Settings, open Connections → Phone.",
+            Text("Connect both devices to the same network or Tailscale. On your computer, press Super + K and open Phone.",
                 style = type.bodyLarge, color = colors.onSurfaceVariant)
-            Text(buildAnnotatedString {
-                append("Turn on ")
-                withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.Medium)) { append("Connect Ryoku Hub") }
-                append(" and choose ")
-                withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.Medium)) { append("Pair phone") }
-                append(".")
-            }, style = type.bodyLarge, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Action("Scan QR code",icons.QrCodeScanner) { a.scan() }
             Action("Open a QR image",icons.Image,filled = false) { a.chooseCode() }
@@ -165,7 +158,7 @@ internal fun Scanner(a: Actions, camera: @Composable (Modifier) -> Unit) {
     ScrollPage {
         Header("Pair computer", a::back)
         Text("Scan the code", style = type.headlineLarge)
-        Text("Fit the QR code from Ryoku Settings inside the frame.",
+        Text("Fit the QR code from the Phone tab inside the frame.",
             style = type.bodyLarge, color = colors.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(form.shape(form.dialog)).background(Ink)) {

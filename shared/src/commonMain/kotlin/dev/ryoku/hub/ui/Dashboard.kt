@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
@@ -11,6 +13,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
@@ -34,24 +37,41 @@ internal fun ConnectionHint(s: HubState, a: Actions) {
 }
 
 @Composable
-internal fun Player(d: Desktop,a: Actions) {
-    Panel {
-        Row(Modifier.padding(start = 18.dp,top = 16.dp,end = 18.dp),verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).background(colors.primaryContainer,form.panel),contentAlignment = Alignment.Center) {
-                Icon(icons.MusicNote,null,tint = colors.primary)
-            }
-            Column(Modifier.padding(start = 14.dp)) {
-                Text(d.track.ifBlank { "Nothing playing" }, style = type.titleMedium, maxLines = 1,overflow = TextOverflow.Ellipsis)
-                Text(d.artist.ifBlank { "Desktop audio" },style = type.bodyMedium,color = colors.onSurfaceVariant,
-                    maxLines = 1,overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(26.dp,Alignment.CenterHorizontally)) {
-            IconButton({ a.control("previous") }) { Icon(icons.SkipPrevious,"Previous") }
-            FilledIconButton({ a.control("playPause") },shape = form.action) {
-                Icon(if (d.playing) icons.Pause else icons.PlayArrow,if (d.playing) "Pause" else "Play")
+internal fun Player(d: Desktop, cover: ImageBitmap?, a: Actions, full: Boolean = false) {
+    val big = LocalDensity.current.fontScale > 1.25f
+    val material = form.style == Design.Material
+    val controls = @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (big || full) IconButton({ a.control("previous") }) { Icon(icons.SkipPrevious,"Previous") }
+            val radius by animateDpAsState(if (d.playing) 14.dp else 27.dp,spring(.6f,800f))
+            FilledIconButton({ a.control("playPause") },Modifier.size(50.dp),
+                shape = if (material) androidx.compose.foundation.shape.RoundedCornerShape(radius) else form.action) {
+                Crossfade(d.playing,animationSpec = tween(form.press)) { playing ->
+                    Icon(if (playing) icons.Pause else icons.PlayArrow,if (playing) "Pause" else "Play")
+                }
             }
             IconButton({ a.control("next") }) { Icon(icons.SkipNext,"Next") }
+        }
+    }
+    val shape = if (material) form.shape(25) else form.panel
+    Box(Modifier.fillMaxWidth().clip(shape).background(colors.surface)
+        .then(if (material) Modifier else Modifier.border(1.dp,colors.outlineVariant,shape))) {
+        if (cover != null) Image(cover,null,Modifier.matchParentSize().blur(40.dp).alpha(.17f),contentScale = ContentScale.Crop)
+        Column(Modifier.padding(10.dp),horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clip(form.panel).clickable(onClickLabel = "Open RyoTunes") {
+                    a.open(Page.Music)
+                },verticalAlignment = Alignment.CenterVertically) {
+                    Album(Modifier.size(64.dp),cover)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(d.track.ifBlank { "Nothing playing" }, style = type.titleMedium, maxLines = 1,overflow = TextOverflow.Ellipsis)
+                        Text(d.artist.ifBlank { "Desktop audio" },style = type.bodyMedium,color = colors.onSurfaceVariant,
+                            maxLines = 1,overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (!big) controls()
+            }
+            if (big) controls()
         }
     }
 }
@@ -63,7 +83,7 @@ internal fun Remote(s: HubState, a: Actions) {
         Header("Remote")
         val d = s.desktop
         if (d == null) ConnectionHint(s,a)
-        else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "Unlock the computer and enable controls in Ryoku Settings → Phone.") }
+        else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "Unlock the computer and enable controls in Super + K → Phone.") }
         else {
             if (d.wallpaper != null) Box(Modifier.fillMaxWidth().aspectRatio(1.89f).clip(form.panel)) {
                 Image(d.wallpaper,"Desktop wallpaper",Modifier.matchParentSize(),contentScale = ContentScale.Crop)
@@ -82,9 +102,9 @@ internal fun Remote(s: HubState, a: Actions) {
             }
             Section("Sound")
             Volume(d,a)
-            if (d.hasPlayer) Player(d,a)
+            if (d.hasPlayer) Player(d,s.cover,a,full = true)
             else Panel {
-                if (d.canLaunchTunes) Item(icons.MusicNote,"Open Ryotunes","On ${d.name}",{ a.control("openTunes") })
+                if (d.canLaunchTunes) Item(icons.MusicNote,"Open RyoTunes","On ${d.name}",{ a.control("openTunes") })
                 else Item(icons.Headphones,"No music playing","Start playback on ${d.name} to control it here.")
             }
             Section("Computer")
@@ -120,7 +140,7 @@ internal fun Settings(s: HubState, a: Actions) {
         }
         if (s.selected != null) {
             Connections(s,a)
-            Text("Manage file, clipboard and remote permissions on your computer in Ryoku Settings → Phone.",
+            Text("On your computer, press Super + K and open Phone to choose what to share.",
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
         removing?.let { peer ->

@@ -53,7 +53,7 @@ internal fun ShareReview(s: HubState, a: Actions) {
                         val issue = when {
                             s.notice != null -> s.notice
                             desktop == null -> "Waiting for ${peer.name} on LAN or Tailscale…"
-                            allowed != true -> "Unlock ${peer.name} and allow sharing in Ryoku Settings → Phone."
+                            allowed != true -> "Unlock ${peer.name} and allow sharing in Super + K → Phone."
                             else -> null
                         }
                         if (issue != null) Text(issue,style = type.bodyMedium,color = colors.onSurfaceVariant)
