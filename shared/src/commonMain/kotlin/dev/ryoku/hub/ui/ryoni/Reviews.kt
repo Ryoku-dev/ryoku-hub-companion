@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -65,7 +67,7 @@ fun ReviewCard(item:Review,granted:Boolean,enabled:Boolean,reply:(Review,Reply)-
             Icon(when (item.kind) {
                 "confirm" -> icons.PendingActions
                 "desktop" -> icons.Computer
-                else -> icons.HelpOutline
+                else -> Icons.AutoMirrored.Outlined.HelpOutline
             },null)
             Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.origin,style = type.labelLarge)

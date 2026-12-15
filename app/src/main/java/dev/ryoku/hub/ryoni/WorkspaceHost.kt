@@ -145,6 +145,17 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                     current=link.onDesktop(peer) { json("ryoni/projects/"+target,JSONObject()).getJSONObject("thread").threadEntry() }
                 } },pending=pending)
             WorkTab.Tasks -> WorkTasks(data.tasks)
+            WorkTab.Issues -> {
+                val projects=data.projects.filterNot { it.local }
+                val repo=projects.firstOrNull { it.id==project } ?: projects.firstOrNull()
+                if (repo==null) NoRepository()
+                else Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.padding(horizontal = 16.dp)) { ProjectMenu(projects,repo.id,{project=it}) }
+                    Box(Modifier.weight(1f)) {
+                        ForgePane(link,peer,repo.id) { select(WorkTab.Threads) }
+                    }
+                }
+            }
             WorkTab.Review -> ReviewPane(reviews,attention,desktop.reviews,!pending && error==null,::change,::respond)
             WorkTab.Bots -> WorkspaceBots(link,peer,actions) { select(WorkTab.Review) }
         }

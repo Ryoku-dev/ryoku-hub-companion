@@ -25,7 +25,7 @@ data class WorkIndex(val projects:List<Project>,val threads:List<ThreadItem>,val
 data class Turn(val id:String,val mine:Boolean,val text:String,val time:String)
 data class Transcript(val turns:List<Turn>, val busy:Boolean, val status:String, val stream:String, val more:Boolean,
                       val queued:List<String>, val hasDraft:Boolean)
-enum class WorkTab { Threads, Bots, Tasks, Review }
+enum class WorkTab { Threads, Bots, Tasks, Review, Issues }
 
 @Composable
 internal fun RyoniMark(color: Color, modifier: Modifier) {
@@ -76,7 +76,7 @@ fun Workspace(
             WorkspaceSwitch(true,exit)
             Text(name,Modifier.weight(1f),maxLines = 1,overflow = TextOverflow.Ellipsis,
                 color = colors.onSurfaceVariant,style = type.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-            Glyph(icons.Refresh,"Refresh Ryoni",refresh)
+            if (tab!=WorkTab.Issues) Glyph(icons.Refresh,"Refresh Ryoni",refresh)
         }
         Box(Modifier.fillMaxWidth().height(3.dp)) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -98,6 +98,7 @@ fun Workspace(
                     WorkTab.Bots -> icons.SmartToy
                     WorkTab.Tasks -> icons.Checklist
                     WorkTab.Review -> icons.PendingActions
+                    WorkTab.Issues -> icons.Adjust
                 }
                 Column(Modifier.weight(1f).selectable(selected,role = Role.Tab,onClick = { choose(destination) })
                     .padding(vertical = 3.dp),horizontalAlignment = Alignment.CenterHorizontally,

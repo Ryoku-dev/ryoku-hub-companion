@@ -1,0 +1,221 @@
+package dev.ryoku.hub.ui
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.CallMerge
+import androidx.compose.material.icons.automirrored.outlined.CallSplit
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+data class ForgeFilter(val pulls: Boolean = false, val state: String = "open", val query: String = "") {
+    val states get() = if (pulls) listOf("open","closed","merged","all") else listOf("open","closed","all")
+    val validQuery get() = query.length <= 260 && query.none { it.isISOControl() } &&
+        query.count { !it.isLowSurrogate() } <= 130
+}
+
+data class ForgeItem(val number: Int, val title: String, val state: String, val author: String, val updated: String,
+                     val comments: Int, val labels: List<String>, val draft: Boolean, val url: String = "")
+data class ForgeComment(val id: String, val author: String, val body: String, val at: String, val date: String)
+data class ForgeList(val repository: String = "", val items: List<ForgeItem> = emptyList(), val page: Int = 0,
+                     val more: Boolean = false, val total: Int = -1)
+data class ForgeDetail(val item: ForgeItem, val body: String = "", val comments: List<ForgeComment> = emptyList(),
+                       val page: Int = 0, val more: Boolean = false, val commentsError: String? = null)
+
+@Composable
+fun ForgeBrowser(
+    filter: ForgeFilter, list: ForgeList, detail: ForgeDetail?, loading: Boolean, error: String?,
+    change: (ForgeFilter) -> Unit, open: (ForgeItem) -> Unit, browser: (String) -> Unit,
+    back: () -> Unit, refresh: () -> Unit, retry: () -> Unit, more: () -> Unit
+) {
+    val scroll = rememberLazyListState()
+    val focus = LocalFocusManager.current
+    val style = form
+    LaunchedEffect(filter) { scroll.scrollToItem(0) }
+    AnimatedContent(detail,Modifier.fillMaxSize().padding(horizontal = 18.dp),contentKey = { it?.item?.number },
+        transitionSpec = {
+            val direction = if (targetState == null) -1 else 1
+            (slideInHorizontally(tween(style.duration,easing = style.curve)) { direction * it / 10 } +
+                fadeIn(tween(style.duration))) togetherWith fadeOut(tween(style.press))
+        }) { selected ->
+        if (selected == null) {
+            LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(bottom = 24.dp)) {
+                item("filters") {
+                    Sections(listOf("Issues","Pull requests"),if (filter.pulls) 1 else 0) {
+                        focus.clearFocus()
+                        change(ForgeFilter(pulls = it == 1))
+                    }
+                    ForgeSearch(filter,list,change,refresh)
+                }
+                items(list.items,key = { it.number }) { row ->
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                        focus.clearFocus()
+                        open(row)
+                    }.padding(vertical = 15.dp,horizontal = 2.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ForgeRow(row,filter.pulls,false)
+                    }
+                    HorizontalDivider(color = colors.outlineVariant)
+                }
+                if (list.items.isEmpty() && !loading && error == null) item {
+                    val noun = if (filter.pulls) "pull requests" else "issues"
+                    val which = if (filter.state == "all") noun else "${filter.state} $noun"
+                    Panel(Modifier.padding(top = 12.dp)) {
+                        if (filter.query.isBlank()) Item(icons.Inbox,"No $which","Try a different state.")
+                        else Item(icons.SearchOff,"No matches in $which","Clear search",{ change(filter.copy(query = "")) })
+                    }
+                }
+                item { PageEnd(loading,error,list.more,if (filter.pulls) "More pull requests" else "More issues",retry,more) }
+            }
+        } else {
+            val row = selected.item
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Glyph(Icons.AutoMirrored.Outlined.ArrowBack,"Back to list",back)
+                    Text((if (filter.pulls) "Pull request" else "Issue") + " #${row.number}",
+                        Modifier.weight(1f),style = type.titleMedium)
+                    if (row.url.isNotEmpty()) Glyph(Icons.AutoMirrored.Outlined.OpenInNew,"Open on GitHub") { browser(row.url) }
+                    Glyph(icons.Refresh,"Refresh discussion",refresh)
+                }
+                LazyColumn(Modifier.fillMaxWidth().weight(1f),contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item {
+                        Row(Modifier.padding(top = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ForgeRow(row,filter.pulls,true)
+                        }
+                    }
+                    if (selected.body.isNotBlank()) item {
+                        SelectionContainer { RyoniText(selected.body) }
+                    }
+                    if (selected.page > 0 || selected.comments.isNotEmpty()) item {
+                        Section(if (selected.comments.isEmpty() && !selected.more) "No comments yet" else "Discussion")
+                    }
+                    items(selected.comments,key = { it.id }) { comment ->
+                        Panel(Modifier.animateItem()) {
+                            Column(Modifier.padding(14.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(comment.author.ifBlank { "Unknown author" },Modifier.weight(1f),
+                                        style = type.titleSmall,color = colors.primary)
+                                    Text(comment.date,style = type.bodySmall,color = colors.onSurfaceVariant)
+                                }
+                                SelectionContainer { RyoniText(comment.body) }
+                            }
+                        }
+                    }
+                    item { PageEnd(loading,error,selected.more,"More comments",retry,more) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForgeSearch(filter: ForgeFilter, list: ForgeList, change: (ForgeFilter) -> Unit, refresh: () -> Unit) {
+    val focus = LocalFocusManager.current
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(filter.query,{
+            val next = filter.copy(query = it)
+            if (next != filter && next.validQuery) change(next)
+        },Modifier.weight(1f),singleLine = true,shape = form.panel,
+            leadingIcon = { Icon(icons.Search,null) },
+            placeholder = { Text(if (filter.pulls) "Search pull requests" else "Search issues",maxLines = 1) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            trailingIcon = {
+                if (filter.query.isNotEmpty()) IconButton({ change(filter.copy(query = "")) }) {
+                    Icon(icons.Close,"Clear search")
+                }
+            })
+        Glyph(icons.Refresh,"Refresh list",refresh)
+    }
+    Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box {
+            TextButton({ menu = true },shape = form.action) {
+                Text(filter.state.replaceFirstChar { it.uppercaseChar() })
+                Icon(icons.ExpandMore,"Change state filter")
+            }
+            DropdownMenu(menu,{ menu = false },shape = form.panel) {
+                filter.states.forEach { state ->
+                    DropdownMenuItem(text = { Text(state.replaceFirstChar { it.uppercaseChar() }) },
+                        trailingIcon = { if (state == filter.state) Icon(icons.Check,"Selected") },
+                        onClick = {
+                            menu = false
+                            if (state != filter.state) change(filter.copy(state = state))
+                        })
+                }
+            }
+        }
+        Text(list.repository,Modifier.weight(1f),maxLines = 1,overflow = TextOverflow.Ellipsis,
+            style = type.labelLarge,color = colors.onSurfaceVariant)
+        if (list.total >= 0) Text(list.total.toString(),style = type.labelLarge,color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun RowScope.ForgeRow(item: ForgeItem, pulls: Boolean, expanded: Boolean) {
+    val state = if (item.draft && item.state == "open") "Draft" else item.state.replaceFirstChar { it.uppercaseChar() }
+    val symbol: ImageVector = when {
+        item.state == "merged" -> Icons.AutoMirrored.Outlined.CallMerge
+        item.state == "closed" -> icons.CheckCircleOutline
+        pulls -> Icons.AutoMirrored.Outlined.CallSplit
+        else -> icons.Adjust
+    }
+    Icon(symbol,state,tint = if (item.draft || item.state == "closed") colors.onSurfaceVariant else colors.primary)
+    Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(item.title,style = if (expanded) type.titleLarge else type.titleMedium,
+            maxLines = if (expanded) Int.MAX_VALUE else 3,overflow = TextOverflow.Ellipsis)
+        Text(listOf(if (expanded) "" else "#${item.number}",state,item.author,item.updated)
+            .filter { it.isNotBlank() }.joinToString(" · "),style = type.bodySmall,color = colors.onSurfaceVariant)
+        if (item.labels.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (label in item.labels) Text(label,Modifier.background(colors.primaryContainer,form.panel)
+                    .padding(horizontal = 9.dp,vertical = 4.dp),color = colors.onPrimaryContainer,style = type.labelSmall)
+            }
+        }
+    }
+    if (!expanded && item.comments > 0) {
+        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icons.ChatBubbleOutline,"Comments",Modifier.size(16.dp),tint = colors.onSurfaceVariant)
+            Text(item.comments.toString(),style = type.bodySmall,color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PageEnd(loading: Boolean, error: String?, more: Boolean, label: String,
+                    retry: () -> Unit, next: () -> Unit) {
+    when {
+        loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 14.dp))
+        error != null -> Column(Modifier.padding(vertical = 12.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(error,style = type.bodyMedium,color = colors.onSurfaceVariant)
+            Action("Try again",icons.Refresh,filled = false,onClick = retry)
+        }
+        more -> Action(label,filled = false,onClick = next)
+    }
+}
+
+@Composable
+fun NoRepository() {
+    Panel(Modifier.padding(18.dp)) {
+        Item(icons.FolderOpen,"No projects yet","Open a GitHub repository in Ryoni on your computer.")
+    }
+}
