@@ -92,6 +92,7 @@ class LinkClient(context: Context) {
             files = data.optBoolean("files"),
             music = data.optBoolean("music"),
             binder = data.optBoolean("binder"), mirror = data.optBoolean("mirror"),
+            ryoni = data.optBoolean("ryoni"),
             screen = data.optBoolean("screen"), directTouch = data.optBoolean("directTouch"),
             input = data.optBoolean("input"),
             downloads = data.optBoolean("downloads"),

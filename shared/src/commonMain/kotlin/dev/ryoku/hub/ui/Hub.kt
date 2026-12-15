@@ -2,7 +2,7 @@ package dev.ryoku.hub.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, Kit, Settings, About, Network, Trackpad, Mirror, Desk, Viewer, Binder }
+enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, Kit, Settings, About, Network, Trackpad, Mirror, Desk, Viewer, Binder, Ryoni }
 enum class Design { Material, Lithic, Adwaita, Fluent }
 data class CaptureRequest(val id: String, val folder: String)
 data class PhotoPreview(val folder: String, val image: ImageBitmap)
@@ -30,7 +30,7 @@ data class Desktop(
     val input: Boolean = false, val downloads: Boolean = false, val bots: Boolean = false,
     val updates: Boolean = false, val tailscale: Boolean = false,
     val screen: Boolean = false, val directTouch: Boolean = false, val binder: Boolean = false,
-    val mirror: Boolean = false
+    val mirror: Boolean = false, val ryoni: Boolean = false
 )
 
 data class HubState(
@@ -76,6 +76,8 @@ data class HubState(
 interface Actions : HubActions {
     fun connection(enable: Boolean)
     fun enhanced(enable: Boolean)
+    @androidx.compose.runtime.Composable
+    fun Ryoni(desktop: Desktop)
     @androidx.compose.runtime.Composable
     fun PhoneMirror(desktop: Desktop)
     @androidx.compose.runtime.Composable

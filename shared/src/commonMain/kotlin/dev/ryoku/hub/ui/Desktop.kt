@@ -68,7 +68,7 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds().background(Ink)) {
         val largeText = LocalDensity.current.fontScale > 1.18f || maxWidth < 354.dp
         val gap = (maxWidth * if (largeText) .17f else .33f).coerceIn(42.dp, 176.dp)
-        val spaceForBattery = maxWidth >= 390.dp
+        val spaceForBattery = maxWidth >= 460.dp
         val inline = !largeText && maxWidth >= 385.dp && (d?.name?.length ?: 0) <= 8
         val shade = Shadow(Ink.copy(.82f), Offset(0f, 2f), 8f)
         Crossfade(image, Modifier.matchParentSize().graphicsLayer {
@@ -87,8 +87,7 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
             .padding(top = 12.dp, bottom = 22.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Mark(27)
-                Text("Ryoku Hub", Modifier.weight(1f), style = type.titleLarge.copy(shadow = shade), color = Ivory)
+                Box(Modifier.weight(1f)) { WorkspaceSwitch(false) { a.open(Page.Ryoni) } }
                 if (d != null && d.battery >= 0 && !largeText && spaceForBattery) {
                     Icon(icons.BatteryStd, "Computer battery", Modifier.size(17.dp),
                         tint = if (d.battery <= 15) Sun else Ivory)

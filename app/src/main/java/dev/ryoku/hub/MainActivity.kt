@@ -71,6 +71,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val actions = object : Actions, HubActions by model {
             @Composable
+            override fun Ryoni(desktop: Desktop) {
+                val peer = model.peer ?: return
+                key(peer.id) { dev.ryoku.hub.ryoni.WorkspaceHost(model.client,peer,desktop,this) }
+            }
+
+            @Composable
             override fun PhoneMirror(desktop: Desktop) {
                 val peer = model.peer ?: return
                 key(peer.id) { dev.ryoku.hub.stream.PhoneMirrorHost(model.client,peer,desktop,this) }

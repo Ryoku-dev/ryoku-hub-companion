@@ -29,7 +29,7 @@ private val Bot.caption: String
     }
 
 @Composable
-internal fun Fleet(k: KitState, a: Actions) {
+fun Fleet(k: KitState, a: Actions) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(top = 8.dp,bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (k.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -75,7 +75,7 @@ internal fun Fleet(k: KitState, a: Actions) {
 }
 
 @Composable
-internal fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions) {
+fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions) {
     val canSend = k.draft.isNotBlank() && !k.loading && !k.pending && k.error == null && bot.blocked.isEmpty()
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
