@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="160dp" android:viewportWidth="320" android:viewportHeight="160">
+    <path android:fillColor="#693C38" android:pathData="M0,0H320V160H0Z"/>
+    <path android:fillColor="@color/ryo_widget_sun" android:pathData="M114,160C152,66 233,0 320,0V160Z"/>
+    <group android:translateX="262" android:translateY="76" android:rotation="-24" android:pivotX="0" android:pivotY="0">
+        <path android:fillColor="@color/ryo_widget_ink" android:pathData="M-87,0a87,87 0,1 0,174 0a87,87 0,1 0,-174 0"/>
+        <path android:fillColor="#3E302A" android:pathData="M0,0L-34,-80A87,87 0,0 1,35 -79Z M0,0L34,80A87,87 0,0 1,-35 79Z"/>
+        <path android:strokeColor="#876958" android:strokeWidth=".7" android:strokeAlpha=".65"
+            android:pathData="M-81,0a81,81 0,1 0,162 0a81,81 0,1 0,-162 0 M-77,0a77,77 0,1 0,154 0a77,77 0,1 0,-154 0 M-72,0a72,72 0,1 0,144 0a72,72 0,1 0,-144 0 M-66,0a66,66 0,1 0,132 0a66,66 0,1 0,-132 0 M-60,0a60,60 0,1 0,120 0a60,60 0,1 0,-120 0 M-56,0a56,56 0,1 0,112 0a56,56 0,1 0,-112 0 M-51,0a51,51 0,1 0,102 0a51,51 0,1 0,-102 0 M-47,0a47,47 0,1 0,94 0a47,47 0,1 0,-94 0 M-42,0a42,42 0,1 0,84 0a42,42 0,1 0,-84 0 M-38,0a38,38 0,1 0,76 0a38,38 0,1 0,-76 0"/>
+        <path android:fillColor="@color/ryo_widget_sun" android:pathData="M-31,0a31,31 0,1 0,62 0a31,31 0,1 0,-62 0"/>
+        <path android:fillColor="@color/ryo_widget_ivory" android:pathData="M-31,0a31,31 0,0 0,62 0Z"/>
+        <path android:fillColor="@color/ryo_widget_ink" android:pathData="M-5,0a5,5 0,1 0,10 0a5,5 0,1 0,-10 0"/>
+    </group>
+</vector>

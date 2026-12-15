@@ -1,0 +1,50 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/ryo_widget_panel" android:clipToOutline="true">
+    <ImageView android:id="@+id/ryo_backdrop"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/ryo_widget_sleeve" android:scaleType="centerCrop"
+        android:importantForAccessibility="no"/>
+    <LinearLayout android:id="@+id/ryo_card"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/ryo_widget_veil"
+        android:orientation="vertical" android:paddingHorizontal="8dp" android:paddingVertical="4dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical" android:paddingHorizontal="8dp">
+                <TextView android:id="@+id/ryo_brand"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginBottom="4dp" android:visibility="gone"
+                    android:text="@string/ryotunes" android:textColor="@color/ryo_widget_ivory"
+                    android:textAllCaps="true" android:fontFamily="sans-serif-medium"
+                    android:textSize="11sp" android:letterSpacing=".10" android:maxLines="1"
+                    android:includeFontPadding="false" android:ellipsize="end"/>
+                <TextView android:id="@+id/ryo_title"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/ryotunes" android:textColor="@color/ryo_widget_ivory"
+                    android:fontFamily="sans-serif-medium" android:textSize="18sp"
+                    android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end"/>
+                <TextView android:id="@+id/ryo_artist"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/ryotunes_widget_browse" android:textColor="@color/ryo_widget_ivory"
+                    android:alpha=".88" android:textSize="13sp" android:layout_marginTop="2dp"
+                    android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end"/>
+            </LinearLayout>
+            <ImageButton android:id="@+id/ryo_mini_play" style="@style/RyoWidgetControl.Play"
+                android:visibility="gone"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/ryo_transport"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp" android:gravity="center_vertical">
+            <ImageButton android:id="@+id/ryo_previous" style="@style/RyoWidgetControl"
+                android:src="@drawable/ryo_widget_skip" android:rotation="180"
+                android:contentDescription="@string/ryotunes_widget_previous"/>
+            <ImageButton android:id="@+id/ryo_play" style="@style/RyoWidgetControl.Play"/>
+            <ImageButton android:id="@+id/ryo_next" style="@style/RyoWidgetControl"
+                android:src="@drawable/ryo_widget_skip"
+                android:contentDescription="@string/ryotunes_widget_next"/>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

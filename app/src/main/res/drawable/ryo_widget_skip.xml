@@ -1,0 +1,4 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/ryo_widget_ivory" android:pathData="M5,6 Q5,4.5 6.5,5.5 L15,11 Q16.5,12 15,13 L6.5,18.5 Q5,19.5 5,18 Z M17,6 Q17,5 18,5 H19 Q20,5 20,6 V18 Q20,19 19,19 H18 Q17,19 17,18 Z"/>
+</vector>

@@ -24,6 +24,10 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import dev.ryoku.hub.MainActivity
 import dev.ryoku.hub.music.TunePlayer
+import dev.ryoku.hub.ryotunes.HubApp
+import dev.ryoku.hub.ryotunes.widget.RyoWidget
+import dev.ryoku.hub.ryotunes.widget.WidgetAction
+import dev.ryoku.hub.ryotunes.widget.widgetState
 import dev.ryoku.hub.ui.RyoControls
 import dev.ryoku.hub.ui.RyoPlayback
 import dev.ryoku.hub.ui.RyoRepeat
@@ -58,6 +62,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         val (list, snapshot) = store.restore()
         queue = list
         state.value = snapshot
+        scope.launch { state.collect { RyoWidget.playback(applicationContext, it) } }
     }
 
     private val local by lazy { ProgressiveMediaSource.Factory { ContentDataSource(this) } }
@@ -75,6 +80,31 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         youtubeId != null -> youtube.createMediaSource(item())
         online -> remote.createMediaSource(item())
         else -> local.createMediaSource(item())
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val result = super.onStartCommand(intent, flags, startId)
+        val action = WidgetAction.entries.firstOrNull { it.action == intent?.action } ?: return result
+        scope.launch {
+            restored.join()
+            try {
+                if (!state.value.widgetState().accepts(action)) return@launch
+                played = (application as HubApp).collection::played
+                when (action) {
+                    WidgetAction.Play -> start(player())
+                    WidgetAction.Pause -> engine?.pause()
+                    WidgetAction.Previous -> previous()
+                    WidgetAction.Next -> next()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: RuntimeException) {
+                state.update { it.copy(error = "Couldn’t start playback. Try another song.") }
+            } finally {
+                if (engine == null) stopSelfResult(startId)
+            }
+        }
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? {

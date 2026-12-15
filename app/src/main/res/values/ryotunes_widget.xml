@@ -1,0 +1,33 @@
+<resources>
+    <string name="ryotunes_widget_name">RyoTunes player</string>
+    <string name="ryotunes_widget_description">Play music on this phone and skip through your queue.</string>
+    <string name="ryotunes_widget_browse">Find music</string>
+    <string name="ryotunes_widget_open">Open RyoTunes</string>
+    <string name="ryotunes_widget_previous">Previous song</string>
+    <string name="ryotunes_widget_next">Next song</string>
+    <string name="ryotunes_widget_play">Play</string>
+    <string name="ryotunes_widget_pause">Pause</string>
+    <string name="ryotunes_widget_retry">Tap play to retry</string>
+    <string name="ryotunes_widget_radio">Live radio</string>
+    <string name="ryotunes_widget_paused">Paused</string>
+    <string name="ryotunes_widget_playing">Now playing</string>
+    <string name="ryotunes_widget_loading">Buffering…</string>
+    <color name="ryo_widget_sun">#FF794B</color>
+    <color name="ryo_widget_ink">#12110F</color>
+    <color name="ryo_widget_ivory">#FAF1E6</color>
+    <color name="ryo_widget_state">#1AFFFFFF</color>
+    <dimen name="ryo_widget_corner">24dp</dimen>
+    <dimen name="ryo_widget_target">48dp</dimen>
+    <style name="RyoWidgetControl">
+        <item name="android:layout_width">@dimen/ryo_widget_target</item>
+        <item name="android:layout_height">@dimen/ryo_widget_target</item>
+        <item name="android:background">@drawable/ryo_widget_control</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+    <style name="RyoWidgetControl.Play">
+        <item name="android:src">@drawable/ryo_widget_play</item>
+        <item name="android:background">@drawable/ryo_widget_primary</item>
+        <item name="android:contentDescription">@string/ryotunes_widget_open</item>
+    </style>
+</resources>
