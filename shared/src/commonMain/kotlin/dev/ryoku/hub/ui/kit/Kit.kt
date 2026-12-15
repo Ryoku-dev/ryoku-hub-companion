@@ -44,7 +44,7 @@ internal fun Kit(s: HubState, a: Actions) {
         }) { tab ->
             when (tab) {
                 KitTab.Bots -> if (desktop.bots) Fleet(kit,a) else KitAccess(tab)
-                KitTab.Downloads -> if (desktop.downloads) DownloadQueue(kit,a) else KitAccess(tab)
+                KitTab.Downloads -> if (desktop.downloads) DownloadQueue(s,a) else KitAccess(tab)
             }
         }
     }

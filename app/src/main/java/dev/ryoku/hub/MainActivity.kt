@@ -42,6 +42,27 @@ class MainActivity : ComponentActivity() {
         if (packageManager.canRequestPackageInstalls() && model.state.page == Page.About) launchInstaller()
     }
 
+    private var pendingDownload: Exchange? = null
+    private val downloadPermission = registerForActivityResult(StartActivityForResult()) {
+        val file = pendingDownload
+        pendingDownload = null
+        if (file != null && packageManager.canRequestPackageInstalls()) installDownload(file)
+    }
+
+    private fun installDownload(file: Exchange) {
+        val state = model.state
+        if (file !in state.recent || !Transfers.installable(file) || state.share != null ||
+            !(state.page == Page.Files || state.page == Page.Kit && state.kit.tab == KitTab.Downloads)) return
+        if (packageManager.canRequestPackageInstalls()) {
+            launch(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(file.uri),"application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } else try {
+            pendingDownload = file
+            downloadPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
+        } catch (_: ActivityNotFoundException) { model.systemUnavailable() }
+          catch (_: SecurityException) { model.systemUnavailable() }
+    }
+
     private fun launch(intent: Intent) {
         try { startActivity(intent) }
         catch (_: ActivityNotFoundException) { model.systemUnavailable() }
@@ -111,6 +132,8 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun openFile(uri: String) {
+                val apk = model.state.recent.firstOrNull { it.uri == uri && Transfers.installable(it) }
+                if (apk != null) return installDownload(apk)
                 val file = Uri.parse(uri)
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW).apply {
@@ -150,6 +173,9 @@ class MainActivity : ComponentActivity() {
         }
         if (savedInstanceState == null) readShare(intent)
         setContent {
+            LaunchedEffect(model) {
+                for (file in model.installDownload) installDownload(file)
+            }
             LaunchedEffect(model) {
                 for (message in model.shareResult) {
                     if (intent.action in setOf(Intent.ACTION_SEND,Intent.ACTION_SEND_MULTIPLE,Intent.ACTION_PROCESS_TEXT)) {

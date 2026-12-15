@@ -55,6 +55,15 @@ class LinkTest {
         assertEquals("Shared file", safeName(".."))
     }
 
+    @Test fun downloadKitReadsOnlyItsOwnFileAndNeverAcknowledgesDeletion() {
+        val key = "cd".repeat(16)
+        assertEquals("kit/downloads/$key/file",DownloadSource.Kit.path(key))
+        assertEquals(false,DownloadSource.Kit.acknowledge)
+        assertEquals("files/$key",DownloadSource.Inbox.path(key))
+        assertEquals(true,DownloadSource.Inbox.acknowledge)
+        assertThrows(LinkException::class.java) { DownloadSource.Kit.path("../files") }
+    }
+
     @Test fun sendingRequiresTheReviewedNameAndSize() {
         val reviewed = UploadInfo("song.flac",4000)
         reviewed.copy().validate(reviewed)

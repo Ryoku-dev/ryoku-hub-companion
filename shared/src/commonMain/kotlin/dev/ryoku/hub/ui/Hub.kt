@@ -9,7 +9,7 @@ data class PhotoPreview(val folder: String, val image: ImageBitmap)
 enum class AutoCopy { Off, Starting, Active, Unavailable, PermissionRequired, Unsupported }
 
 data class Computer(val id: String, val name: String)
-data class Exchange(val name: String, val uri: String? = null)
+data class Exchange(val name: String, val uri: String? = null, val downloadId: String? = null)
 data class Song(val title: String, val artist: String, val positionMs: Long)
 data class LocalPlayback(val song: Song, val durationMs: Long, val playing: Boolean, val preparing: Boolean)
 data class Incoming(val id: String, val name: String, val bytes: Long, val tune: Song? = null)
@@ -118,6 +118,7 @@ interface HubActions {
     fun kit(event: KitEvent)
     fun pad(event: PadEvent)
     fun downloadLink()
+    fun saveDownload(id: String, install: Boolean = false)
     fun tryNetwork(tailscale: Boolean)
     fun updateSource(github: Boolean)
     fun checkUpdate()

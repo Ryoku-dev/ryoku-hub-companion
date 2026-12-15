@@ -34,6 +34,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var externalShare = false
     private var preparingShare: Job? = null
     internal val shareResult = Channel<String?>(Channel.CONFLATED)
+    internal val installDownload = Channel<Exchange>(Channel.CONFLATED)
     var state by mutableStateOf(HubState(
         design = prefs.getString("look",null).orEmpty().design(),
         follow = prefs.getBoolean("follow",true),dark = prefs.getBoolean("dark",true)
@@ -623,6 +624,29 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             }
         }
         return if (files.size == 1) "Sent $name to ${p.name}" else "Sent ${files.size} files to ${p.name}"
+    }
+
+    override fun saveDownload(id: String, install: Boolean) {
+        val desktop = state.desktop ?: return
+        if (!desktop.files || !desktop.downloads || state.progress != null) return
+        val file = state.kit.jobs.firstOrNull { it.file?.id == id }?.file ?: return
+        if (install && !file.name.isApkName()) return
+        val saved = state.recent.firstOrNull { it.downloadId == id && it.name == file.name }
+        if (install && saved != null && Transfers.installable(saved)) {
+            installDownload.trySend(saved)
+            return
+        }
+        transfer { p,progress ->
+            state = state.copy(transferLabel = "Saving ${file.name}")
+            val uri = client.onDesktop(p) {
+                download(getApplication(),RemoteFile(id,file.name,file.bytes),null,progress,DownloadSource.Kit)
+            }
+            val local = Exchange(file.name,uri.toString(),id)
+            rememberFile(local)
+            if (install && foreground && state.page == Page.Kit && state.kit.tab == KitTab.Downloads)
+                installDownload.trySend(local)
+            "Saved ${file.name} to Downloads"
+        }
     }
 
     override fun receive(id: String) = saveFiles(state.desktop?.inbox.orEmpty().filter { it.id == id })

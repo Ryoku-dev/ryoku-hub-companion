@@ -93,17 +93,26 @@ internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress
     }) { response, _ -> response.json().getString("name") }
 }
 
+internal enum class DownloadSource(val acknowledge: Boolean) {
+    Inbox(true), Kit(false);
+
+    fun path(id: String): String {
+        if (!validId.matches(id)) throw LinkException("Invalid file. Refresh and try again.")
+        return if (this == Inbox) "files/$id" else "kit/downloads/$id/file"
+    }
+}
+
 internal suspend fun Bridge.download(
     context: Context,
     file: RemoteFile,
     destination: Uri?,
-    progress: Progress
+    progress: Progress,
+    source: DownloadSource = DownloadSource.Inbox
 ): Uri {
     checkSize(file.size)
-    if (!validId.matches(file.id)) throw LinkException("Invalid file. Refresh and try again.")
     destination?.requireContent()
     val resolver = context.contentResolver
-    val path = "files/${file.id}"
+    val path = source.path(file.id)
     val saved = request(path, "GET") { input, check ->
         fun copy(uri: Uri) {
             val output = resolver.openOutputStream(uri, "wt") ?: throw LinkException("Unable to save that file.")
@@ -131,6 +140,7 @@ internal suspend fun Bridge.download(
             throw error
         }
     }
+    if (!source.acknowledge) return saved
     // An acknowledgement failure must never undo a completed local save.
     try {
         json(path, method = "DELETE")

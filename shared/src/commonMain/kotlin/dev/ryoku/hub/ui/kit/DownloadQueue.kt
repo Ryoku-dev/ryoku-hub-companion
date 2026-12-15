@@ -19,7 +19,8 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 
 @Composable
-internal fun DownloadQueue(k: KitState, a: Actions) {
+internal fun DownloadQueue(s: HubState, a: Actions) {
+    val k = s.kit
     val focus = LocalFocusManager.current
     val enabled = !k.pending && !k.loading
     val url = k.url.trim()
@@ -51,7 +52,7 @@ internal fun DownloadQueue(k: KitState, a: Actions) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DownloadArt()
                 Text("Your queue is clear",style = type.headlineSmall)
-                Text("Paste a link above or share it to Ryoku Hub from another app. Ryoget saves the file on your computer.",
+                Text("Share or paste a link. Ryoget downloads it on your computer, then you can save a copy here.",
                     style = type.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
@@ -61,15 +62,22 @@ internal fun DownloadQueue(k: KitState, a: Actions) {
                 Text("Desktop queue",Modifier.weight(1f),style = type.titleLarge)
                 if (speed > 0) Text("${fileSize(speed)}/s",style = type.labelLarge,color = colors.primary)
             }
+            if (s.desktop?.files == false) Text(
+                "To keep a copy here, allow Files in Super + K → Phone → Access.",style = type.bodySmall,
+                color = colors.onSurfaceVariant,modifier = Modifier.padding(top = 6.dp))
             if (k.rates.size >= 2 && k.rates.any { it > 0 }) SpeedTrace(k.rates)
         }
         items(k.jobs,key = { it.id }) { job ->
+            val file = job.file
+            val saved = file?.let { offer ->
+                s.recent.firstOrNull { it.downloadId == offer.id && it.name == offer.name }?.uri
+            }
             Panel(Modifier.animateItem()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(job.name,style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
-                            Text(downloadDetail(job),style = type.bodyMedium,color = colors.onSurfaceVariant)
+                            Text(file?.name ?: job.name,style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
+                            Text(downloadDetail(job,saved != null),style = type.bodyMedium,color = colors.onSurfaceVariant)
                         }
                         if (job.state in listOf("queued","active","paused","resolving")) {
                             IconButton({ a.kit(KitEvent.Pause(job)) },enabled = enabled) {
@@ -82,7 +90,9 @@ internal fun DownloadQueue(k: KitState, a: Actions) {
                             else -> icons.Downloading
                         },null,tint = colors.onSurfaceVariant)
                     }
-                    if (job.state !in listOf("stopped","done","error")) {
+                    if (file != null && s.desktop?.files == true) {
+                        DownloadActions(file,saved,enabled && s.progress == null,a)
+                    } else if (job.state !in listOf("stopped","done","error")) {
                         if (job.size > 0) {
                             val fraction by animateFloatAsState((job.done / job.size.toFloat()).coerceIn(0f,1f),
                                 tween(form.duration,easing = form.curve))
@@ -95,6 +105,33 @@ internal fun DownloadQueue(k: KitState, a: Actions) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadActions(file: Incoming, saved: String?, enabled: Boolean, a: Actions) {
+    val apk = file.name.isApkName()
+    Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (saved == null) {
+            FilledTonalButton({ a.saveDownload(file.id) },enabled = enabled,shape = form.action,
+                modifier = Modifier.weight(1f),contentPadding = PaddingValues(horizontal = 8.dp)) {
+                if (!apk) {
+                    Icon(icons.SaveAlt,null,Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text("Save to phone",textAlign = TextAlign.Center)
+            }
+        } else IconButton({ a.saveDownload(file.id) },enabled = enabled) {
+            Icon(icons.SaveAlt,"Save another copy")
+        }
+        if (apk) {
+            Button({ a.saveDownload(file.id,install = true) },enabled = enabled,shape = form.action,
+                modifier = Modifier.weight(1f),contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("Install on phone",textAlign = TextAlign.Center)
+            }
+        } else if (saved != null) FilledTonalButton({ a.openFile(saved) },shape = form.action,
+            modifier = Modifier.weight(1f)) { Text("Open file") }
     }
 }
 
@@ -132,11 +169,11 @@ private fun SpeedTrace(rates: List<Long>) {
     }
 }
 
-private fun downloadDetail(job: Download): String = buildList {
+private fun downloadDetail(job: Download, saved: Boolean): String = buildList {
     add(when (job.state) {
         "active" -> "Downloading"
         "error" -> "Failed"
-        "done" -> "Saved"
+        "done" -> if (saved) "On both devices" else "On computer"
         else -> job.state.replaceFirstChar { it.uppercaseChar() }
     })
     if (job.size > 0) add(if (job.done >= job.size) fileSize(job.size) else "${fileSize(job.done)} / ${fileSize(job.size)}")

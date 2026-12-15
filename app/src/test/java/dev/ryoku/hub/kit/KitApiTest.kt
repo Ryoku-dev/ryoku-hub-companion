@@ -24,6 +24,22 @@ class KitApiTest {
         assertEquals(0L, jobs.last().speed)
     }
 
+    @Test fun onlyFinishedJobsWithSeparateFileHandlesCanBeSaved() {
+        fun read(key: String, state: String = "done", name: String = "music.apk", size: Long = 7620) =
+            JSONObject("""{"downloads":[{"id":"$id","name":"Job","state":"$state",
+                "file":{"id":"$key","name":"$name","size":$size}}]}""").downloads().single()
+        val file = requireNotNull(read(thread).file)
+        assertEquals(thread,file.id)
+        assertEquals("music.apk",file.name)
+        assertEquals(7620L,file.bytes)
+        assertNull(read(thread,"active").file)
+        assertNull(read(id).file)
+        assertNull(read("../files").file)
+        assertNull(read(thread,name="../Music.apk").file)
+        assertNull(read(thread,size=-1).file)
+        assertNull(read(thread,size=536870913).file)
+    }
+
     @Test fun traceFollowsTheCurrentQueueWithoutChangingTheLinkBeingTyped() {
         val job = Download(id, "download", "active", 2048, 1024, 42)
         var state = KitState(url = "https://example.invalid/")

@@ -3,8 +3,11 @@ package dev.ryoku.hub.ui
 enum class KitTab { Downloads, Bots }
 
 data class Download(
-    val id: String, val name: String, val state: String, val size: Long, val done: Long, val speed: Long
+    val id: String, val name: String, val state: String, val size: Long, val done: Long, val speed: Long,
+    val file: Incoming? = null
 )
+
+fun String.isApkName() = length > 4 && endsWith(".apk",ignoreCase = true)
 
 data class Bot(
     val id: String, val name: String, val portrait: String, val state: String,

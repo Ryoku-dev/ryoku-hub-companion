@@ -1,6 +1,8 @@
 package dev.ryoku.hub.kit
 
 import dev.ryoku.hub.link.Bridge
+import dev.ryoku.hub.link.MAX_FILE
+import dev.ryoku.hub.link.safeName
 import dev.ryoku.hub.ui.*
 import org.json.JSONObject
 
@@ -10,9 +12,18 @@ internal fun JSONObject.downloads(): List<Download> {
     val entries = getJSONArray("downloads")
     return List(entries.length()) { i ->
         val item = entries.getJSONObject(i)
-        Download(item.getString("id").also { require(handle.matches(it)) }, item.getString("name"),
-            item.getString("state"), item.optLong("size").coerceAtLeast(0),
-            item.optLong("done").coerceAtLeast(0), item.optLong("speed").coerceAtLeast(0))
+        val id = item.getString("id").also { require(handle.matches(it)) }
+        val state = item.getString("state")
+        val file = if (state != "done") null else item.optJSONObject("file")?.let { offer ->
+            val key = offer.optString("id")
+            val name = offer.optString("name")
+            val size = offer.optLong("size",-1)
+            if (key != id && handle.matches(key) && size in 0..MAX_FILE && name == safeName(name))
+                Incoming(key,name,size)
+            else null
+        }
+        Download(id,item.getString("name"),state,item.optLong("size").coerceAtLeast(0),
+            item.optLong("done").coerceAtLeast(0), item.optLong("speed").coerceAtLeast(0),file)
     }
 }
 
