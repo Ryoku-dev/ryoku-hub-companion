@@ -94,7 +94,7 @@ class StayConnected : Service() {
                 state.offline -> "Waiting for your desktop"
                 state.auto == AutoCopy.Active && permission -> "Files, camera and clipboard"
                 state.auto == AutoCopy.Active -> "Clipboard paused"
-                else -> "Listening for files and camera requests"
+                else -> "Listening for files, photos and Ryoni requests"
             }
             if (detail != previousDetail) {
                 previousDetail = detail

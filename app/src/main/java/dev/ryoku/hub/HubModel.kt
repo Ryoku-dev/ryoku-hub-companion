@@ -18,6 +18,7 @@ import kotlinx.coroutines.channels.Channel
 class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app), HubActions {
     private val photo = CameraHandoff(app,saved)
     private var target: String? = null
+    internal var reviewTarget by mutableStateOf<String?>(null)
     private var destination: Page? = null
     private val prefs = app.getSharedPreferences("hub",0)
     internal val client = LinkClient(app)
@@ -176,6 +177,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun quality(sharp: Boolean) { state = state.copy(sharp = sharp) }
 
     override fun open(page: Page) {
+        if (page!=Page.Ryoni) reviewTarget=null
         if (page == Page.Binder && state.page != Page.Binder) binderOrigin = state.page
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.Home) prefs.edit().putBoolean("started",true).apply()
@@ -366,6 +368,12 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         viewModelScope.launch { publishComputers(getApplication(),peers) }
     }
 
+    fun showReviews(id:String?) {
+        if (id==null || !validId.matches(id)) return
+        navigate(Page.Ryoni,id)
+        reviewTarget=id
+    }
+
     fun navigate(page: Page, id: String? = null) {
         destination = page
         target = id
@@ -376,7 +384,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     }
 
     fun connectionAllowed(granted: Boolean) {
-        if (!granted) return notice("Allow notifications to receive files and camera requests outside Hub.")
+        if (!granted) return notice("Allow notifications for files, photos and Ryoni requests.")
         startSession(false)
     }
 

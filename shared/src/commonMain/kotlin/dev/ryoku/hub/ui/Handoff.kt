@@ -54,7 +54,7 @@ internal fun StayConnected(a: Actions) {
         Icon(icons.Notifications, null, Modifier.size(24.dp), tint = colors.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("Stay connected", style = type.titleMedium)
-            Text("Get files and photo requests when Hub is closed.", style = type.bodyMedium, color = colors.onSurfaceVariant)
+            Text("Get files, camera requests and Ryoni alerts when Hub is closed.", style = type.bodyMedium, color = colors.onSurfaceVariant)
         }
         Icon(icons.ChevronRight, null, tint = colors.onSurfaceVariant)
     }

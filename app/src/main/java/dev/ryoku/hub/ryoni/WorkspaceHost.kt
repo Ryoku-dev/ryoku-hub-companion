@@ -21,7 +21,8 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 @Composable
-internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Actions,memory:ConversationMemory) {
+internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Actions,memory:ConversationMemory,
+                           showReviews:Boolean,consumed:()->Unit) {
     val scope = rememberCoroutineScope()
     val life = LocalLifecycleOwner.current.lifecycle
     val list = rememberLazyListState()
@@ -112,6 +113,9 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     }
     fun create(id:String) = startThread(id,"")
 
+    LaunchedEffect(showReviews) {
+        if (showReviews) { select(WorkTab.Review);consumed() }
+    }
     val thread = current
     LaunchedEffect(thread?.id,tab,refresh,life) {
         poll=currentCoroutineContext().job

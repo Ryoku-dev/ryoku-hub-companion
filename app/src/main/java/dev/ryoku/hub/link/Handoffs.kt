@@ -6,7 +6,7 @@ import java.io.File
 data class Request(val id: String, val folder: String)
 internal data class Events(
     val revision: String, val clipboard: Boolean, val clipRevision: String,
-    val capture: Request?, val inbox: List<RemoteFile>
+    val capture: Request?, val inbox: List<RemoteFile>, val reviews:Set<String> = emptySet()
 )
 
 internal fun JSONObject.capture(): Request? {
@@ -27,8 +27,15 @@ internal fun JSONObject.pending(): List<RemoteFile> {
     }
 }
 
+internal fun JSONObject.pendingReviews():Set<String> {
+    if (!optBoolean("unlocked")) return emptySet()
+    val ids=optJSONArray("reviewIds") ?: return emptySet()
+    return (0 until minOf(ids.length(),96)).mapNotNull { ids.optString(it).takeIf(validId::matches) }.toSet()
+}
+
 internal suspend fun Bridge.events(revision: String, clips: Boolean): Events =
     request("events", "GET", write = { connection, _ ->
+        connection.setRequestProperty("X-Ryoku-Reviews","1")
         if (revision.isNotEmpty()) connection.setRequestProperty("X-Ryoku-Revision",revision)
         if (clips) connection.setRequestProperty("X-Ryoku-Clipboard","1")
     }) { response, _ ->
@@ -39,7 +46,7 @@ internal suspend fun Bridge.events(revision: String, clips: Boolean): Events =
         val files = unlocked && data.optBoolean("files")
         val clipboard = clips && unlocked && data.optBoolean("clipboard")
         Events(marker, clipboard, if (clipboard) data.optString("clipRevision") else "",
-            if (files) data.capture() else null, if (files) data.pending() else emptyList())
+            if (files) data.capture() else null, if (files) data.pending() else emptyList(),data.pendingReviews())
     }
 
 internal suspend fun Bridge.photo(id: String, jpeg: File, progress: Progress): String {

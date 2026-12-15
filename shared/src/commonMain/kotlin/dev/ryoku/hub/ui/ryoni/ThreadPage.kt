@@ -84,7 +84,7 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
                     horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RyoniMark(colors.primary,Modifier.size(52.dp))
                     Text("What are we working on?",style=type.titleLarge)
-                    listOf("Review the latest changes","Help me trace a bug","Plan a new feature").forEach { title ->
+                    if (editor.draft.isBlank() && editor.media.count==0) listOf("Review the latest changes","Help me trace a bug","Plan a new feature").forEach { title ->
                         OutlinedButton({insert(title+" ")},shape=form.action) { Text(title) }
                     }
                 }

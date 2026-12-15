@@ -16,7 +16,7 @@ internal fun Connections(s: HubState, a: Actions) {
     Panel {
         Toggle(icons.Devices,"Stay connected",
             if (s.reconnecting) "Reconnecting to ${computer.name}…"
-            else "Get file and camera requests when Hub is closed.",s.connected,a::connection)
+            else "Get files, camera requests and Ryoni alerts when Hub is closed.",s.connected,a::connection)
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         Toggle(icons.ContentPaste,"Sync clipboard",
             if (s.autoCopy == AutoCopy.Active) "Share new text while both devices are unlocked."

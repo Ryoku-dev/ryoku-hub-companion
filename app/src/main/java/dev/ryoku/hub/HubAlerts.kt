@@ -12,6 +12,9 @@ internal class HubAlerts(private val context: Context) {
         const val SESSION = 201
         const val SHOW_CAMERA = "dev.ryoku.hub.CAMERA_REQUEST"
         const val SHOW_FILES = "dev.ryoku.hub.INBOX"
+        const val SHOW_REVIEWS = "dev.ryoku.hub.REVIEW"
+        private const val REVIEWS = 204
+        private const val REQUESTS = "ryoni"
         private const val CAMERA = 202
         private const val FILES = 203
         private const val LINK = "desktop"
@@ -20,22 +23,25 @@ internal class HubAlerts(private val context: Context) {
 
     private val manager = context.getSystemService(NotificationManager::class.java)
     private var camera: String? = null
+    private var reviews = emptySet<String>()
     private var inbox = emptyList<String>()
 
     init {
         manager.createNotificationChannels(listOf(
             NotificationChannel(LINK, "Desktop connection", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(REQUESTS, "Ryoni requests", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(OFFERS, "Incoming files and photos", NotificationManager.IMPORTANCE_HIGH)
         ))
     }
 
-    private fun notification(channel: String, code: Int, action: String? = null): NotificationCompat.Builder {
+    private fun notification(channel: String, code: Int, action: String? = null, peer:String? = null): NotificationCompat.Builder {
         val open = Intent(context, MainActivity::class.java).setAction(action)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (peer!=null) open.putExtra(Intent.EXTRA_SHORTCUT_ID,peer)
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_link)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(PendingIntent.getActivity(context,code,open,PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(PendingIntent.getActivity(context,code,open,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
     fun session(name: String, detail: String): Notification {
@@ -48,6 +54,15 @@ internal class HubAlerts(private val context: Context) {
     }
 
     fun update(peer: Peer, events: Events) {
+        if (reviews!=events.reviews) {
+            val added=events.reviews.any { it !in reviews }
+            reviews=events.reviews
+            if (reviews.isEmpty()) manager.cancel(REVIEWS)
+            else if (added) manager.notify(REVIEWS,notification(REQUESTS,REVIEWS,SHOW_REVIEWS,peer.id)
+                .setContentTitle("Ryoni needs you")
+                .setContentText("Review requests on "+peer.name)
+                .setAutoCancel(true).build())
+        }
         val capture = events.capture
         if (camera != capture?.id) {
             camera = capture?.id
@@ -79,6 +94,8 @@ internal class HubAlerts(private val context: Context) {
 
     fun clear() {
         manager.cancel(FILES)
+        manager.cancel(REVIEWS)
+        reviews=emptySet()
         manager.cancel(CAMERA)
         camera = null
         inbox = emptyList()

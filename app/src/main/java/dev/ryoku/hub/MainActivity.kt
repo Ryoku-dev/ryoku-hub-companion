@@ -94,7 +94,10 @@ class MainActivity : ComponentActivity() {
             @Composable
             override fun Ryoni(desktop: Desktop) {
                 val peer = model.peer ?: return
-                key(peer.id) { dev.ryoku.hub.ryoni.WorkspaceHost(model.client,peer,desktop,this,model.conversations.select(peer.id)) }
+                key(peer.id) {
+                    dev.ryoku.hub.ryoni.WorkspaceHost(model.client,peer,desktop,this,model.conversations.select(peer.id),
+                        model.reviewTarget==peer.id) { model.reviewTarget=null }
+                }
             }
 
             @Composable
@@ -229,6 +232,7 @@ class MainActivity : ComponentActivity() {
     private fun readShare(intent: Intent) {
         val target = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
         when (intent.action) {
+            HubAlerts.SHOW_REVIEWS -> return model.showReviews(target)
             HubAlerts.SHOW_CAMERA -> return model.navigate(Page.Home)
             HubAlerts.SHOW_FILES -> return model.navigate(Page.Files)
             Intent.ACTION_VIEW -> return model.navigate(Page.Home,target)
