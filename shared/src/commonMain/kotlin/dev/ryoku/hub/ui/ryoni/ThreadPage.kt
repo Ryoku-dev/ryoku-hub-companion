@@ -1,6 +1,7 @@
 package dev.ryoku.hub.ui
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -11,85 +12,211 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 @Composable
-fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,text:String,edit:(String)->Unit,send:()->Unit,
-               pending:Boolean,stop:()->Unit,back:()->Unit,older:()->Unit,retry:()->Unit,error:String?,
-               requests:@Composable ()->Unit = {}) {
-    val list = rememberLazyListState()
-    val busy = chat?.busy==true
-    val ready = chat!=null && !pending && !chat.hasDraft && text.isNotBlank()
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp,vertical = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),verticalAlignment = Alignment.CenterVertically) {
-            Glyph(Icons.AutoMirrored.Outlined.ArrowBack,"Threads",back)
-            Column(Modifier.weight(1f)) {
-                Text(project,style = type.labelMedium,color = colors.primary,maxLines = 1,overflow = TextOverflow.Ellipsis)
-                Text(entry.title,style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
-            }
-            if (busy) IconButton(stop,enabled = !pending) { Icon(icons.StopCircle,"Stop response",tint = colors.error) }
-            else Glyph(icons.Refresh,"Refresh chat",retry)
+fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEditor,list:LazyListState,
+               back:()->Unit,sidebar:()->Unit,older:()->Unit,retry:()->Unit,error:String?,
+               requests:List<Review>,granted:Boolean,reply:(Review,Reply)->Unit,
+               attachments:@Composable ()->Unit) {
+    val scope=rememberCoroutineScope()
+    val focus=remember { FocusRequester() }
+    val searchFocus=remember { FocusRequester() }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var match by remember { mutableIntStateOf(0) }
+    val progress=chat?.progress ?: ProgressInfo()
+    val messages=chat?.turns.orEmpty()
+    val matches=remember(messages,query) {
+        if (query.isBlank()) emptyList() else messages.asReversed().filter { it.text.contains(query,true) }.map {it.id}
+    }
+    val highlight=matches.getOrNull(match)
+    val busy=chat?.busy==true
+    val pending=editor.pending
+    val pinned by remember(list) { derivedStateOf {list.firstVisibleItemIndex==0 && list.firstVisibleItemScrollOffset<48} }
+    var follow by remember(list) { mutableStateOf(pinned) }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling) follow=list.firstVisibleItemIndex==0 && list.firstVisibleItemScrollOffset<48
         }
-        HorizontalDivider(color = colors.outlineVariant)
+    }
+    val hasWork=progress.tools.isNotEmpty() || progress.plan.isNotEmpty() || busy || progress.error.isNotEmpty()
+    val extra=(if (hasWork) 1 else 0)+(if (requests.isNotEmpty()) 1 else 0)+(if (chat?.stream?.isNotBlank()==true) 1 else 0)
+    fun insert(text:String) {
+        editor.edit(text)
+        searching=false
+        query=""
+        focus.requestFocus()
+    }
+    Column(Modifier.fillMaxSize()) {
+        ThreadBar(entry,project,editor,back,sidebar,refresh=retry,search={
+            searching=!searching; query=""; match=0
+        },info=progress)
+        if (searching) {
+            LaunchedEffect(Unit) { searchFocus.requestFocus() }
+            OutlinedTextField(query,{query=it;match=0},Modifier.fillMaxWidth().padding(horizontal=12.dp)
+                .focusRequester(searchFocus),placeholder={Text("Find in this chat")},singleLine=true,shape=form.panel,
+                trailingIcon={
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        if (query.isNotBlank()) Text(if (matches.isEmpty()) "0" else "${match+1}/${matches.size}",style=type.labelMedium)
+                        if (matches.size>1) {
+                            IconButton({match=(match+1)%matches.size}) {Icon(icons.ExpandLess,"Earlier match")}
+                            IconButton({match=(match+matches.lastIndex)%matches.size}) {Icon(icons.ExpandMore,"Later match")}
+                        }
+                        IconButton({searching=false;query=""}) {Icon(icons.Close,"Close search")}
+                    }
+                })
+            LaunchedEffect(highlight,extra) {
+                if (highlight!=null) list.animateScrollToItem(extra+messages.lastIndex-messages.indexOfFirst { it.id==highlight })
+            }
+        }
         if (error!=null) WorkFailure(error,retry)
         if (pending || (chat==null && error==null)) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (chat!=null && chat.turns.isEmpty() && !busy) {
-                Column(Modifier.align(Alignment.Center).padding(28.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-                    RyoniMark(colors.primary,Modifier.size(60.dp))
-                    Text("What are we working on?",Modifier.padding(top = 16.dp),style = type.titleLarge)
+            if (chat!=null && messages.isEmpty() && !hasWork && requests.isEmpty()) {
+                Column(Modifier.align(Alignment.Center).padding(horizontal=24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RyoniMark(colors.primary,Modifier.size(52.dp))
+                    Text("What are we working on?",style=type.titleLarge)
+                    listOf("Review the latest changes","Help me trace a bug","Plan a new feature").forEach { title ->
+                        OutlinedButton({insert(title+" ")},shape=form.action) { Text(title) }
+                    }
                 }
             }
-            LazyColumn(Modifier.fillMaxSize(),state = list,reverseLayout = true,contentPadding = PaddingValues(18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                if (chat!=null) {
-                    item("requests") { requests() }
-                    if (chat.stream.isNotBlank()) item("stream") { Answer(chat.stream,"") }
-                    items(chat.turns.asReversed(),key = {it.id}) { line ->
-                        if (line.mine) Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.End) {
-                            Column(Modifier.fillMaxWidth(.88f),horizontalAlignment = Alignment.End) {
-                                SelectionContainer {
-                                    Text(line.text,Modifier.background(colors.primaryContainer,form.panel).padding(14.dp),
-                                        style = type.bodyLarge,color = colors.onPrimaryContainer)
-                                }
-                                Text(line.time,Modifier.padding(top = 4.dp),color = colors.onSurfaceVariant,style = type.labelSmall)
-                            }
-                        } else Answer(line.text,line.time)
+            LazyColumn(Modifier.fillMaxSize(),state=list,reverseLayout=true,contentPadding=PaddingValues(16.dp),
+                verticalArrangement=Arrangement.spacedBy(18.dp,Alignment.Top)) {
+                if (requests.isNotEmpty()) item("requests") {
+                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        for (item in requests) ReviewCard(item,granted,!pending && error==null,reply)
                     }
-                    if (chat.more) item("earlier") {
-                        TextButton(older,enabled = !pending,modifier = Modifier.fillMaxWidth()) { Text("Earlier messages") }
-                    }
+                }
+                if (hasWork) item("work") { ProgressLine(progress,chat?.status.orEmpty(),busy) }
+                if (chat?.stream?.isNotBlank()==true) item("stream") {
+                    SelectionContainer { RyoniText(chat.stream) }
+                }
+                items(messages.asReversed(),key={it.id}) { turn ->
+                    TurnRow(turn,highlight==turn.id,editor,::insert)
+                }
+                if (chat?.more==true) item("earlier") {
+                    TextButton(older,enabled=!pending,modifier=Modifier.fillMaxWidth()) {Text("Earlier messages")}
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(!pinned && messages.isNotEmpty(),Modifier.align(Alignment.BottomCenter).padding(10.dp)) {
+                SmallFloatingActionButton({scope.launch {list.animateScrollToItem(0)}},shape=form.action,
+                    containerColor=colors.surfaceContainerHighest) { Icon(icons.ArrowDownward,"Jump to latest") }
+            }
+        }
+        LaunchedEffect(messages.lastOrNull()?.id,extra,chat?.stream?.length) {
+            if (follow && !searching && !list.isScrollInProgress && messages.isNotEmpty()) list.scrollToItem(0)
+        }
+        Composer(entry,chat,editor.copy(action={ request ->
+            if (request.name in listOf("send","queue","steer")) {
+                follow=true
+                searching=false
+                query=""
+                list.requestScrollToItem(0)
+            }
+            editor.action(request)
+        }),focus,attachments)
+    }
+}
+
+@Composable
+private fun ThreadBar(entry:ThreadItem,project:String,editor:ThreadEditor,back:()->Unit,sidebar:()->Unit,
+                      refresh:()->Unit,search:()->Unit,info:ProgressInfo) {
+    var menu by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf(false) }
+    var name by remember(entry.title) { mutableStateOf(entry.title) }
+    val permission=when (entry.permission) { "full"->"Full access"; "read-only"->"Read only"; "ask"->"Ask"; else->"" }
+    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=6.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        IconButton(back) {Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back to workspace")}
+        Column(Modifier.weight(1f).clip(form.panel).clickable { sidebar() }.padding(vertical=4.dp)) {
+            Text(entry.title,style=type.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                Icon(icons.FolderOpen,null,Modifier.size(14.dp),tint=colors.primary)
+                Text(listOf(project,permission).filter(String::isNotBlank).joinToString("  ·  "),style=type.labelMedium,
+                    modifier=Modifier.weight(1f,fill=false),color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Icon(icons.ExpandMore,"Switch thread",Modifier.size(15.dp),tint=colors.onSurfaceVariant)
+            }
+        }
+        if (info.limit>0) {
+            val used=(info.used.toFloat()/info.limit).coerceIn(0f,1f)
+            Box(Modifier.size(42.dp).clip(form.action).clickable {menu=true},contentAlignment=Alignment.Center) {
+                CircularProgressIndicator(progress={used},modifier=Modifier.size(34.dp),strokeWidth=2.dp,
+                    trackColor=colors.outlineVariant)
+                Text(((used*100).toInt()).toString()+"%",style=type.labelSmall)
+            }
+        }
+        Box {
+            IconButton({menu=true}) { Icon(icons.MoreHoriz,"Thread actions") }
+            DropdownMenu(menu,{menu=false},shape=form.panel) {
+                if (info.limit>0) Text("${info.used} / ${info.limit} tokens",Modifier.padding(16.dp),style=type.bodySmall)
+                DropdownMenuItem({Text("Switch thread")},{menu=false;sidebar()},leadingIcon={Icon(icons.Forum,null)})
+                DropdownMenuItem({Text("Find in chat")},{menu=false;search()},leadingIcon={Icon(icons.Search,null)})
+                DropdownMenuItem({Text("Rename")},{menu=false;name=entry.title;rename=true},leadingIcon={Icon(icons.Edit,null)})
+                DropdownMenuItem({Text("Refresh")},{menu=false;refresh()},leadingIcon={Icon(icons.Refresh,null)})
+                HorizontalDivider()
+                if (entry.state=="settled" || entry.state=="snoozed") DropdownMenuItem({Text("Return to active")},{
+                    menu=false;editor.action(ThreadAction(if(entry.state=="settled") "reopen" else "wake"))
+                },leadingIcon={Icon(icons.Restore,null)})
+                else if (entry.state!="attention") {
+                    DropdownMenuItem({Text("Snooze for an hour")},{menu=false;editor.action(ThreadAction("snooze"))},
+                        leadingIcon={Icon(icons.Schedule,null)})
+                    if (entry.state!="working") DropdownMenuItem({Text("Settle thread")},{menu=false;editor.action(ThreadAction("settle"))},
+                        leadingIcon={Icon(icons.CheckCircle,null)})
                 }
             }
         }
-        LaunchedEffect(chat?.turns?.lastOrNull()?.id,busy) { if (list.firstVisibleItemIndex==0) list.scrollToItem(0) }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (chat!=null) {
-                if (chat.queued.isNotEmpty()) Text("Queued · "+chat.queued.last(),style = type.labelLarge,
-                    color = colors.onSurfaceVariant,maxLines = 2,overflow = TextOverflow.Ellipsis)
-                if (chat.hasDraft) Text("A draft is open on your computer.",style = type.bodyMedium,color = colors.primary)
+    }
+    if (rename) AlertDialog({rename=false},title={Text("Rename thread")},shape=form.shape(form.dialog),
+        text={OutlinedTextField(name,{if (it.length<=120) name=it},singleLine=true,shape=form.panel)},
+        dismissButton={TextButton({rename=false}) {Text("Cancel")}},
+        confirmButton={Button({rename=false;editor.action(ThreadAction("rename",name.trim()))},enabled=name.isNotBlank()){
+            Text("Save")
+        }})
+}
+
+@Composable
+private fun TurnRow(turn:Turn,highlight:Boolean,editor:ThreadEditor,insert:(String)->Unit) {
+    val mine=turn.mine
+    var expanded by remember(turn.id) { mutableStateOf(false) }
+    val long=mine && (turn.text.length>540 || turn.text.count {it=='\n'}>8)
+    val shade=if (highlight) colors.primaryContainer else if (mine) colors.surfaceContainerHighest else Color.Transparent
+    Column(Modifier.fillMaxWidth(),horizontalAlignment=if (mine) Alignment.End else Alignment.Start) {
+        if (turn.tools.isNotEmpty()) ActivitySteps(turn.tools,false)
+        if (turn.text.isNotEmpty()) {
+            if (mine) BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopEnd) {
+                Surface(shape=form.shape(form.dialog),color=shade,modifier=Modifier.widthIn(max=maxWidth*.90f)) {
+                Column(Modifier.padding(horizontal=16.dp,vertical=12.dp)) {
+                    SelectionContainer {
+                        Text(turn.text,style=type.bodyLarge,maxLines=if (long && !expanded) 6 else Int.MAX_VALUE,
+                            overflow=TextOverflow.Ellipsis)
+                    }
+                    if (long) TextButton({expanded=!expanded}) {Text(if(expanded) "Show less" else "Show more")}
+                }
+                }
+            } else Box(Modifier.fillMaxWidth().background(shade,form.panel)) {
+                SelectionContainer { RyoniText(turn.text) }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (busy) CircularProgressIndicator(Modifier.size(15.dp),strokeWidth = 2.dp)
-                Text(if (busy) chat?.status?.ifBlank { "Working…" }.orEmpty() else entry.model,
-                    Modifier.weight(1f),style = type.labelMedium,color = colors.onSurfaceVariant,maxLines = 1,overflow = TextOverflow.Ellipsis)
-                if (entry.permission.isNotEmpty()) Text(if (entry.permission=="full") "Full access" else "Ask",
-                    style = type.labelMedium,color = colors.primary)
-            }
-            Surface(shape = form.panel,color = colors.surfaceContainerHigh) {
-                Row(Modifier.fillMaxWidth().padding(end = 6.dp),verticalAlignment = Alignment.Bottom) {
-                    TextField(text,edit,Modifier.weight(1f),enabled = !pending,maxLines = 6,
-                        placeholder = { Text(if (busy) "Queue a follow-up" else "Message Ryoni") },
-                        colors = TextFieldDefaults.colors(focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
-                    FilledIconButton(send,enabled = ready,shape = form.action,modifier = Modifier.padding(bottom = 4.dp)) {
-                        Icon(if (busy) icons.Schedule else Icons.AutoMirrored.Outlined.Send,if (busy) "Queue message" else "Send message")
+            Row(Modifier.padding(top=2.dp),verticalAlignment=Alignment.CenterVertically) {
+                CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
+                    if (mine) Text(turn.time,style=type.labelSmall)
+                    IconButton({editor.copy(turn.text)},Modifier.size(38.dp)) {Icon(icons.ContentCopy,"Copy message",Modifier.size(17.dp))}
+                    if (mine) IconButton({insert(turn.text)},Modifier.size(38.dp),enabled=editor.draft.isEmpty() && !editor.pending) {
+                        Icon(icons.Edit,"Reuse message",Modifier.size(17.dp))
+                    } else {
+                        IconButton({insert(editor.draft.quoteInDraft(turn.text))},Modifier.size(38.dp),enabled=!editor.pending) {
+                            Icon(Icons.AutoMirrored.Outlined.Reply,"Quote reply",Modifier.size(19.dp))
+                        }
+                        IconButton({editor.share(turn.text)},Modifier.size(38.dp)) { Icon(icons.Share,"Share reply",Modifier.size(17.dp)) }
+                        Text(turn.time,style=type.labelSmall)
                     }
                 }
             }
@@ -98,13 +225,39 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,text:String,edit
 }
 
 @Composable
-private fun Answer(text:String,time:String) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RyoniMark(colors.primary,Modifier.size(19.dp))
-            Text("Ryoni",style = type.titleSmall)
-            Text(time,style = type.labelSmall,color = colors.onSurfaceVariant)
+private fun ProgressLine(info:ProgressInfo,status:String,busy:Boolean) {
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        if (busy) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            CircularProgressIndicator(Modifier.size(15.dp),strokeWidth=2.dp)
+            Text(status.ifBlank {"Working…"},style=type.labelLarge,color=colors.primary)
         }
-        SelectionContainer { RyoniText(text) }
+        if (info.tools.isNotEmpty()) ActivitySteps(info.tools,false)
+        if (info.plan.isNotEmpty()) ActivitySteps(info.plan,true)
+        if (info.error.isNotEmpty()) Text(info.error,style=type.bodyMedium,color=colors.error)
+    }
+}
+
+@Composable
+private fun ActivitySteps(items:List<WorkStep>,plan:Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    val done=items.count { it.state in listOf("complete","completed","done") }
+    Column(Modifier.fillMaxWidth().animateContentSize().clip(form.panel).clickable {expanded=!expanded}.padding(vertical=6.dp),
+        verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Icon(if(plan) icons.Checklist else icons.Terminal,null,Modifier.size(17.dp),tint=colors.onSurfaceVariant)
+            Text(if (plan) "Plan  $done / ${items.size}" else if(items.size==1) items.first().name
+                else "${items.size} actions  ·  "+items.last().name,style=type.labelLarge,color=colors.onSurfaceVariant,
+                maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,fill=false))
+            Icon(if(expanded) icons.ExpandLess else icons.ExpandMore,"Activity details",Modifier.size(17.dp))
+        }
+        if (expanded) items.forEach { item ->
+            Row(Modifier.padding(start=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                val completed=item.state in listOf("complete","completed","done")
+                val active=item.state in listOf("running","in_progress","working")
+                Icon(when {completed -> icons.CheckCircle;active -> icons.Timelapse;item.state=="error" -> icons.ErrorOutline;else -> icons.RadioButtonUnchecked},
+                    item.state,Modifier.size(15.dp),tint=when {completed->Jade;active->colors.primary;item.state=="error"->colors.error;else->colors.outline})
+                Text(item.name,style=type.bodyMedium)
+            }
+        }
     }
 }

@@ -1,6 +1,11 @@
 package dev.ryoku.hub.ryoni
 
 import androidx.activity.compose.BackHandler
+import android.content.ClipboardManager
+import android.content.ClipData
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
@@ -16,11 +21,16 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 @Composable
-internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Actions) {
+internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Actions,memory:ConversationMemory) {
     val scope = rememberCoroutineScope()
     val life = LocalLifecycleOwner.current.lifecycle
     val list = rememberLazyListState()
-    val drafts = remember { mutableStateMapOf<String,String>() }
+    val context=LocalContext.current
+    val threadState=rememberSaveableStateHolder()
+    val drafts=memory.drafts
+    var drawer by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf<Job?>(null) }
+    var models by remember { mutableStateOf<List<ModelOption>?>(null) }
     var project by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(WorkTab.Threads) }
     var index by remember { mutableStateOf<WorkIndex?>(null) }
@@ -35,6 +45,10 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     var poll by remember { mutableStateOf<Job?>(null) }
 
     fun change(item:ThreadItem?) {
+        if (item!=null && current?.id==item.id) {drawer=false;return}
+        drawer=false
+        picker?.cancel()
+        models=null
         poll?.cancel()
         command?.cancel()
         pending=false
@@ -44,6 +58,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         error=null
     }
     fun select(next:WorkTab) {
+        if (next==tab && current==null) {refresh++;return}
         change(null)
         tab=next
     }
@@ -55,7 +70,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
             index=null
             reviews=emptyList()
             dialogs=emptyList()
-            drafts.clear()
+            memory.clear()
             actions.refresh()
         }
     }
@@ -81,6 +96,18 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
             link.onDesktop(peer) { json("ryoni/review/"+item.id.ticket(),item.payload(reply)) }
             if (item.thread.isEmpty()) reviews=reviews-item else dialogs=dialogs-item
         }
+    }
+
+    fun create(id:String) = action {
+        val target=if (id=="local") id else id.ticket()
+        val created=link.onDesktop(peer) { json("ryoni/projects/"+target,JSONObject()).getJSONObject("thread").threadEntry() }
+        picker?.cancel()
+        drawer=false
+        dialogs=emptyList()
+        models=null
+        chat=null
+        tab=WorkTab.Threads
+        current=created
     }
 
     val thread = current
@@ -111,39 +138,91 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
             }
         }
     }
-    BackHandler { if (thread!=null) change(null) else if(tab!=WorkTab.Threads) select(WorkTab.Threads) else actions.back() }
+    BackHandler { if (drawer) drawer=false else if (thread!=null) change(null) else if(tab!=WorkTab.Threads) select(WorkTab.Threads) else actions.back() }
 
     if (thread!=null) {
         val path="ryoni/threads/"+thread.id.ticket()
         val draft=drafts[thread.id].orEmpty()
-        ThreadPage(thread,index?.projects?.firstOrNull { it.id==thread.project }?.name ?: "Ryoni",chat,
-            draft,{ if (it.length<=24000) drafts[thread.id]=it },
-            send={ action {
-                val op=if (chat?.busy==true) "queue" else "send"
-                link.onDesktop(peer) { json(path,JSONObject().put("action",op).put("text",draft.trim())) }
-                drafts.remove(thread.id)
-            } },pending=pending,stop={action { link.onDesktop(peer) {json(path,JSONObject().put("action","stop"))} }},
-            back={change(null)}, older={action {
-                val shown=chat ?: return@action
-                val first=shown.turns.firstOrNull()?.id ?: return@action
-                val earlier=link.onDesktop(peer) {json(path+"?before="+first.ticket()).transcript(thread.id)}
-                chat=shown.copy(turns=(earlier.turns+shown.turns).distinctBy { it.id },more=earlier.more)
-            }},retry=::again,error=error) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (item in dialogs) ReviewCard(item,desktop.reviews,!pending && error==null,::respond)
+        val files=memory.media[thread.id].orEmpty()
+        fun edit(value:String) {
+            if (value.length>24000) {error="Messages can have up to 24,000 characters.";return}
+            if (value.isEmpty()) drafts.remove(thread.id) else drafts[thread.id]=value
+        }
+        val media=rememberMedia(thread.id,files,{ chosen ->
+            if (chosen.isEmpty()) memory.media.remove(thread.id) else memory.media[thread.id]=chosen
+        },{insert->edit(listOf(draft.trimEnd(),insert).filter {it.isNotEmpty()}.joinToString(" "))},{error=it})
+        fun submit(request:ThreadAction) {
+            val sending=request.name in listOf("send","steer","queue")
+            if (sending && files.withAttachments(request.text.trim()).length>24000) {
+                error="Use a shorter prompt or remove a file. The limit is 24,000 characters."
+                return
+            }
+            if (sending && (media.loading || chat?.hasDraft==true)) return
+            action {
+                link.onDesktop(peer) { json(path,request.body(if (sending) files else emptyList())) }
+                if (sending) {
+                    memory.position(thread.id).requestScrollToItem(0)
+                    drafts.remove(thread.id)
+                    memory.media.remove(thread.id)
+                }
+                if (request.name=="editQueue") edit(request.text)
+                if (request.name in listOf("snooze","settle","reopen","wake")) {
+                    current=null
+                    chat=null
+                    dialogs=emptyList()
                 }
             }
+        }
+        fun chooseModel() {
+            picker?.cancel()
+            models=null
+            picker=scope.launch {
+                try {
+                    val rows=link.onDesktop(peer) { json(path+"/models").models() }
+                    ensureActive()
+                    models=rows
+                } catch(e:CancellationException) {throw e}
+                catch(e:Exception) {ensureActive();models=emptyList();fail(e)}
+            }
+        }
+        val editor=ThreadEditor(draft,::edit,PromptMedia(files.size,media.photo,media.file,media.dictate),
+            pending || media.loading,::submit,models,::chooseModel,copy={ text ->
+                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Ryoni",text))
+            },share={ text ->
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type="text/plain"
+                    putExtra(Intent.EXTRA_TEXT,text)
+                },null))
+            })
+        key(thread.id) {
+            ThreadPage(thread,index?.projects?.firstOrNull { it.id==thread.project }?.name ?: "Ryoni",chat,
+                editor,memory.position(thread.id),back={change(null)},sidebar={drawer=true},older={action {
+                    val shown=chat ?: return@action
+                    val first=shown.turns.firstOrNull()?.id ?: return@action
+                    val earlier=link.onDesktop(peer) {json(path+"?before="+first.ticket()).transcript(thread.id)}
+                    chat=shown.copy(turns=(earlier.turns+shown.turns).distinctBy { it.id },more=earlier.more)
+                }},retry=::again,error=error,requests=dialogs,granted=desktop.reviews,reply=::respond) {
+                    AttachmentStrip(files) { item ->
+                        if (!pending) {
+                            val remaining=files-item
+                            if (remaining.isEmpty()) memory.media.remove(thread.id) else memory.media[thread.id]=remaining
+                        }
+                    }
+                }
+        }
+        if (drawer) index?.let { all ->
+            ThreadSwitcher(all,thread,drafts.keys+memory.media.keys,::change,::create,{drawer=false})
+        }
         return
     }
     val data=index
     val attention=data?.threads.orEmpty().filter { it.state=="attention" }
     Workspace(desktop.name,tab,::select,actions::back,reviews.size+attention.size,pending || (data==null && error==null),error,::again) { selected ->
         if (data!=null && selected==tab) when(selected) {
-            WorkTab.Threads -> ThreadList(data,list,project,{ project=it; scope.launch { list.scrollToItem(0) } },
-                ::change,new={ id -> action {
-                    val target=if (id=="local") id else id.ticket()
-                    current=link.onDesktop(peer) { json("ryoni/projects/"+target,JSONObject()).getJSONObject("thread").threadEntry() }
-                } },pending=pending)
+            WorkTab.Threads -> threadState.SaveableStateProvider("threads") {
+                ThreadList(data,list,project,{ project=it; scope.launch { list.scrollToItem(0) } },
+                    ::change,::create,pending)
+            }
             WorkTab.Tasks -> WorkTasks(data.tasks)
             WorkTab.Issues -> {
                 val projects=data.projects.filterNot { it.local }

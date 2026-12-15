@@ -77,7 +77,11 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
                 instanceFollowRedirects = false
                 useCaches = false
                 connectTimeout = if (path == "status") 2300 else 5000
-                readTimeout = if (path == "status") 8000 else 15000
+                readTimeout = when {
+                    path == "status" -> 8000
+                    path.startsWith("ryoni/") -> 65000
+                    else -> 15000
+                }
                 requestMethod = method
                 setRequestProperty("Accept-Encoding", "identity")
                 if (token != null) {

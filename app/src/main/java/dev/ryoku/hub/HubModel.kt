@@ -21,6 +21,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var destination: Page? = null
     private val prefs = app.getSharedPreferences("hub",0)
     internal val client = LinkClient(app)
+    internal val conversations = dev.ryoku.hub.ryoni.ConversationMemory()
     private val clip = Clipboard(app,client)
     private var peers = emptyList<Peer>()
     internal val peer get() = peers.firstOrNull { it.id == state.selected?.id }
@@ -231,6 +232,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 try {
                     val data = client.status(p)
                     retryViewer = true
+                    if (!data.ryoni) conversations.clear()
                     val screen = data.view(state.desktop)
                     updater.update(p, data.build.takeIf { data.updates })
                     val capture = data.capture?.let { CaptureRequest(it.id,it.folder) }
@@ -261,6 +263,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                     state = state.copy(desktop = null,capture = null,offlineReason = e.message)
                     updateSections()
                     if (e.code == 401) {
+                        conversations.clear()
                         if (TunePlayer.state.value.peerId == p.id) stopSong()
                         break
                     }

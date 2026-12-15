@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
             @Composable
             override fun Ryoni(desktop: Desktop) {
                 val peer = model.peer ?: return
-                key(peer.id) { dev.ryoku.hub.ryoni.WorkspaceHost(model.client,peer,desktop,this) }
+                key(peer.id) { dev.ryoku.hub.ryoni.WorkspaceHost(model.client,peer,desktop,this,model.conversations.select(peer.id)) }
             }
 
             @Composable

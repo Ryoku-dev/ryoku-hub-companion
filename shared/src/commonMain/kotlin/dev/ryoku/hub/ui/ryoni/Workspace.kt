@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -22,9 +23,10 @@ data class ThreadItem(val id:String,val title:String,val project:String,val stat
                       val permission:String,val age:String)
 data class WorkItem(val title:String,val detail:String,val bot:String,val state:String)
 data class WorkIndex(val projects:List<Project>,val threads:List<ThreadItem>,val tasks:List<WorkItem>)
-data class Turn(val id:String,val mine:Boolean,val text:String,val time:String)
+data class Turn(val id:String,val mine:Boolean,val text:String,val time:String,val tools:List<WorkStep> = emptyList())
 data class Transcript(val turns:List<Turn>, val busy:Boolean, val status:String, val stream:String, val more:Boolean,
-                      val queued:List<String>, val hasDraft:Boolean)
+                      val queued:List<String>, val hasDraft:Boolean, val progress:ProgressInfo=ProgressInfo(),
+                      val queue:List<QueuedMessage> = emptyList())
 enum class WorkTab { Threads, Bots, Tasks, Review, Issues }
 
 @Composable
@@ -141,6 +143,45 @@ internal fun RyoniAccess(s:HubState,a:Actions) {
             Panel { Item(icons.Lock,"Allow this phone on "+s.desktop.name,
                 "Super + K → Phone → Access → Tools → Ryoni workspace") }
             Action("Check access",icons.Refresh,onClick = a::refresh)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ThreadSwitcher(index:WorkIndex,active:ThreadItem,drafts:Set<String>,open:(ThreadItem)->Unit,
+                   new:(String)->Unit,dismiss:()->Unit) {
+    var query by remember { mutableStateOf("") }
+    val projects=remember(index.projects) { index.projects.associate {it.id to it.name} }
+    val rows=remember(index.threads,query,active.project) {
+        index.threads.filter { it.title.contains(query.trim(),true) || projects[it.project].orEmpty().contains(query.trim(),true) }
+            .sortedBy { if (it.project==active.project) 0 else 1 }
+    }
+    ModalBottomSheet(dismiss,shape = form.shape(form.dialog),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp).padding(bottom=16.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text("Switch thread",Modifier.weight(1f),style=type.titleLarge)
+                TextButton({dismiss();new(active.project)}) {Icon(icons.Add,null);Text("New here")}
+            }
+            OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().padding(vertical=8.dp),singleLine=true,
+                shape=form.panel,leadingIcon={Icon(icons.Search,null)},placeholder={Text("Find a thread or project")})
+            LazyColumn(Modifier.heightIn(max=460.dp)) {
+                if (rows.isEmpty()) item {Text("No threads found",Modifier.padding(16.dp))}
+                items(rows,key={it.id}) { row ->
+                    Row(Modifier.fillMaxWidth().clip(form.panel)
+                        .background(if (row.id==active.id) colors.secondaryContainer else Color.Transparent)
+                        .clickable {open(row)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Icon(if (row.id in drafts) icons.Edit else if (row.state=="attention") icons.PendingActions else icons.Forum,
+                            null,Modifier.size(18.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(row.title,maxLines=1,overflow=TextOverflow.Ellipsis,style=type.titleSmall)
+                            Text(projects[row.project].orEmpty(),style=type.bodySmall)
+                        }
+                        Text(row.age,style=type.labelMedium)
+                    }
+                }
+            }
         }
     }
 }
