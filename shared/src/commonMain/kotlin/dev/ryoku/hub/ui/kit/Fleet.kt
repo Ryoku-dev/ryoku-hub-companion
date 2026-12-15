@@ -75,7 +75,7 @@ fun Fleet(k: KitState, a: Actions) {
 }
 
 @Composable
-fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions) {
+fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit)? = null) {
     val canSend = k.draft.isNotBlank() && !k.loading && !k.pending && k.error == null && bot.blocked.isEmpty()
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -110,7 +110,11 @@ fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions) {
         }
     }
     k.error?.let { KitError(it,a) }
-    if (bot.blocked.isNotBlank()) Text(bot.blocked,Modifier.fillMaxWidth().padding(bottom = 16.dp),
+    if (bot.state=="approval" && review!=null) {
+        Button(review,modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),shape = form.action) {
+            Text("Review request")
+        }
+    } else if (bot.blocked.isNotBlank()) Text(bot.blocked,Modifier.fillMaxWidth().padding(bottom = 16.dp),
         style = type.bodyMedium,color = colors.onSurfaceVariant)
     else OutlinedTextField(k.draft,{ a.kit(KitEvent.Message(it)) },Modifier.fillMaxWidth().padding(bottom = 14.dp),
         shape = form.panel,maxLines = 4,enabled = !k.pending,placeholder = { Text("Message ${bot.name}") },

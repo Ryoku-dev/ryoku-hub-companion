@@ -15,5 +15,5 @@ internal fun Status.view(previous: Desktop?): Desktop {
         muted, battery, nowPlaying, artist, playing, inbox.map {
             Incoming(it.id,it.name,it.size,it.tune?.let { t -> Song(t.title,t.artist,t.positionMs) })
         },
-        hasPlayer, canLaunchTunes, route, stats, image, wallpaper, music, input, downloads, bots, updates, tailscale, screen, directTouch, binder, mirror, ryoni)
+        hasPlayer, canLaunchTunes, route, stats, image, wallpaper, music, input, downloads, bots, updates, tailscale, screen, directTouch, binder, mirror, ryoni, reviews)
 }

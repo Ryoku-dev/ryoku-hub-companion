@@ -25,7 +25,7 @@ data class WorkIndex(val projects:List<Project>,val threads:List<ThreadItem>,val
 data class Turn(val id:String,val mine:Boolean,val text:String,val time:String)
 data class Transcript(val turns:List<Turn>, val busy:Boolean, val status:String, val stream:String, val more:Boolean,
                       val queued:List<String>, val hasDraft:Boolean)
-enum class WorkTab { Threads, Bots, Tasks }
+enum class WorkTab { Threads, Bots, Tasks, Review }
 
 @Composable
 internal fun RyoniMark(color: Color, modifier: Modifier) {
@@ -67,7 +67,7 @@ internal fun WorkspaceSwitch(ryoni:Boolean, change:()->Unit) {
 @Composable
 fun Workspace(
     name:String, tab:WorkTab, choose:(WorkTab)->Unit, exit:()->Unit,
-    loading:Boolean, error:String?, refresh:()->Unit,
+    reviewCount:Int, loading:Boolean, error:String?, refresh:()->Unit,
     page:@Composable (WorkTab)->Unit
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -97,12 +97,17 @@ fun Workspace(
                     WorkTab.Threads -> icons.Forum
                     WorkTab.Bots -> icons.SmartToy
                     WorkTab.Tasks -> icons.Checklist
+                    WorkTab.Review -> icons.PendingActions
                 }
                 Column(Modifier.weight(1f).selectable(selected,role = Role.Tab,onClick = { choose(destination) })
                     .padding(vertical = 3.dp),horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.width(56.dp).height(32.dp).background(fill,form.action),contentAlignment = Alignment.Center) {
-                        Icon(icon,null,tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                        BadgedBox(badge = {
+                            if (destination==WorkTab.Review && reviewCount>0) Badge(Modifier.offset(x = 5.dp,y = (-3).dp)) { Text(reviewCount.toString()) }
+                        }) {
+                            Icon(icon,null,tint = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                        }
                     }
                     Text(destination.name,style = type.labelSmall, maxLines = 1,overflow = TextOverflow.Ellipsis,
                         color = if (selected) colors.onSurface else colors.onSurfaceVariant)

@@ -26,6 +26,8 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     var index by remember { mutableStateOf<WorkIndex?>(null) }
     var current by remember { mutableStateOf<ThreadItem?>(null) }
     var chat by remember { mutableStateOf<Transcript?>(null) }
+    var reviews by remember { mutableStateOf(emptyList<Review>()) }
+    var dialogs by remember { mutableStateOf(emptyList<Review>()) }
     var error by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -36,6 +38,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         poll?.cancel()
         command?.cancel()
         pending=false
+        dialogs=emptyList()
         current=item
         chat=null
         error=null
@@ -50,6 +53,8 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         if (e is LinkException && e.code in listOf(401,403)) {
             chat=null
             index=null
+            reviews=emptyList()
+            dialogs=emptyList()
             drafts.clear()
             actions.refresh()
         }
@@ -70,6 +75,14 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         }
     }
 
+    fun respond(item:Review,reply:Reply) {
+        if (!desktop.reviews || error!=null) return
+        action {
+            link.onDesktop(peer) { json("ryoni/review/"+item.id.ticket(),item.payload(reply)) }
+            if (item.thread.isEmpty()) reviews=reviews-item else dialogs=dialogs-item
+        }
+    }
+
     val thread = current
     LaunchedEffect(thread?.id,tab,refresh,life) {
         poll=currentCoroutineContext().job
@@ -80,12 +93,14 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                         val data=link.onDesktop(peer) { json("ryoni") }
                         ensureActive()
                         val updated=data.workspace()
+                        reviews=data.reviews()
                         index=updated
                         if (updated.projects.none { it.id==project }) project=""
                     } else {
                         val data=link.onDesktop(peer) { json("ryoni/threads/"+thread.id.ticket()) }
                         ensureActive()
                         val latest=data.transcript(thread.id)
+                        dialogs=data.reviews(thread.id)
                         chat=chat?.let { latest.merge(it) } ?: latest
                         current=data.getJSONObject("thread").threadEntry()
                     }
@@ -113,11 +128,16 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                 val first=shown.turns.firstOrNull()?.id ?: return@action
                 val earlier=link.onDesktop(peer) {json(path+"?before="+first.ticket()).transcript(thread.id)}
                 chat=shown.copy(turns=(earlier.turns+shown.turns).distinctBy { it.id },more=earlier.more)
-            }},retry=::again,error=error)
+            }},retry=::again,error=error) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (item in dialogs) ReviewCard(item,desktop.reviews,!pending && error==null,::respond)
+                }
+            }
         return
     }
     val data=index
-    Workspace(desktop.name,tab,::select,actions::back,pending || (data==null && error==null),error,::again) { selected ->
+    val attention=data?.threads.orEmpty().filter { it.state=="attention" }
+    Workspace(desktop.name,tab,::select,actions::back,reviews.size+attention.size,pending || (data==null && error==null),error,::again) { selected ->
         if (data!=null && selected==tab) when(selected) {
             WorkTab.Threads -> ThreadList(data,list,project,{ project=it; scope.launch { list.scrollToItem(0) } },
                 ::change,new={ id -> action {
@@ -125,13 +145,14 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                     current=link.onDesktop(peer) { json("ryoni/projects/"+target,JSONObject()).getJSONObject("thread").threadEntry() }
                 } },pending=pending)
             WorkTab.Tasks -> WorkTasks(data.tasks)
-            WorkTab.Bots -> WorkspaceBots(link,peer,actions)
+            WorkTab.Review -> ReviewPane(reviews,attention,desktop.reviews,!pending && error==null,::change,::respond)
+            WorkTab.Bots -> WorkspaceBots(link,peer,actions) { select(WorkTab.Review) }
         }
     }
 }
 
 @Composable
-private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions) {
+private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,review:()->Unit) {
     val scope=rememberCoroutineScope()
     var kit by remember { mutableStateOf(KitState(tab=KitTab.Bots)) }
     val controller=remember { KitController(scope,link) {kit=it} }
@@ -148,6 +169,6 @@ private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions) {
     BackHandler(kit.bot!=null) { controller.dispatch(KitEvent.Back) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val bot=kit.bot
-        if (bot!=null) Conversation(kit,bot,local) else Fleet(kit,local)
+        if (bot!=null) Conversation(kit,bot,local,review) else Fleet(kit,local)
     }
 }

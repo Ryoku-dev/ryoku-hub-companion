@@ -30,7 +30,7 @@ data class Desktop(
     val input: Boolean = false, val downloads: Boolean = false, val bots: Boolean = false,
     val updates: Boolean = false, val tailscale: Boolean = false,
     val screen: Boolean = false, val directTouch: Boolean = false, val binder: Boolean = false,
-    val mirror: Boolean = false, val ryoni: Boolean = false
+    val mirror: Boolean = false, val ryoni: Boolean = false, val reviews: Boolean = false
 )
 
 data class HubState(
