@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,7 +39,7 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
     var query by remember { mutableStateOf("") }
     var match by remember { mutableIntStateOf(0) }
     val progress=chat?.progress ?: ProgressInfo()
-    val messages=chat?.turns.orEmpty()
+    val messages=remember(chat?.turns) { chat?.turns.orEmpty().transcriptRows() }
     val matches=remember(messages,query) {
         if (query.isBlank()) emptyList() else messages.asReversed().filter { it.text.contains(query,true) }.map {it.id}
     }
@@ -221,7 +224,7 @@ private fun TurnRow(turn:Turn,highlight:Boolean,editor:ThreadEditor,insert:(Stri
     Column(Modifier.fillMaxWidth(),horizontalAlignment=if (mine) Alignment.End else Alignment.Start) {
         if (!mine && turn.text.isNotBlank()) Author(turn.time)
         if (turn.tools.isNotEmpty()) ActivitySteps(turn.tools,false)
-        if (turn.text.isNotEmpty()) {
+        if (turn.text.isNotBlank()) {
             if (mine) BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopEnd) {
                 Surface(shape=form.shape(form.dialog),color=shade,modifier=Modifier.widthIn(max=maxWidth*.90f)) {
                 Column(Modifier.animateContentSize(tween(form.duration,easing=form.curve)).padding(horizontal=15.dp,vertical=11.dp)) {
@@ -276,23 +279,52 @@ private fun ProgressLine(info:ProgressInfo,status:String,busy:Boolean) {
 @Composable
 private fun ActivitySteps(items:List<WorkStep>,plan:Boolean) {
     var expanded by remember { mutableStateOf(false) }
-    val done=items.count { it.state in listOf("complete","completed","done") }
-    Column(Modifier.fillMaxWidth().animateContentSize().clip(form.panel).clickable {expanded=!expanded}.padding(vertical=6.dp),
-        verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Icon(if(plan) icons.Checklist else icons.Terminal,null,Modifier.size(17.dp),tint=colors.onSurfaceVariant)
-            Text(if (plan) "Plan  $done / ${items.size}" else if(items.size==1) items.first().name
-                else "${items.size} actions  ·  "+items.last().name,style=type.labelLarge,color=colors.onSurfaceVariant,
-                maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,fill=false))
-            Icon(if(expanded) icons.ExpandLess else icons.ExpandMore,"Activity details",Modifier.size(17.dp))
+    val failure=items.any { it.failed }
+    val title=when {
+        plan -> "Plan  ${items.count { it.done }} / ${items.size}"
+        items.size==1 -> items.first().name.replaceFirstChar { it.uppercase() }
+        else -> "${items.size} actions"
+    }
+    val summary=remember(items,plan) { if (plan) items.firstOrNull { it.active }?.name.orEmpty() else items.activitySummary() }
+    val tint=if (failure) colors.error else colors.onSurfaceVariant
+    val angle by animateFloatAsState(if (expanded) 180f else 0f,tween(form.press,easing=form.curve))
+    Column(Modifier.fillMaxWidth().clip(form.panel).background(colors.surfaceContainer)) {
+        Row(Modifier.fillMaxWidth().clickable(role=Role.Button) {expanded=!expanded}
+            .semantics { stateDescription=if (expanded) "Expanded" else "Collapsed" }
+            .heightIn(min=if (form.style==Design.Material) 56.dp else 48.dp).padding(horizontal=12.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            Icon(when {failure->icons.ErrorOutline;plan->icons.Checklist;else->icons.Terminal},null,Modifier.size(18.dp),tint=tint)
+            Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(title,style=type.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis,
+                    modifier=Modifier.weight(1f,fill=false))
+                if (items.size>1 || failure || items.first().active) Text(summary,Modifier.weight(1.4f),
+                    style=type.bodySmall,color=tint,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            Icon(icons.ExpandMore,"Activity details",Modifier.size(19.dp).graphicsLayer { rotationZ=angle },tint=tint)
         }
-        if (expanded) items.forEach { item ->
-            Row(Modifier.padding(start=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                val completed=item.state in listOf("complete","completed","done")
-                val active=item.state in listOf("running","in_progress","working")
-                Icon(when {completed -> icons.CheckCircle;active -> icons.Timelapse;item.state=="error" -> icons.ErrorOutline;else -> icons.RadioButtonUnchecked},
-                    item.state,Modifier.size(15.dp),tint=when {completed->Jade;active->colors.primary;item.state=="error"->colors.error;else->colors.outline})
-                Text(item.name,style=type.bodyMedium)
+        val timing=tween<androidx.compose.ui.unit.IntSize>(if (form.style==Design.Lithic) 200 else form.duration,easing=form.curve)
+        androidx.compose.animation.AnimatedVisibility(expanded,enter=expandVertically(timing),exit=shrinkVertically(timing)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal=12.dp).padding(bottom=12.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider(color=colors.outlineVariant)
+                val rows=remember(items,plan) { if (plan) items.map { it to 1 } else items.stepRuns() }
+                for ((item,count) in rows) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Icon(when {
+                            item.failed -> icons.ErrorOutline
+                            item.done -> icons.Check
+                            item.active -> icons.Timelapse
+                            else -> icons.RadioButtonUnchecked
+                        },item.state,Modifier.size(17.dp),tint=when {
+                            item.failed -> colors.error
+                            item.active -> colors.primary
+                            else -> colors.onSurfaceVariant
+                        })
+                        Text(item.name,Modifier.weight(1f),style=type.bodyMedium)
+                        if (count>1) Text("×$count",style=type.labelMedium,color=colors.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
