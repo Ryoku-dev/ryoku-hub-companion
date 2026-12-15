@@ -281,6 +281,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         val session = StayConnected.session.value
         val connected = p != null && session.id == p.id
         if (session.id != null && !connected) StayConnected.stop(getApplication())
+        val cast = dev.ryoku.hub.stream.PhoneCastService.state.value
+        if (cast.peerId != null && cast.peerId != p?.id) dev.ryoku.hub.stream.PhoneCastService.stop(getApplication())
         if (photo.owner != p?.id) discardPhoto()
         if (state.selected?.id != p?.id) discardMarkup()
         prefs.edit().putString("selected",p?.id).apply()

@@ -7,6 +7,7 @@
     </queries>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -17,6 +18,8 @@
     <application android:theme="@style/HubTheme" android:label="Ryoku Hub"
         android:icon="@mipmap/launcher" android:allowBackup="false" android:dataExtractionRules="@xml/transfer_rules"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <service android:name=".stream.PhoneCastService" android:exported="false"
+            android:stopWithTask="true" android:foregroundServiceType="mediaProjection"/>
         <service android:name=".music.TunePlayer" android:exported="false"
             android:foregroundServiceType="mediaPlayback"/>
         <service android:name=".StayConnected" android:exported="false"

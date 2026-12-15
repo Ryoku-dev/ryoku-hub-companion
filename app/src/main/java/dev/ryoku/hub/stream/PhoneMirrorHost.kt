@@ -1,6 +1,13 @@
 package dev.ryoku.hub.stream
 
+import android.app.Activity
+import android.media.projection.MediaProjectionManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import dev.ryoku.hub.ui.SharePhone
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -19,6 +26,50 @@ import org.json.JSONObject
 
 @Composable
 internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, actions: Actions) {
+    val context = LocalContext.current
+    val cast by PhoneCastService.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        choosing = false
+        result.data?.takeIf { result.resultCode == Activity.RESULT_OK }?.let {
+            PhoneCastService.start(context, peer, result.resultCode, it)
+        }
+    }
+    val current = cast.takeIf { it.peerId == peer.id }
+    val active = current?.live == true || current?.pending == true
+    SharePhone(desktop.name, Build.VERSION.SDK_INT >= 34, checking || choosing,
+        current?.pending == true, current?.live == true, problem ?: current?.error,
+        advanced, { advanced = !advanced }, { PhoneCastService.stop(context) }) {
+        if (!checking && !choosing && !active) scope.launch {
+            checking = true
+            problem = null
+            try {
+                client.onDesktop(peer) { json("mirror/cast") }
+                val manager = context.getSystemService(MediaProjectionManager::class.java)
+                consent.launch(manager.createScreenCaptureIntent())
+                choosing = true
+            } catch (e: LinkException) {
+                problem = when (e.code) {
+                    403 -> "Unlock Ryoku and allow Mirror phone in Super + K → Phone."
+                    404 -> "Update Ryoku on your computer to share without debugging."
+                    else -> e.message
+                }
+            } catch (_: android.content.ActivityNotFoundException) {
+                problem = "Screen sharing is unavailable on this phone."
+            } catch (_: SecurityException) {
+                problem = "Android has restricted screen sharing on this phone."
+            } finally { checking = false }
+        }
+    }
+    if (advanced && !active && !checking && !choosing) ControlPhone(client,peer,desktop,actions)
+}
+
+@Composable
+private fun ControlPhone(client: LinkClient, peer: Peer, desktop: Desktop, actions: Actions) {
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val session = remember(peer.id,desktop.route) {

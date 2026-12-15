@@ -50,6 +50,40 @@ internal fun MirrorDestination(d: Desktop) {
 }
 
 @Composable
+fun SharePhone(name: String, singleApp: Boolean, checking: Boolean, pending: Boolean, live: Boolean,
+               error: String?, advanced: Boolean, more: () -> Unit, stop: () -> Unit, share: () -> Unit) {
+    val title = when {
+        live -> "Sharing with $name"
+        pending -> "Opening the viewer on $name…"
+        checking -> "Preparing to share…"
+        error != null -> "Screen sharing stopped"
+        else -> "Show your screen on $name"
+    }
+    val detail = when {
+        live -> "View only · Lock this phone or close the desktop window to stop."
+        pending || checking -> ""
+        error != null -> error
+        singleApp -> "Choose one app or your entire screen. Audio stays on this phone."
+        else -> "Your entire screen will be visible. Audio stays on this phone."
+    }
+    Panel(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Item(if (live) icons.CastConnected else icons.Cast,title,detail) {
+            if (pending || checking) CircularProgressIndicator(Modifier.size(22.dp),strokeWidth = 2.dp)
+        }
+    }
+    if (pending || live) {
+        Action("Stop sharing",icons.StopScreenShare,onClick = stop)
+    } else {
+        Action(if (error == null) "Begin sharing" else "Try again",icons.ScreenShare,enabled = !checking,onClick = share)
+        if (!checking) Panel {
+            Item(icons.Mouse,"Control from your computer","Optional · Use scrcpy with USB or wireless debugging",more) {
+                Icon(if (advanced) icons.ExpandLess else icons.ExpandMore, if (advanced) "Hide controls" else "Set up control")
+            }
+        }
+    }
+}
+
+@Composable
 fun PhoneMirrorControls(state: PhoneMirrorState, error: String?, wireless: Boolean, actions: Actions,
                         refresh: () -> Unit, start: () -> Unit) {
     val canSetUp = wireless && state in listOf(PhoneMirrorState.Available,PhoneMirrorState.Offline,
