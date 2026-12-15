@@ -11,16 +11,22 @@ import java.net.*
 private const val audius = "https://api.audius.co/v1/tracks"
 private const val client = "app_name=RyokuHub"
 
-internal suspend fun discover(source: RyoSource, query: String) = withContext(Dispatchers.IO) {
+internal fun radioUrls(term: String, genre: String?) : List<String> {
+    val field = if (genre == null) "name" else "tag"
+    val search = URLEncoder.encode((genre ?: term).trim().take(128), "UTF-8")
+    return listOf("all", "de1", "de2").map {
+        "https://$it.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=72&$field=$search"
+    }
+}
+
+internal suspend fun discover(source: RyoSource, query: String, genre: String?) = withContext(Dispatchers.IO) {
     val search = URLEncoder.encode(query.trim().take(128),"UTF-8")
     val urls = when (source) {
         RyoSource.Audius -> listOf(when {
             search.isBlank() -> "$audius/trending?$client&limit=32"
             else -> "$audius/search?$client&limit=40&query=$search"
         })
-        RyoSource.Radio -> listOf("de1","nl1","at1").shuffled().map {
-            "https://$it.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=72&name=$search"
-        }
+        RyoSource.Radio -> radioUrls(query,genre)
     }
     for (url in urls) {
         ensureActive()
@@ -69,8 +75,10 @@ internal fun parseDiscovery(source: RyoSource, text: String): List<RyoTrack> {
         if (live) {
             val url = listOf(row.field("url_resolved"),row.field("url")).firstOrNull { it.secureUrl() }
                 ?: return@mapNotNull null
-            val tag = row.field("tags").substringBefore(",")
-            val detail = listOf(row.field("country"),tag).filter(String::isNotBlank).joinToString(" · ")
+            val tag = row.field("tags").split(',').firstOrNull { it.length in 2..22 && it.any(Char::isLetter) }.orEmpty()
+            val country = row.field("country").takeIf { it.length <= 20 } ?: row.field("countrycode")
+            val bitrate = row.optInt("bitrate").takeIf { it in 8..4096 }?.let { "$it kbps" }.orEmpty()
+            val detail = listOf(country,tag,bitrate).filter(String::isNotBlank).joinToString(" · ")
             RyoTrack("radio:$id",url,name,detail.ifBlank { "Live radio" },genre = tag,radio = true,
                 link = row.field("homepage").takeIf { it.secureUrl() }.orEmpty())
         } else {

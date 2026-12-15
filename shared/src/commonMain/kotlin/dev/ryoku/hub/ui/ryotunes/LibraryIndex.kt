@@ -3,7 +3,7 @@ package dev.ryoku.hub.ui
 internal enum class RyoShelf(val label: String) {
     Songs("Songs"), Downloads("Downloads"), Albums("Albums"), Artists("Artists"), Lists("Playlists"), Folders("Folders"),
     Genres("Genres"), Liked("Liked songs"), Recent("Recently played"), Top("Most played"),
-    Added("Recently added"), Search("Search"), Explore("Audius and radio")
+    Added("Recently added"), Search("Search"), Explore("Live radio")
 }
 internal enum class RyoOrder(val label: String) {
     Original("Default order"), Title("Song title"), Artist("Artist"), Latest("Recently added"), Length("Longest first")

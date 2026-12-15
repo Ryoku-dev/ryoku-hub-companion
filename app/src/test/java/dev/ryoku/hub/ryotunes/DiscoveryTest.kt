@@ -5,6 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DiscoveryTest {
+    @Test fun discoverStationsByNameOrGenreThroughWorkingMirrors() {
+        val urls = radioUrls("Jazz & Pop",null)
+        assertTrue(urls.first().startsWith("https://all.api.radio-browser.info/"))
+        assertTrue(urls.all { it.endsWith("&name=Jazz+%26+Pop") })
+        assertFalse(urls.any { "nl1." in it || "at1." in it })
+        assertTrue(radioUrls("","lofi").all { it.endsWith("&tag=lofi") })
+    }
+
     @Test fun onlyPublicStreamableTracksCanBeQueued() {
         val rows = """{"data":[
             {"id":"abc","title":" A ","user":{"name":"B"},"duration":38,"is_streamable":true},

@@ -100,7 +100,7 @@ internal class PhoneMusic(
         track.youtubeUrl?.let { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(it))) }
     }
 
-    override suspend fun browse(source: RyoSource, query: String) = discover(source,query)
+    override suspend fun browse(source: RyoSource, query: String, genre: String?) = discover(source,query,genre)
     override suspend fun artwork(track: RyoTrack, size: Int) = catalog.artwork(track,size)
     override suspend fun lyrics(track: RyoTrack) = catalog.lyrics(track)
     override fun dismissError() { catalog.clearError() }

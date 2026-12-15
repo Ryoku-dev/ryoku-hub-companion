@@ -56,7 +56,7 @@ interface RyoSession : RyoActions {
     fun cachedYouTube(section: YouTubeSection, value: String): YouTubePage?
     suspend fun youtube(section: YouTubeSection, value: String = ""): YouTubePage
     fun openYouTube(track: RyoTrack)
-    suspend fun browse(source: RyoSource, query: String): List<RyoTrack>
+    suspend fun browse(source: RyoSource, query: String, genre: String? = null): List<RyoTrack>
     override fun showPlayer() { sheets.expanded = true }
     override fun closePlayer() { sheets.expanded = false }
     override fun options(track: RyoTrack) {

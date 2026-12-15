@@ -84,10 +84,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
                 state.SaveableStateProvider("shelf-${target.name}/${key.orEmpty()}") {
                     val groups = index.groups(target)
                     if (target == RyoShelf.Explore) {
-                        Column {
-                            Box(Modifier.padding(horizontal = 16.dp)) { Header("More music",::back) }
-                            Explore(data,a,active)
-                        }
+                        Explore(data,a,active,::back)
                     } else if (groups != null && key == null)
                         Collections(target,groups,a,::back) { key = it }
                     else {
@@ -126,12 +123,12 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
                     Icon(icons.SpeakerGroup,"Connect devices")
                 }
             }
-            if (!compact) IconButton(more) { Icon(icons.Radio,"Audius and radio",Modifier.size(25.dp)) }
+            if (!compact) IconButton(more) { Icon(icons.Radio,"Live radio",Modifier.size(25.dp)) }
             Box {
                 Glyph(if (compact) icons.MoreVert else icons.Add,if (compact) "Music options" else "Add music") { menu = true }
                 DropdownMenu(menu,{ menu = false },shape = form.panel) {
                     fun pick(action: () -> Unit) { menu = false; action() }
-                    if (compact) DropdownMenuItem({ Text("Audius and radio") },{ pick(more) },
+                    if (compact) DropdownMenuItem({ Text("Live radio") },{ pick(more) },
                         leadingIcon = { Icon(icons.Radio,null) })
                     DropdownMenuItem({ Text("Search library") },{ pick(search) },
                         leadingIcon = { Icon(icons.Search,null) })
