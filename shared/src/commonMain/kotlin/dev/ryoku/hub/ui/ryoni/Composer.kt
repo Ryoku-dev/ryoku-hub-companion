@@ -63,60 +63,57 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                 }
             }
         }
-        Surface(shape=shape,color=colors.surfaceContainerHigh,border=BorderStroke(1.dp,ink),
+        Surface(shape=shape,color=colors.surfaceContainer,border=BorderStroke(1.dp,ink),
             shadowElevation=if (form.style==Design.Adwaita) 2.dp else 0.dp) {
             Column(Modifier.fillMaxWidth().padding(3.dp)) {
                 if (media.count>0) attachments()
                 var field by remember { mutableStateOf(TextFieldValue(text,TextRange(text.length))) }
                 val current=if (field.text==text) field else TextFieldValue(text,TextRange(text.length))
                 SideEffect { if (field!=current) field=current }
-                BasicTextField(current,{ next ->
-                    if (next.text.length<=24000) { field=next;editor.edit(next.text) }
-                },Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 6.dp).focusRequester(focus)
-                    .onFocusChanged { selected=it.hasFocus }.onPreviewKeyEvent {
-                        if (it.isCtrlPressed && it.key==Key.Enter) {
-                            if (it.type==KeyEventType.KeyUp) send()
-                            true
-                        } else false
-                    }.semantics { contentDescription="Message Ryoni" },
-                    readOnly=editor.pending,maxLines=5,
-                    cursorBrush = SolidColor(colors.primary),textStyle = type.bodyLarge.copy(color=colors.onSurface),
-                    decorationBox = { inner ->
-                        Box(Modifier.heightIn(min = 24.dp)) {
-                            if (text.isEmpty()) Text(when {
-                                !busy -> "Message Ryoni…"
-                                steering -> "Guide the current reply…"
-                                else -> "Queue a follow-up…"
-                            },style = type.bodyLarge,color = colors.onSurfaceVariant)
-                            inner()
-                        }
-                    })
-                Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Bottom) {
                     IconButton({menu="add"},enabled=!waiting) { Icon(icons.Add,"Add context") }
-                    Row(Modifier.weight(1f).clip(form.action).clickable(enabled=!waiting && !busy,role=Role.Button) {
-                        menu="models";editor.loadModels()
-                    }.heightIn(min=48.dp).padding(horizontal=6.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Column(Modifier.weight(1f,fill=false)) {
-                            Text(model,style=type.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-                            val label=if (info.effort=="xhigh") "Extra high" else info.effort.replaceFirstChar { it.uppercase() }
-                            if (label.isNotEmpty()) Text(label,style=type.labelMedium,color=colors.onSurfaceVariant,
-                                maxLines=1,overflow=TextOverflow.Ellipsis)
+                    BasicTextField(current,{ next ->
+                        if (next.text.length<=24000) { field=next;editor.edit(next.text) }
+                    },Modifier.weight(1f).focusRequester(focus)
+                        .onFocusChanged { selected=it.hasFocus }.onPreviewKeyEvent {
+                            if (it.isCtrlPressed && it.key==Key.Enter) {
+                                if (it.type==KeyEventType.KeyUp) send()
+                                true
+                            } else false
+                        }.semantics { contentDescription="Message Ryoni" },
+                        readOnly=editor.pending,maxLines=5,
+                        cursorBrush = SolidColor(colors.primary),textStyle = type.bodyLarge.copy(color=colors.onSurface),
+                        decorationBox = { inner ->
+                            Box(Modifier.heightIn(min=48.dp).padding(vertical=10.dp),contentAlignment=Alignment.CenterStart) {
+                                if (text.isEmpty()) Text(when {
+                                    !busy -> "Message Ryoni"
+                                    steering -> "Steer reply"
+                                    else -> "Follow up"
+                                },style=type.bodyLarge,color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                inner()
+                            }
+                        })
+                    if (!busy) {
+                        IconButton({menu="models";editor.loadModels()},enabled=!waiting) {
+                            Icon(icons.Tune,"Choose model or effort, $model ${info.effort}",Modifier.size(21.dp),
+                                tint=colors.onSurfaceVariant)
                         }
-                        if (!busy) Icon(icons.ExpandMore,"Choose model or effort",Modifier.size(18.dp))
+                    } else {
+                        if (content) TextButton({steering=!steering},shape=form.action,contentPadding=PaddingValues(horizontal=4.dp)) {
+                            Text(if (steering) "Steer" else "Queue",maxLines=1)
+                            Icon(icons.SwapVert,"Switch between steering and queuing",Modifier.size(15.dp))
+                        }
+                        IconButton({editor.action(ThreadAction("stop"))},enabled=!waiting) {
+                            Icon(icons.StopCircle,"Stop response",tint=colors.error)
+                        }
                     }
-                    if (busy) {
-                        if (content) TextButton({steering=!steering},shape=form.action,contentPadding=PaddingValues(horizontal=6.dp)) {
-                            Text(if (steering) "Steer" else "Queue")
-                            Icon(icons.SwapVert,"Switch between steering and queuing",Modifier.size(16.dp))
+                    if (!busy && media.dictate!=null && !content) {
+                        FilledIconButton(media.dictate,enabled=!waiting,shape=form.action,
+                            colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.primaryContainer,
+                                contentColor=colors.onPrimaryContainer)) {
+                            Icon(icons.MicNone,"Dictate",Modifier.size(22.dp))
                         }
-                        IconButton({editor.action(ThreadAction("stop"))},enabled = !waiting) {
-                            Icon(icons.StopCircle,"Stop response",tint = colors.error)
-                        }
-                    } else if (media.dictate!=null && !content) {
-                        IconButton(media.dictate,enabled = !waiting) { Icon(icons.MicNone,"Dictate") }
-                    }
-                    if (!busy || content) FilledIconButton(::send,enabled=ready,shape=form.action) {
+                    } else if (!busy || content) FilledIconButton(::send,enabled=ready,shape=form.action) {
                         Crossfade(verb,animationSpec=tween(form.press)) { mode ->
                             when(mode) {
                                 "queue" -> Icon(icons.Schedule,"Queue follow-up")
@@ -180,7 +177,12 @@ private fun ModelChooser(model:String,info:ProgressInfo,editor:ThreadEditor,dism
     ModalBottomSheet(dismiss,shape=form.shape(form.dialog),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Model & effort",style=type.titleLarge)
+            Column {
+                Text("Model & effort",style=type.titleLarge)
+                val effort=if (info.effort=="xhigh") "Extra high" else info.effort.replaceFirstChar { it.uppercase() }
+                Text(listOf(model,effort).filter { it.isNotBlank() }.joinToString(" · "),
+                    style=type.bodyMedium,color=colors.onSurfaceVariant)
+            }
             if (info.levels.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 info.levels.forEach { level ->
