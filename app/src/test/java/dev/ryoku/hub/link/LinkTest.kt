@@ -1,6 +1,8 @@
 package dev.ryoku.hub.link
 
 import dev.ryoku.hub.firstPairOptions
+import dev.ryoku.hub.pairingOrigin
+import dev.ryoku.hub.ui.Page
 import dev.ryoku.hub.ui.PhoneOptions
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertArrayEquals
@@ -13,6 +15,14 @@ class LinkTest {
     private val pin = "ab".repeat(32)
     private val code = "_-" + "c".repeat(41)
     private val qr = "ryokuhub://pair?port=47618&code=$code&host=10.0.2.2&pin=$pin"
+
+    @Test fun pairingViaTailscaleReturnsToTheRightWorkspaceWithoutResettingChoices() {
+        assertEquals(Page.Ryoni,Page.Network.pairingOrigin(Page.Ryoni))
+        assertEquals(Page.RyoTunes,Page.Network.pairingOrigin(Page.RyoTunes))
+        assertEquals(Page.Home,Page.Network.pairingOrigin(Page.Welcome))
+        assertEquals(null,Page.Network.pairingOrigin(Page.Pair))
+        assertEquals(null,Page.Scan.pairingOrigin(Page.Pair))
+    }
 
     @Test fun freshPairingUsesVisibleOptionsAndKnownComputersKeepTheirSettings() {
         val desktop = Peer("pc","Desk","10.0.2.2",47618,pin)

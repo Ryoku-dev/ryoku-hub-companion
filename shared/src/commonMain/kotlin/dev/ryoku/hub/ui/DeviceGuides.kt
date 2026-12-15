@@ -129,8 +129,7 @@ internal fun Network(s: HubState, a: Actions) {
                 }
                 if (vpn && d?.tailscale == false) Text("Ryoku hasn’t reported a Tailscale address yet. Check Tailscale on the computer.",
                     color = colors.onSurfaceVariant,style = type.bodyMedium)
-                Action(if (s.selected == null) "Scan QR code" else "Scan a new code",icons.QrCodeScanner,
-                    filled = s.selected == null,onClick = a::scan)
+                Action("Pair a computer",icons.QrCodeScanner,filled = s.selected == null) { a.open(Page.Pair) }
                 Text("Hub uses the last working address and tries the other paired routes if it disconnects.",
                     style = type.bodySmall,color = colors.onSurfaceVariant)
             }

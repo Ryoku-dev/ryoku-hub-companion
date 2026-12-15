@@ -18,6 +18,13 @@ import kotlinx.coroutines.channels.Channel
 internal fun Peer.firstPairOptions(saved: List<Peer>, options: PhoneOptions) =
     options.takeUnless { saved.any { it.pin == pin || it.id == id } }
 
+internal fun Page.pairingOrigin(networkOrigin: Page): Page? =
+    when (val source = if (this == Page.Network) networkOrigin else this) {
+        Page.Pair, Page.Scan -> null
+        Page.RyoTunes, Page.Ryoni -> source
+        else -> Page.Home
+    }
+
 class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app), HubActions {
     private val photo = CameraHandoff(app,saved)
     private var target: String? = null
@@ -184,12 +191,9 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun open(page: Page) {
         if (page!=Page.Ryoni) reviewTarget=null
-        if (page == Page.Pair && state.page !in listOf(Page.Scan,Page.Pair,Page.Network)) {
+        if (page == Page.Pair) state.page.pairingOrigin(networkOrigin)?.let { origin ->
             phoneOptions(PhoneOptions())
-            pairOrigin = when (state.page) {
-                Page.RyoTunes, Page.Ryoni -> state.page
-                else -> Page.Home
-            }
+            pairOrigin = origin
         }
         if (page == Page.Binder && state.page != Page.Binder) binderOrigin = state.page
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
@@ -711,8 +715,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun cancelTransfer() { transfer?.cancel(); notice("Transfer cancelled") }
     fun cameraAllowed(granted: Boolean) {
-        if (state.page != Page.Pair && state.page != Page.Welcome && state.page != Page.Network) return
-        if (!granted) open(Page.Pair)
+        if (state.page != Page.Pair) return
         if (granted) open(Page.Scan)
         else notice("Allow camera access to scan, or open a saved QR image.")
     }

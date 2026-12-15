@@ -64,8 +64,8 @@ internal fun Welcome(a: Actions) {
             Spacer(Modifier.weight(1f))
             Column(Modifier.padding(horizontal = inset).padding(bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Action("Scan desktop code", icons.QrCodeScanner, onClick = a::scan)
-                TextButton({ a.open(Page.Pair) }) { Text("Tailscale and more ways to pair", color = Ivory) }
+                Action("Pair a computer", icons.QrCodeScanner) { a.open(Page.Pair) }
+                TextButton({ a.open(Page.Network) }) { Text("Connect over Tailscale", color = Ivory) }
                 TextButton({ a.open(Page.RyoTunes) }) {
                     Icon(icons.Headphones,null,Modifier.size(19.dp))
                     Text("Open RyoTunes on this phone",Modifier.padding(start = 8.dp))
