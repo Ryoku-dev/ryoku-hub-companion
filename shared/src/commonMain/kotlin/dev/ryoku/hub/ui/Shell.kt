@@ -56,7 +56,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 Page.Home -> Home(s,a)
                                 Page.Files -> Files(s,a)
                                 Page.RyoTunes -> if (s.page == page) saved.SaveableStateProvider("ryotunes") {
-                                    RyoBrowser(a.tunes,a::open,
+                                    RyoBrowser(a.tunes,a::open,s.desktop?.inbox?.count { it.tune != null } ?: 0,
                                         if (s.playback == null) null else ({ PhonePlayer(s.playback,a) }))
                                 }
                                 Page.DesktopMusic -> DesktopMusic(s,a)
@@ -89,7 +89,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                         ),a::open)
                     }
                 }
-                RyoOverlays(a.tunes)
+                RyoOverlays(s,a)
                 if (s.progress != null && s.photo == null && s.markup == null && s.share == null)
                     Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) { Transfer(s,a) }
                 s.notice?.let { message ->

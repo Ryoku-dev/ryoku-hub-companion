@@ -17,7 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-data class Outgoing(val name: String, val bytes: Long, val thumbnail: ImageBitmap? = null, val issue: String? = null)
+data class Outgoing(val name: String, val bytes: Long, val thumbnail: ImageBitmap? = null, val issue: String? = null,
+                    val song: RyoTrack? = null)
 
 val HubState.shareReady get() = share != null && progress == null && selected != null &&
     if (shareText) desktop?.clipboard == true
@@ -45,7 +46,7 @@ internal fun ShareReview(s: HubState, a: Actions) {
                     else if (s.outgoing.isEmpty()) item {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text("Preparing preview…",Modifier.padding(18.dp),style = type.bodyMedium)
-                    } else items(s.outgoing) { file -> Attachment(file,s.outgoing.size == 1) }
+                    } else items(s.outgoing) { file -> Attachment(file,s.outgoing.size == 1,a.tunes) }
                 }
                 Column(Modifier.padding(horizontal = 18.dp,vertical = 10.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (busy) Transfer(s,a)
@@ -95,21 +96,23 @@ private fun Destination(peer: Computer, s: HubState, toggle: () -> Unit) {
 }
 
 @Composable
-private fun Attachment(file: Outgoing, single: Boolean) {
+private fun Attachment(file: Outgoing, single: Boolean, music: RyoActions) {
     val thumbnail = file.thumbnail
     if (single && thumbnail != null) Image(thumbnail,"Image preview",Modifier.padding(horizontal = 18.dp)
         .padding(top = 16.dp).fillMaxWidth().heightIn(max = 260.dp).aspectRatio(thumbnail.width.toFloat()/thumbnail.height)
         .clip(form.panel).background(colors.surfaceContainer),contentScale = ContentScale.Fit)
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp,vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (thumbnail == null) Box(Modifier.size(48.dp).background(colors.secondaryContainer,form.panel),
+        if (file.song != null) RyoCover(file.song,music,Modifier.size(76.dp).clip(form.panel))
+        else if (thumbnail == null) Box(Modifier.size(48.dp).background(colors.secondaryContainer,form.panel),
             contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Outlined.InsertDriveFile,null,tint = colors.onSecondaryContainer)
         } else if (!single) Image(thumbnail,null,Modifier.size(56.dp).clip(form.panel),contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(file.name,style = type.titleMedium)
+            Text(file.song?.title ?: file.name,style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
+            if (file.song != null) Text(file.song.byline(),style = type.bodyMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
             val size = if (file.bytes < 0) "Size unavailable" else fileSize(file.bytes)
-            Text(file.issue ?: size,style = type.bodyMedium,color = if (file.issue == null) colors.onSurfaceVariant else colors.error)
+            Text(file.issue ?: if (file.song != null) "${file.name} · $size" else size,style = type.bodyMedium,color = if (file.issue == null) colors.onSurfaceVariant else colors.error)
         }
     }
 }

@@ -7,7 +7,7 @@ data class RyoTrack(
     val album: String = "", val albumId: String = "", val art: String = "",
     val durationMs: Long = 0, val added: Long = 0, val trackNumber: Int = 0,
     val genre: String = "", val folder: String = "", val year: Int = 0,
-    val radio: Boolean = false, val original: String = ""
+    val radio: Boolean = false, val original: String = "", val link: String = ""
 ) {
     val downloaded get() = id.startsWith("audius:") && uri.startsWith("content://")
     val online get() = radio || id.startsWith("audius:") && !downloaded
@@ -65,6 +65,7 @@ interface RyoActions : RyoControls {
     fun importLyrics(track: RyoTrack)
     fun like(track: RyoTrack)
     fun options(track: RyoTrack)
+    fun connectDevices()
     fun showPlayer()
     fun closePlayer()
 }

@@ -19,6 +19,14 @@ class ShareReviewTest {
         assertFalse(preview.copy(outgoing = preview.outgoing + Outgoing("archive",999,issue = "Unavailable")).shareReady)
     }
 
+    @Test fun musicPreviewKeepsTheDestinationAndFileChecks() {
+        val track = RyoTrack("1","content://songs/1","Track one","Artist")
+        val share = review.copy(page = Page.RyoTunes,outgoing = listOf(Outgoing("1.mp3",1234,song = track)))
+        assertTrue(share.shareReady)
+        assertFalse(share.copy(desktop = desktop.copy(files = false)).shareReady)
+        assertFalse(share.copy(selected = null).shareReady)
+    }
+
     @Test fun textStillRequiresClipboardAccess() {
         val text = review.copy(shareText = true)
         assertFalse(text.shareReady)

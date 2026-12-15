@@ -28,7 +28,8 @@ internal fun RyoBar(a: RyoSession) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun RyoOverlays(a: RyoSession) {
+internal fun RyoOverlays(state: HubState, hub: Actions) {
+    val a = hub.tunes
     val ui = a.sheets
     val data by a.library.collectAsState()
     LaunchedEffect(ui.expanded) { if (ui.expanded && data.tracks.isEmpty() && !data.loading) a.refresh() }
@@ -52,7 +53,8 @@ internal fun RyoOverlays(a: RyoSession) {
             }
         }
     }
-    ui.menu?.let { TrackMenu(it, data, a) }
+    if (ui.connecting) PlaybackDevices(state,hub)
+    ui.menu?.let { TrackMenu(it,data,a,state.selected) }
     if (ui.naming) NameList(a)
     else ui.adding?.let { PickList(it,data,a) }
     val message = data.error ?: ui.message
@@ -66,7 +68,7 @@ internal fun RyoOverlays(a: RyoSession) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MusicSheet(dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun MusicSheet(dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = form.shape(form.dialog), containerColor = colors.surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),content = content)
@@ -74,7 +76,7 @@ private fun MusicSheet(dismiss: () -> Unit, content: @Composable ColumnScope.() 
 }
 
 @Composable
-private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession) {
+private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Computer?) {
     val ui = a.sheets
     var info by remember { mutableStateOf(false) }
     val liked = track.id in data.likes
@@ -102,6 +104,12 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession) {
             ui.menu = null
         }) {}
         Item(icons.LibraryAdd,"Add to playlist",action = { ui.menu = null; ui.adding = listOf(track) }) {}
+        Item(icons.Share,if (track.online) "Share song" else "Share audio file",action = {
+            ui.menu = null
+            a.share(track)
+        }) {}
+        Item(icons.Computer,if (track.online) "Copy song details to computer" else "Send file to computer",
+            peer?.name ?: "Pair a Ryoku desktop", { a.sendToDesktop(track) })
         ui.playlist?.let { list ->
             Item(icons.RemoveCircleOutline,"Remove from ${list.name}",action = {
                 a.remove(list.id,track.id)

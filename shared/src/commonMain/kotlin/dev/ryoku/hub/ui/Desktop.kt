@@ -91,7 +91,7 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
             .padding(top = 12.dp, bottom = 22.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Home,a::open) }
+                Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Home,a::open,overWallpaper = true) }
                 if (d != null && d.battery >= 0 && !largeText && spaceForBattery) {
                     Icon(icons.BatteryStd, "Computer battery", Modifier.size(17.dp),
                         tint = if (d.battery <= 15) Sun else Ivory)

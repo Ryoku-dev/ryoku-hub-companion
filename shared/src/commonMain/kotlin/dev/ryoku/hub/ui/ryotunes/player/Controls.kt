@@ -168,7 +168,7 @@ internal fun RyoTools(player: RyoPlayback, actions: RyoActions, panel: RyoPanel,
     val radio = player.current?.radio == true
     val timer = player.sleepMinutes
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val labels = maxWidth >= 200.dp + 120.dp * LocalDensity.current.fontScale
+        val labels = maxWidth >= 248.dp + 120.dp * LocalDensity.current.fontScale
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             if (!radio) {
@@ -191,6 +191,7 @@ internal fun RyoTools(player: RyoPlayback, actions: RyoActions, panel: RyoPanel,
                     }
                 }
             }
+            IconButton(actions::connectDevices) { Icon(icons.SpeakerGroup,"Connect devices") }
             Box {
                 var sleepMenu by remember { mutableStateOf(false) }
                 IconButton({ sleepMenu = true }, Modifier.semantics {

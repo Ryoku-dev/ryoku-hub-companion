@@ -51,6 +51,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     internal val updater = HubUpdater(app,viewModelScope,client) { state = state.copy(release = it) }
     private var networkJob: Job? = null
     private var networkOrigin = Page.Settings
+    private var pairOrigin = Page.Home
     private var binderOrigin = Page.Home
 
     override fun kit(event: KitEvent) = tools.dispatch(event)
@@ -178,6 +179,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun open(page: Page) {
         if (page!=Page.Ryoni) reviewTarget=null
+        if (page == Page.Pair && state.page !in listOf(Page.Scan,Page.Pair,Page.Network))
+            pairOrigin = if (state.page == Page.RyoTunes) Page.RyoTunes else Page.Home
         if (page == Page.Binder && state.page != Page.Binder) binderOrigin = state.page
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.RyoTunes && state.selected == null) prefs.edit().putBoolean("listen",true).apply()
@@ -188,6 +191,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun back() {
         if (state.pairing) return
+        if (state.page == Page.Pair && pairOrigin == Page.RyoTunes && !externalShare && state.share != null)
+            dismissShare()
         if (state.page == Page.Kit && state.kit.bot != null) return kit(KitEvent.Back)
         if (state.page == Page.DesktopMusic && state.music.playlist != null) return music(MusicEvent.Back)
         open(when (state.page) {
@@ -198,7 +203,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             Page.Viewer -> Page.Mirror
             Page.Mirror, Page.Trackpad, Page.Desk -> Page.Remote
             Page.Scan -> Page.Pair
-            Page.Pair -> if (state.onboarding) Page.Welcome else Page.Home
+            Page.Pair -> if (state.onboarding) Page.Welcome else pairOrigin
             else -> Page.Home
         })
     }
@@ -298,7 +303,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun select(id: String) {
         if (transfer?.isActive == true) return notice("Finish the transfer first.")
         choose(peers.find { it.id == id })
-        open(Page.Home)
+        if (state.page != Page.RyoTunes) open(Page.Home)
     }
 
     override fun forget(id: String) {
@@ -333,7 +338,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 launchShortcuts()
                 state = state.copy(computers = peers.map { it.entry() })
                 choose(linked)
-                open(Page.Home)
+                open(if (state.onboarding) Page.Home else pairOrigin)
                 notice("Paired with ${linked.name}")
             } finally { state = state.copy(pairing = false) }
         }
@@ -534,7 +539,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         }
     }
 
-    fun offer(files: List<Uri>, text: String?, external: Boolean = true) {
+    fun offer(files: List<Uri>, text: String?, external: Boolean = true, song: RyoTrack? = null) {
         if (files.any { !it.externalContent(getApplication()) }) return notice("Choose files from the system picker.")
         if (state.progress != null || state.share != null) return notice("Finish the current transfer first.")
         pending = files
@@ -548,7 +553,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         state = state.copy(share = description,shareText = pendingText != null,notice = null)
         if (files.isNotEmpty()) preparingShare = viewModelScope.launch {
             val previews = getApplication<Application>().previewFiles(files)
-            if (pending === files) state = state.copy(outgoing = previews)
+            if (pending === files) {
+                val track = song?.takeIf { files.singleOrNull()?.toString() == it.uri }
+                state = state.copy(outgoing = if (track == null) previews else listOf(previews.single().copy(song = track)))
+            }
         }
         if (state.ready && state.selected == null && !state.onboarding) open(Page.Pair)
     }

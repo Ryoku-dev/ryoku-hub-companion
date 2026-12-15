@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        music = dev.ryoku.hub.ryotunes.PhoneMusic(this)
+        music = dev.ryoku.hub.ryotunes.PhoneMusic(this,model)
         val actions = object : Actions, HubActions by model {
             override val tunes: RyoSession get() = music
             @Composable

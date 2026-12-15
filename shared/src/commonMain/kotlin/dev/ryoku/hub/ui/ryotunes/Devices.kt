@@ -1,0 +1,62 @@
+package dev.ryoku.hub.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.*
+
+@Composable
+internal fun PlaybackDevices(s: HubState,hub: Actions) {
+    val a = hub.tunes
+    val song by remember(a) { a.playback.map { it.current }.distinctUntilChanged() }
+        .collectAsState(a.playback.value.current)
+    val peer = s.selected
+    val d = s.desktop
+    fun close() { a.sheets.connecting = false }
+    fun open(page: Page) {
+        a.sheets.reset()
+        hub.open(page)
+    }
+    MusicSheet(::close) {
+        Text("Connect",Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
+        Item(icons.Headphones,"Audio output","Phone, speakers or headphones",{
+            close()
+            a.chooseOutput()
+        })
+        HorizontalDivider(color = colors.outlineVariant)
+        if (peer != null) {
+            Row(Modifier.padding(start = 18.dp,end = 8.dp,top = 10.dp),verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(peer.name,style = type.titleLarge)
+                    Text(if (d == null) "Offline" else "Connected · ${d.route}",style = type.bodyMedium,
+                        color = colors.onSurfaceVariant)
+                }
+                IconButton(hub::refresh) { Icon(icons.Refresh,"Refresh connection") }
+            }
+            if (d != null) {
+                d.inbox.filter { it.tune != null }.forEach { offer ->
+                    val track = offer.tune ?: return@forEach
+                    Item(icons.PlayCircle,track.title.ifBlank { offer.name },
+                        "Continue on phone at ${ryoTime(track.positionMs)}",{
+                            a.sheets.reset()
+                            hub.playHere(offer.id)
+                        })
+                }
+                Item(icons.Computer,"Control desktop music",
+                    d.track.ifBlank { "Open Hub → Music" },{ open(Page.DesktopMusic) })
+                song?.let { track ->
+                    Item(icons.Send,if (track.online) "Copy song details to PC" else "Send audio file to PC",
+                        track.title,{ a.sendToDesktop(track) })
+                }
+            }
+            s.computers.filter { it != peer }.forEach { other ->
+                Item(icons.SwapHoriz,"Switch to ${other.name}",action = { hub.select(other.id) })
+            }
+        }
+        Item(icons.QrCodeScanner,if (peer == null) "Pair a Ryoku desktop" else "Pair another computer",
+            "Scan the code in Super + K → Phone",{ open(Page.Pair) })
+    }
+}

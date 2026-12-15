@@ -71,7 +71,8 @@ internal fun parseDiscovery(source: RyoSource, text: String): List<RyoTrack> {
                 ?: return@mapNotNull null
             val tag = row.field("tags").substringBefore(",")
             val detail = listOf(row.field("country"),tag).filter(String::isNotBlank).joinToString(" · ")
-            RyoTrack("radio:$id",url,name,detail.ifBlank { "Live radio" },genre = tag,radio = true)
+            RyoTrack("radio:$id",url,name,detail.ifBlank { "Live radio" },genre = tag,radio = true,
+                link = row.field("homepage").takeIf { it.secureUrl() }.orEmpty())
         } else {
             if (!row.optBoolean("is_streamable") || row.optBoolean("is_stream_gated") ||
                 row.optBoolean("is_delete") || row.optBoolean("is_unlisted")) return@mapNotNull null
@@ -83,7 +84,7 @@ internal fun parseDiscovery(source: RyoSource, text: String): List<RyoTrack> {
             RyoTrack("audius:$id","$audius/$id/stream?$client",name,
                 row.optJSONObject("user")?.field("name").orEmpty(),art = image.takeIf { it.secureUrl() }.orEmpty(),
                 durationMs = row.optInt("duration").coerceAtLeast(0) * 1000L,genre = row.field("genre"),
-                original = if (allowed && format in audioTypes) format else "")
+                original = if (allowed && format in audioTypes) format else "",link = row.field("permalink"))
         }
     }.distinctBy { it.id }
 }

@@ -24,6 +24,7 @@ class HubApp : Application() {
 
 internal class PhoneMusic(
     private val activity: ComponentActivity,
+    private val hub: dev.ryoku.hub.HubModel,
     app: HubApp = activity.application as HubApp
 ) : RyoSession, RyoControls by app.player {
     private val catalog = app.collection
@@ -71,6 +72,21 @@ internal class PhoneMusic(
         try { block() }
         catch (_: ActivityNotFoundException) { sheets.message = "No app is available for this action." }
         catch (_: SecurityException) { sheets.message = "Android blocked access. Check permissions in Settings." }
+    }
+
+    override fun chooseOutput() = launch {
+        val opened = Build.VERSION.SDK_INT >= 34 && runCatching {
+            android.media.MediaRouter2.getInstance(activity).showSystemOutputSwitcher()
+        }.getOrDefault(false)
+        if (!opened) activity.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+
+    override fun share(track: RyoTrack) = launch { activity.shareMusic(track) }
+    override fun shareList(name: String, tracks: List<RyoTrack>) = launch { activity.shareMusicList(name,tracks) }
+    override fun sendToDesktop(track: RyoTrack) {
+        sheets.reset()
+        if (track.online) hub.offer(emptyList(),track.shareText(),external = false)
+        else hub.offer(listOf(Uri.parse(track.uri)),null,external = false,song = track)
     }
 
     override fun pickMusic() = launch { audio.launch(arrayOf("audio/*")) }

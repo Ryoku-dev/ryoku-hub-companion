@@ -90,6 +90,10 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                             HorizontalDivider()
                         }
                         if (entries.isNotEmpty()) {
+                            DropdownMenuItem({ Text(if (list == null) "Share song list" else "Share playlist") },{
+                                options = false
+                                a.shareList(group?.title ?: shelf.label,entries)
+                            },leadingIcon = { Icon(icons.Share,null) })
                             DropdownMenuItem({ Text("Add to queue") },{
                                 options = false
                                 a.enqueue(entries)

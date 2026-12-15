@@ -27,6 +27,7 @@ internal fun RyoTrack.toTrackJson() = JSONObject().apply {
     put("year", year)
     put("radio", radio)
     put("original", original)
+    put("link", link)
 }
 
 internal fun JSONObject.toRyoTrack() = RyoTrack(
@@ -34,7 +35,7 @@ internal fun JSONObject.toRyoTrack() = RyoTrack(
     artist = optString("artist"), album = optString("album"), albumId = optString("albumId"),
     art = optString("art"), durationMs = optLong("duration"), added = optLong("added"),
     trackNumber = optInt("number"), genre = optString("genre"), folder = optString("folder"),
-    year = optInt("year"), radio = optBoolean("radio"), original = optString("original")
+    year = optInt("year"), radio = optBoolean("radio"), original = optString("original"), link = optString("link")
 )
 
 // The player keeps source indices. Every action from the UI uses the displayed order.

@@ -6,8 +6,10 @@ import kotlinx.coroutines.flow.StateFlow
 enum class RyoSource { Audius, Radio }
 class RyoSheets {
     var expanded by mutableStateOf(false)
+    internal var connecting by mutableStateOf(false)
     fun reset() {
         expanded = false
+        connecting = false
         menu = null
         playlist = null
         editing = null
@@ -32,6 +34,11 @@ interface RyoSession : RyoActions {
     fun refresh()
     fun allowMusic()
     fun pickMusic()
+    fun chooseOutput()
+    fun share(track: RyoTrack)
+    fun shareList(name: String, tracks: List<RyoTrack>)
+    fun sendToDesktop(track: RyoTrack)
+    override fun connectDevices() { sheets.connecting = true }
     fun download(track: RyoTrack)
     fun cancelDownload(track: RyoTrack)
     fun create(name: String, tracks: List<RyoTrack>)

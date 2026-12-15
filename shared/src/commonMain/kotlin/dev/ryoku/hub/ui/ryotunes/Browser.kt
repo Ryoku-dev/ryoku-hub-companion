@@ -31,7 +31,7 @@ internal typealias OpenShelf = (RyoShelf,String?) -> Unit
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, handoff: (@Composable () -> Unit)?) {
+internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, handoff: (@Composable () -> Unit)?) {
     val data by a.library.collectAsState()
     val active by remember(a) { a.playback.map { it.current?.id }.distinctUntilChanged() }.collectAsState(null)
     val index by produceState(RyoIndex(RyoLibrary()),data.tracks,data.likes,data.plays,data.playlists,data.recent) {
@@ -52,7 +52,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, handoff: (@Comp
     }
     val target = shelf
     Column(Modifier.fillMaxSize()) {
-        BrowserHeader(a,openPage) { open(RyoShelf.Search,null) }
+        BrowserHeader(a,openPage,offers) { open(RyoShelf.Search,null) }
         Box(Modifier.weight(1f)) {
             if (target == null) {
                 AnimatedContent(tab,Modifier.fillMaxSize(),transitionSpec = {
@@ -98,20 +98,31 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, handoff: (@Comp
 }
 
 @Composable
-private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, search: () -> Unit) {
+private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, search: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
-        IconButton(search) { Icon(icons.Search,"Search library",Modifier.size(27.dp)) }
-        Box {
-            Glyph(icons.Add,"Add music") { menu = true }
-            DropdownMenu(menu,{ menu = false },shape = form.panel) {
-                fun pick(action: () -> Unit) { menu = false; action() }
-                DropdownMenuItem({ Text("Pick audio files") },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
-                if (!a.access) DropdownMenuItem({ Text("Scan this phone") },{ pick(a::allowMusic) },
-                    leadingIcon = { Icon(icons.PhoneAndroid,null) })
-                DropdownMenuItem({ Text("New playlist") },{ pick { a.sheets.naming = true } },leadingIcon = { Icon(icons.LibraryAdd,null) })
-                DropdownMenuItem({ Text("Refresh library") },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 380.dp
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp,vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
+            IconButton(a::connectDevices) {
+                BadgedBox(badge = { if (offers > 0) Badge { Text(offers.toString()) } }) {
+                    Icon(icons.SpeakerGroup,"Connect devices")
+                }
+            }
+            if (!compact) IconButton(search) { Icon(icons.Search,"Search library",Modifier.size(25.dp)) }
+            Box {
+                Glyph(if (compact) icons.MoreVert else icons.Add,if (compact) "Music options" else "Add music") { menu = true }
+                DropdownMenu(menu,{ menu = false },shape = form.panel) {
+                    fun pick(action: () -> Unit) { menu = false; action() }
+                    if (compact) DropdownMenuItem({ Text("Search library") },{ pick(search) },
+                        leadingIcon = { Icon(icons.Search,null) })
+                    DropdownMenuItem({ Text("Pick audio files") },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
+                    if (!a.access) DropdownMenuItem({ Text("Scan this phone") },{ pick(a::allowMusic) },
+                        leadingIcon = { Icon(icons.PhoneAndroid,null) })
+                    DropdownMenuItem({ Text("New playlist") },{ pick { a.sheets.naming = true } },leadingIcon = { Icon(icons.LibraryAdd,null) })
+                    DropdownMenuItem({ Text("Refresh library") },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
+                }
             }
         }
     }
