@@ -58,10 +58,10 @@ private fun KitAccess(tab: KitTab) {
         if (bots) Portraits() else DownloadArt()
         Text(if (bots) "Meet your Ryoni bots" else "Download on your computer",
             style = type.headlineSmall,textAlign = TextAlign.Center)
-        Text(if (bots) "See who’s working and continue a conversation. Approvals stay on your computer."
+        Text(if (bots) "See who’s working and continue a conversation with your bots."
             else "Share a link from your browser, then follow its progress here.",
             style = type.bodyLarge,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
-        Panel { Item(icons.Lock,"On your computer","Super + K → Phone → Tools → ${tab.name}") }
+        Panel { Item(icons.Lock,"On your computer","Super + K → Phone → Tools → ${if (bots) "Basic bot chat" else tab.name}") }
     }
 }
 

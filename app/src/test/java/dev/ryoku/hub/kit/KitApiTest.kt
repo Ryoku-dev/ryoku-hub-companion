@@ -45,6 +45,15 @@ class KitApiTest {
         assertEquals(listOf(BotLine(true,"Hi"),BotLine(false,"Hello!")),lines)
     }
 
+    @Test fun fullAccessIsDisplayedWithoutChangingTheDesktopDecision() {
+        val full = JSONObject(bot).put("permission","full").put("blocked","")
+        val (selected,_) = JSONObject("""{"bot":$full,"messages":[]}""").conversation()
+        assertEquals("full",selected.permission)
+        assertEquals("",selected.blocked)
+        full.put("blocked","Waiting for a reply")
+        assertEquals("Waiting for a reply",JSONObject("""{"bots":[$full]}""").bots().single().blocked)
+    }
+
     @Test fun rejectInvalidHandles() {
         listOf("", "../clipboard", "abc", "a".repeat(33)).forEach { wrong ->
             assertThrows(IllegalArgumentException::class.java) {

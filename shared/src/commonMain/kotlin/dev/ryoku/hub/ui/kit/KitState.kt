@@ -8,7 +8,7 @@ data class Download(
 
 data class Bot(
     val id: String, val name: String, val portrait: String, val state: String,
-    val status: String, val thread: String, val blocked: String
+    val status: String, val thread: String, val blocked: String, val permission: String = ""
 )
 
 data class BotLine(val mine: Boolean, val text: String)

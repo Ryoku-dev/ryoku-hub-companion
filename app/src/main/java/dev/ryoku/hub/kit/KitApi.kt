@@ -18,7 +18,7 @@ internal fun JSONObject.downloads(): List<Download> {
 
 private fun JSONObject.bot() = Bot(getString("id").also { require(handle.matches(it)) },
     getString("name"),optString("portrait"),getString("state"),optString("status"),
-    getString("thread").also { require(handle.matches(it)) },optString("blocked"))
+    getString("thread").also { require(handle.matches(it)) },optString("blocked"),optString("permission"))
 
 internal fun JSONObject.bots(): List<Bot> {
     val entries = getJSONArray("bots")

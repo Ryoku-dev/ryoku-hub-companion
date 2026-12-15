@@ -20,6 +20,14 @@ import androidx.compose.ui.unit.*
 import dev.ryoku.hub.art.*
 import org.jetbrains.compose.resources.painterResource
 
+private val Bot.caption: String
+    get() = when (permission) {
+        "full" -> "$status · Full access"
+        "read-only" -> "$status · Read-only"
+        "ask" -> "$status · Ask"
+        else -> status
+    }
+
 @Composable
 internal fun Fleet(k: KitState, a: Actions) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(top = 8.dp,bottom = 24.dp),
@@ -56,7 +64,7 @@ internal fun Fleet(k: KitState, a: Actions) {
                                 else -> Jade
                             },tween(form.press))
                             Box(Modifier.size(8.dp).background(ink,form.action))
-                            Text(bot.status,style = type.bodyMedium,color = colors.onSurfaceVariant)
+                            Text(bot.caption,style = type.bodyMedium,color = colors.onSurfaceVariant, maxLines = 1,overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Icon(icons.ChevronRight,null,tint = colors.onSurfaceVariant)
@@ -68,18 +76,14 @@ internal fun Fleet(k: KitState, a: Actions) {
 
 @Composable
 internal fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions) {
-    var confirm by remember(bot.thread) { mutableStateOf(false) }
     val canSend = k.draft.isNotBlank() && !k.loading && !k.pending && k.error == null && bot.blocked.isEmpty()
-    if (confirm) Confirm("Send to ${bot.name}?",
-        "Ryoni will use this chat’s permissions. Review any requests on your computer.",
-        "Send",{ confirm = false },canSend) { a.kit(KitEvent.Send) }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Glyph(Icons.AutoMirrored.Outlined.ArrowBack,"Back to bots") { a.kit(KitEvent.Back) }
         Portrait(bot.portrait,Modifier.size(42.dp))
         Column(Modifier.weight(1f)) {
             Text(bot.name,style = type.titleLarge,maxLines = 1,overflow = TextOverflow.Ellipsis)
-            Text(bot.status,style = type.bodyMedium,color = colors.onSurfaceVariant)
+            Text(bot.caption,style = type.bodyMedium,color = colors.onSurfaceVariant, maxLines = 1,overflow = TextOverflow.Ellipsis)
         }
         Glyph(icons.Refresh,"Refresh messages") { a.kit(KitEvent.Refresh) }
     }
@@ -111,7 +115,7 @@ internal fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions) {
     else OutlinedTextField(k.draft,{ a.kit(KitEvent.Message(it)) },Modifier.fillMaxWidth().padding(bottom = 14.dp),
         shape = form.panel,maxLines = 4,enabled = !k.pending,placeholder = { Text("Message ${bot.name}") },
         trailingIcon = {
-            IconButton({ confirm = true },enabled = canSend) {
+            IconButton({ a.kit(KitEvent.Send) },enabled = canSend) {
                 Icon(Icons.AutoMirrored.Outlined.Send,"Send message")
             }
         })
