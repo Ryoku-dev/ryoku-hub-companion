@@ -1,0 +1,8 @@
+{
+  "format": "ryoku.desk/1",
+  "name": "Studio",
+  "style": "Lithic",
+  "dark": true,
+  "accent": "#ff9966",
+  "shortcuts": ["tool:tunes", "tool:files", "tool:mirror", "tool:trackpad", "tool:ryoni"]
+}

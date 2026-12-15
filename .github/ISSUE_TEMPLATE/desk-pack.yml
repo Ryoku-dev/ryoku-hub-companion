@@ -1,0 +1,17 @@
+name: Submit a Desk pack
+description: Share a Desk theme, shortcuts or a new tool for review.
+title: "[Desk] "
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: What can people do with it?
+    validations:
+      required: true
+  - type: textarea
+    id: pack
+    attributes:
+      label: Pack JSON or tool proposal
+      description: Export from Desk → Add → Packs or link your tool's source. Remove personal app names before posting.
+    validations:
+      required: true

@@ -80,6 +80,7 @@ data class HubState(
 }
 
 interface Actions : HubActions {
+    val desk: DeskActions
     val tunes: RyoSession
     fun openSharedMusic()
     fun connection(enable: Boolean)

@@ -64,6 +64,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var networkJob: Job? = null
     private var networkOrigin = Page.Settings
     private var pairOrigin = Page.Home
+    private var deskTool: Page? = null
     private var binderOrigin = Page.Home
 
     override fun kit(event: KitEvent) = tools.dispatch(event)
@@ -190,6 +191,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun quality(sharp: Boolean) { state = state.copy(sharp = sharp) }
 
     override fun open(page: Page) {
+        if (state.page == Page.Desk) deskTool = page.takeIf { target -> deskTools.any { it.page == target } }
+        else if (state.page == deskTool && page != Page.Viewer && page != Page.Network && page != deskTool) deskTool = null
         if (page!=Page.Ryoni) reviewTarget=null
         if (page == Page.Pair) state.page.pairingOrigin(networkOrigin)?.let { origin ->
             phoneOptions(PhoneOptions())
@@ -208,6 +211,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (state.page == Page.Pair && pairOrigin == Page.RyoTunes && !externalShare && state.share != null)
             dismissShare()
         if (state.page == Page.DesktopMusic && state.music.playlist != null) return music(MusicEvent.Back)
+        if (state.page == deskTool) return open(Page.Desk)
         open(when (state.page) {
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
             Page.Network -> networkOrigin

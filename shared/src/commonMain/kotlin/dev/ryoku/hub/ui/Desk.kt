@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun Desk(s: HubState, a: Actions) {
+internal fun DeskSurface(s: HubState, a: Actions, edit: (() -> Unit)? = null, shortcuts: @Composable () -> Unit) {
     val d = s.desktop
     val time by produceState(a.clock()) {
         while (true) {
@@ -39,7 +39,7 @@ internal fun Desk(s: HubState, a: Actions) {
                     Text(it,style = type.displayLarge,color = Ivory,fontSize = if (it.length > 5) 53.sp else 84.sp,
                         maxLines = 1,letterSpacing = (-2).sp)
                 }
-                if (d != null) Text("Screen stays on",style = type.labelLarge,color = Ivory.copy(.85f))
+                shortcuts()
             }
         }
         val controls = @Composable { modifier: Modifier ->
@@ -69,8 +69,10 @@ internal fun Desk(s: HubState, a: Actions) {
             Spacer(Modifier.weight(1f))
             controls(Modifier.fillMaxWidth())
         }
-        Box(Modifier.safeDrawingPadding().padding(start = 18.dp,top = 10.dp)) {
+        Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 18.dp,vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween) {
             Glyph(icons.Close,"Exit desk mode",a::back)
+            edit?.let { Glyph(icons.Tune,"Customize desk",it) }
         }
     }
 }

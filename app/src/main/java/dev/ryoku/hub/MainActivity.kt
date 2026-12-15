@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         music = dev.ryoku.hub.ryotunes.PhoneMusic(this,model)
         val actions = object : Actions, HubActions by model {
+            override val desk = dev.ryoku.hub.desk.AndroidDesk(this@MainActivity,model)
             override val tunes: RyoSession get() = music
             override fun openSharedMusic() {
                 val link = model.takeSharedMusic() ?: return

@@ -60,9 +60,9 @@ internal fun accentOf(hex: String?, night: Boolean): Color {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun HubTheme(state: HubState, content: @Composable () -> Unit) {
+internal fun HubTheme(state: HubState, accentOverride: String? = null, content: @Composable () -> Unit) {
     val dark = state.night
-    val accent = accentOf(state.synced?.accent, dark)
+    val accent = accentOf(accentOverride ?: state.synced?.accent, dark)
     val ink = if (dark) Ivory else Color(0xff1e1a15)
     val paper = if (dark) Ink else Color(0xfff4f1ec)
     val panel = if (dark) Color(0xff201e1b) else Color.White

@@ -2,6 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
         <package android:name="com.tailscale.ipn"/>
         <package android:name="moe.shizuku.privileged.api"/>
