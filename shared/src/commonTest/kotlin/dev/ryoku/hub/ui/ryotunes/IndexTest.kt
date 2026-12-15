@@ -31,6 +31,14 @@ class IndexTest {
         assertEquals(second,index.newest.first())
     }
 
+    @Test fun playlistSleevesUseDistinctAlbumsAndRespectTrackOrder() {
+        val stream = live.copy(id = "online",art = "cover.jpg")
+        val tracks = listOf(first,second,other,stream,stream.copy(id = "another"),live,first.copy(albumId = "C"))
+        assertEquals(listOf(first,other,stream,live),playlistCovers(tracks))
+        assertEquals(listOf(first),playlistCovers(listOf(first,second)))
+        assertTrue(playlistCovers(emptyList()).isEmpty())
+    }
+
     @Test fun termsMaySpanTagsAndSortingDoesNotChangePlaybackSource() {
         assertEquals(listOf(first),data.tracks.results("HANA sun",RyoOrder.Title))
         assertEquals(listOf(other),data.tracks.results("acoustic",RyoOrder.Latest))

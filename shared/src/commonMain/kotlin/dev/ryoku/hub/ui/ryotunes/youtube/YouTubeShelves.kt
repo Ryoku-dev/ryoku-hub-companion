@@ -76,7 +76,8 @@ private fun CardName(card: YouTubeCard) {
 internal fun ResultRow(card: YouTubeCard,a: RyoSession,enter: (YouTubeCard) -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { enter(card) }.padding(horizontal = 18.dp,vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-        Cover(card,a,Modifier.size(58.dp))
+        if (card.artist || card.album) Cover(card,a,Modifier.size(58.dp))
+        else PlaylistSleeve(card.title,listOf(card.artwork),a,Modifier.width(86.dp),record = true)
         Column(Modifier.weight(1f)) { CardName(card) }
         Icon(icons.ChevronRight,null,tint = colors.onSurfaceVariant)
     }
@@ -85,6 +86,16 @@ internal fun ResultRow(card: YouTubeCard,a: RyoSession,enter: (YouTubeCard) -> U
 @Composable
 internal fun CollectionHeader(card: YouTubeCard,songs: List<RyoTrack>,a: RyoSession,
     loadAll: (suspend () -> List<RyoTrack>)? = null) {
+    if (!card.artist && !card.album) {
+        PlaylistHero(card.title,songs,a,card) {
+            if (songs.isNotEmpty()) {
+                DownloadButton(a,songs,loadAll)
+                IconButton({ a.sheets.adding = songs }) { Icon(icons.LibraryAdd,"Add to playlist") }
+                IconButton({ a.shareList(card.title,songs) }) { Icon(icons.Share,"Share songs") }
+            }
+        }
+        return
+    }
     Column(Modifier.padding(horizontal = 18.dp,vertical = 10.dp),verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Cover(card,a,Modifier.size(108.dp))

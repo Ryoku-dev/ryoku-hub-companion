@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -55,7 +56,10 @@ internal fun PlaylistImport(a: RyoSession) {
                 if (tracks.isNotEmpty()) {
                     OutlinedTextField(name,{ name = it.take(100) },label = { Text("Playlist name") },
                         shape = form.action,singleLine = true)
-                    Text(songCount(tracks.size),color = colors.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PlaylistSleeve(name,tracks,a,Modifier.width(88.dp),record = true)
+                        Text(songCount(tracks.size),color = colors.onSurfaceVariant)
+                    }
                 }
                 error?.let { Text(it,color = colors.error) }
             }

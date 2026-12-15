@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -73,14 +74,19 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
     var options by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var filtering by rememberSaveable { mutableStateOf(false) }
     val entries = remember(songs,query,order) { songs.results(query,order) }
     val search = shelf == RyoShelf.Search
     val scroll = rememberLazyListState()
     val desktop = if (shelf == RyoShelf.Downloads) desktopDownloads(a,songs,query,order) else null
     Column {
         Column(Modifier.padding(horizontal = 18.dp)) {
-            Header(group?.title ?: shelf.label,back) {
-                if (list != null || shelf == RyoShelf.Albums) DownloadButton(a, songs)
+            Header(if (list == null) group?.title ?: shelf.label else "Playlist",back) {
+                if (list != null && (filtering || songs.isNotEmpty())) IconButton({
+                    filtering = !filtering
+                    query = ""
+                }) { Icon(if (filtering) icons.Close else icons.Search, if (filtering) "Close filter" else "Filter songs") }
+                if (shelf == RyoShelf.Albums) DownloadButton(a,songs)
                 Box {
                     IconButton({ options = true }) { Icon(icons.MoreVert,"List options") }
                     DropdownMenu(options,{ options = false },shape = form.panel) {
@@ -114,8 +120,9 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                     }
                 }
             }
-            if (search || desktop != null || keepFilter(query,songs.size,9)) MusicSearch(query,if (search) "Song, artist, album or genre" else "Filter songs",
-                { query = it },focus = search)
+            val showFilter = if (list != null) filtering else search || desktop != null || keepFilter(query,songs.size,9)
+            if (showFilter) MusicSearch(query,if (search) "Song, artist, album or genre" else "Filter songs",
+                    { query = it },focus = search || filtering)
         }
         LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(bottom = 24.dp)) {
             if (desktop != null) {
@@ -129,11 +136,22 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
             }
             val album = shelf == RyoShelf.Albums && entries.isNotEmpty() && query.isBlank()
             if (album) item { AlbumSleeve(entries,a) }
-            if (entries.isEmpty()) item {
+            if (list != null && !filtering) {
+                item {
+                    PlaylistHero(list.name,entries,a) {
+                        if (entries.isEmpty()) Action("Add songs",icons.Add) { adding = true }
+                        else {
+                            FilledTonalIconButton({ adding = true },Modifier.size(48.dp),shape = form.action) {
+                                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd,"Add songs")
+                            }
+                            DownloadButton(a,songs)
+                        }
+                    }
+                }
+            } else if (entries.isEmpty()) item {
                 when {
                     desktop != null -> Unit
-                    query.isNotBlank() -> EmptySongs(a,true)
-                    list != null -> Box(Modifier.padding(18.dp)) { Action("Add songs",icons.Add) { adding = true } }
+                    query.isNotBlank() || filtering -> EmptySongs(a,true)
                     shelf == RyoShelf.Liked || shelf == RyoShelf.Top || shelf == RyoShelf.Recent -> {
                         Text(if (shelf == RyoShelf.Liked) "Tap the heart on a song to save it here."
                             else "Songs you play will appear here.",Modifier.padding(20.dp),color = colors.onSurfaceVariant)

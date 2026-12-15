@@ -98,7 +98,9 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
                     val groups = index.groups(target)
                     if (target == RyoShelf.Explore) {
                         Explore(data,a,active,::back)
-                    } else if (groups != null && key == null)
+                    } else if (target == RyoShelf.Lists && key == null)
+                        Playlists(index.playlists,a,::back) { key = it }
+                    else if (groups != null && key == null)
                         Collections(target,groups,a,::back) { key = it }
                     else {
                         val group = groups?.firstOrNull { it.id == key }
@@ -213,9 +215,7 @@ private fun Collections(shelf: RyoShelf,groups: List<RyoGroup>,a: RyoSession,bac
     var query by rememberSaveable { mutableStateOf("") }
     val matches = remember(groups,query) { groups.filter { it.title.contains(query,true) } }
     Column(Modifier.padding(horizontal = 18.dp)) {
-        Header(shelf.label,back) {
-            if (shelf == RyoShelf.Lists) Glyph(icons.Add,"New playlist") { a.sheets.naming = true }
-        }
+        Header(shelf.label,back)
         if (keepFilter(query,groups.size,6)) MusicSearch(query,"Filter ${shelf.label.lowercase()}",{ query = it })
         LazyColumn(contentPadding = PaddingValues(vertical = 10.dp)) {
             items(matches,key = { it.id }) { item ->
@@ -234,10 +234,7 @@ private fun Collections(shelf: RyoShelf,groups: List<RyoGroup>,a: RyoSession,bac
                     Icon(icons.ChevronRight,null,tint = colors.onSurfaceVariant)
                 }
             }
-            if (matches.isEmpty()) item {
-                if (shelf == RyoShelf.Lists && groups.isEmpty()) Action("Create a playlist",icons.Add) { a.sheets.naming = true }
-                else EmptySongs(a,query.isNotEmpty())
-            }
+            if (matches.isEmpty()) item { EmptySongs(a,query.isNotEmpty()) }
         }
     }
 }

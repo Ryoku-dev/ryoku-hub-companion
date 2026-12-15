@@ -189,9 +189,15 @@ private fun NameList(a: RyoSession) {
     }
     AlertDialog(onDismissRequest = ::close,shape = form.shape(form.dialog),
         title = { Text(if (list == null) "New playlist" else "Rename playlist") },
-        text = { LaunchedEffect(Unit) { focus.requestFocus() }
-            OutlinedTextField(name,{ name = it.take(90) },Modifier.focusRequester(focus),singleLine = true,shape = form.panel,
-            label = { Text("Playlist name") }) },
+        text = {
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            val songs = ui.adding ?: ui.index.playlists.find { it.id == list?.id }?.songs.orEmpty()
+            Column(horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                PlaylistSleeve(name,songs,a,Modifier.width(132.dp),record = true)
+                OutlinedTextField(name,{ name = it.take(90) },Modifier.focusRequester(focus),singleLine = true,
+                    shape = form.panel,label = { Text("Playlist name") })
+            }
+        },
         confirmButton = { Button({
             if (list == null) a.create(name.trim(),ui.adding.orEmpty()) else a.rename(list.id,name.trim())
             ui.message = if (list == null) "Created ${name.trim()}" else "Playlist renamed"

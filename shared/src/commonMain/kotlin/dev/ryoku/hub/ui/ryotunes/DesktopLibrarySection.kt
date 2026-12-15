@@ -128,7 +128,11 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
         LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false),contentPadding = PaddingValues(vertical=14.dp)) {
             itemsIndexed(items) { _, row ->
                 when {
-                    row.entry.playlist -> Item(icons.QueueMusic,row.entry.title,row.entry.artist,{ playlist = row.entry })
+                    row.entry.playlist -> {
+                        val entry = row.entry
+                        val detail = entry.artist.ifBlank { if (entry.count >= 0) songCount(entry.count) else "" }
+                        ResultRow(YouTubeCard(entry.id,entry.title,detail,""),a) { playlist = entry }
+                    }
                     row.playable != null -> SongRow(row.playable,data,a,active) {
                         a.listen(playable,playable.indexOf(row.playable))
                     }
