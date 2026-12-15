@@ -29,7 +29,8 @@ data class Desktop(
     val wallpaper: ImageBitmap?, val revision: String, val music: Boolean = false,
     val input: Boolean = false, val downloads: Boolean = false, val bots: Boolean = false,
     val updates: Boolean = false, val tailscale: Boolean = false,
-    val screen: Boolean = false, val directTouch: Boolean = false, val binder: Boolean = false
+    val screen: Boolean = false, val directTouch: Boolean = false, val binder: Boolean = false,
+    val mirror: Boolean = false
 )
 
 data class HubState(
@@ -75,6 +76,8 @@ data class HubState(
 interface Actions : HubActions {
     fun connection(enable: Boolean)
     fun enhanced(enable: Boolean)
+    @androidx.compose.runtime.Composable
+    fun PhoneMirror(desktop: Desktop)
     @androidx.compose.runtime.Composable
     fun Binder(back: () -> Unit)
     @androidx.compose.runtime.Composable

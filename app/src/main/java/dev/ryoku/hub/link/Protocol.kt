@@ -15,7 +15,7 @@ data class Status(
     val clipboard: Boolean = false,
     val files: Boolean = false,
     val music: Boolean = false,
-    val binder: Boolean = false,
+    val binder: Boolean = false, val mirror: Boolean = false,
     val screen: Boolean = false, val directTouch: Boolean = false,
     val input: Boolean = false,
     val downloads: Boolean = false,

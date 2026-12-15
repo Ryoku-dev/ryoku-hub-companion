@@ -91,7 +91,7 @@ class LinkClient(context: Context) {
             clipboard = data.optBoolean("clipboard"),
             files = data.optBoolean("files"),
             music = data.optBoolean("music"),
-            binder = data.optBoolean("binder"),
+            binder = data.optBoolean("binder"), mirror = data.optBoolean("mirror"),
             screen = data.optBoolean("screen"), directTouch = data.optBoolean("directTouch"),
             input = data.optBoolean("input"),
             downloads = data.optBoolean("downloads"),

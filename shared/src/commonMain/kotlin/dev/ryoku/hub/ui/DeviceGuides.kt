@@ -141,7 +141,6 @@ internal fun Network(s: HubState, a: Actions) {
 @Composable
 internal fun Mirror(s: HubState, a: Actions) {
     var desktop by remember { mutableStateOf(true) }
-    var wireless by remember { mutableStateOf(true) }
     ScrollPage {
         Header("Mirror screen",a::back)
         Sections(listOf("Desktop to phone","Phone to desktop"),if (desktop) 0 else 1) { desktop = it == 0 }
@@ -149,20 +148,19 @@ internal fun Mirror(s: HubState, a: Actions) {
             ShareDesktop(s,a)
             return@ScrollPage
         }
-        PairIllustration()
-        Sections(listOf("Wi-Fi","USB"),if (wireless) 0 else 1) { wireless = it == 0 }
-        Text("Use this phone on Ryoku",style = type.headlineSmall)
-        if (wireless) {
-            Steps("Enable wireless debugging" to "On Android 11 or newer, join the same Wi-Fi as your computer. In Developer options, open Wireless debugging.",
-                "Pair with Ryoku" to "Tap Pair device with pairing code. In Super + K → Phone → Mirror screen, enter that address and six-digit code.",
-                "Connect and mirror" to "Return to the main Wireless debugging screen. Its connection port is different. Use that address in Ryoku, then select this phone.")
-        } else {
-            Steps("Enable USB debugging" to "Open Developer options and turn on USB debugging. Use a cable that supports data.",
-                "Approve the computer" to "Check the fingerprint and accept the Android prompt only for your own computer.",
-                "Start mirroring" to "In Super + K → Phone → Mirror screen, select your phone and start scrcpy.")
+        val d = s.desktop
+        if (d == null) {
+            ConnectionHint(s,a)
+            return@ScrollPage
         }
-        Action("Developer options",icons.DeveloperMode,onClick = a::wirelessSettings)
-        Text("If hidden, tap Build number seven times in About phone. Debugging gives the computer broad access. Turn it off when you finish. Shizuku is optional for clipboard sync.",
-            style = type.bodyMedium,color = colors.onSurfaceVariant)
+        MirrorDestination(d)
+        if (d.mirror) a.PhoneMirror(d)
+        else {
+            Panel {
+                Item(icons.DesktopAccessDisabled,"Allow phone mirroring",
+                    "On ${d.name}, open Super + K → Phone → Access → Remote. Turn on Mirror phone and keep the desktop unlocked.")
+            }
+            Action("Check access",icons.Refresh,onClick = a::refresh)
+        }
     }
 }

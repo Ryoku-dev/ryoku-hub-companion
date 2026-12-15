@@ -1,0 +1,76 @@
+package dev.ryoku.hub.stream
+
+import android.os.Build
+import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import dev.ryoku.hub.link.LinkClient
+import dev.ryoku.hub.link.LinkException
+import dev.ryoku.hub.link.Peer
+import dev.ryoku.hub.ui.Actions
+import dev.ryoku.hub.ui.Desktop
+import dev.ryoku.hub.ui.PhoneMirrorControls
+import dev.ryoku.hub.ui.PhoneMirrorState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+@Composable
+internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, actions: Actions) {
+    val owner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val session = remember(peer.id,desktop.route) {
+        PhoneMirrorSession { start ->
+            client.onDesktop(peer) {
+                if (start) json("mirror/start",JSONObject()) else json("mirror/status")
+            }
+        }
+    }
+    LaunchedEffect(owner,session) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            session.check()
+            while (isActive) {
+                delay(5000)
+                session.check(automatic = true)
+            }
+        }
+    }
+    PhoneMirrorControls(session.state,session.error,Build.VERSION.SDK_INT >= 30,actions,
+        refresh = { scope.launch { session.check() } },
+        start = { scope.launch { session.check(start = true) } })
+}
+
+internal class PhoneMirrorSession(private val request: suspend (Boolean) -> JSONObject) {
+    var state by mutableStateOf(PhoneMirrorState.Looking)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    private var generation = 0
+
+    suspend fun check(start: Boolean = false, automatic: Boolean = false) {
+        if (state == PhoneMirrorState.Starting || (start && !state.canStart)) return
+        if (automatic && state in listOf(PhoneMirrorState.Error, PhoneMirrorState.Started, PhoneMirrorState.Tools,
+                PhoneMirrorState.LanRequired)) return
+        val current = ++generation
+        if (!automatic) state = if (start) PhoneMirrorState.Starting else PhoneMirrorState.Looking
+        try {
+            val wire = request(start).optString("state")
+            if (current != generation) return
+            val result = PhoneMirrorState.entries.firstOrNull { it.wire.isNotEmpty() && it.wire == wire }
+            if (result == null || start != (result == PhoneMirrorState.Started))
+                throw LinkException("Update Ryoku on your computer to check mirroring.")
+            state = result
+            error = null
+        } catch (e: LinkException) {
+            if (current != generation) return
+            error = when (e.code) {
+                403 -> "Unlock your computer and allow Mirror phone in Super + K → Phone → Access → Remote."
+                404 -> "Update Ryoku on your computer to check mirroring."
+                else -> e.message
+            }
+            state = PhoneMirrorState.Error
+        }
+    }
+}

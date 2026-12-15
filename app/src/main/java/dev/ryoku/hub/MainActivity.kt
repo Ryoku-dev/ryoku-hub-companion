@@ -71,6 +71,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val actions = object : Actions, HubActions by model {
             @Composable
+            override fun PhoneMirror(desktop: Desktop) {
+                val peer = model.peer ?: return
+                key(peer.id) { dev.ryoku.hub.stream.PhoneMirrorHost(model.client,peer,desktop,this) }
+            }
+
+            @Composable
             override fun Binder(back: () -> Unit) {
                 val peer = model.peer ?: return
                 key(peer.id) { dev.ryoku.hub.binder.BinderHost(model.client,peer,back) }
