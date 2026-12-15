@@ -108,6 +108,22 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession) {
                 ui.menu = null
             }) {}
         }
+        val progress = data.downloading[track.id]
+        val saved = data.tracks.firstOrNull { it.id == track.id && it.downloaded }
+        when {
+            progress != null -> Item(icons.Close,"Cancel download",
+                if (progress < 0) "Waiting to download" else "$progress% downloaded",{
+                    a.cancelDownload(track)
+                    ui.menu = null
+                }) {}
+            saved != null -> Item(icons.DownloadDone,"Saved on this phone","Music/RyoTunes")
+            track.online && track.original.isNotEmpty() -> Item(icons.Download,"Download original",
+                "${track.original.uppercase()} · Music/RyoTunes",{
+                    a.download(track)
+                    ui.message = "Saving to Music/RyoTunes"
+                    ui.menu = null
+                }) {}
+        }
         if (!track.radio) Item(icons.Lyrics,"Import lyrics","LRC or plain text",{
             ui.menu = null
             a.importLyrics(track)

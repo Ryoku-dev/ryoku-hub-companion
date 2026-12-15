@@ -26,6 +26,7 @@ internal fun RyoTrack.toTrackJson() = JSONObject().apply {
     put("folder", folder)
     put("year", year)
     put("radio", radio)
+    put("original", original)
 }
 
 internal fun JSONObject.toRyoTrack() = RyoTrack(
@@ -33,7 +34,7 @@ internal fun JSONObject.toRyoTrack() = RyoTrack(
     artist = optString("artist"), album = optString("album"), albumId = optString("albumId"),
     art = optString("art"), durationMs = optLong("duration"), added = optLong("added"),
     trackNumber = optInt("number"), genre = optString("genre"), folder = optString("folder"),
-    year = optInt("year"), radio = optBoolean("radio")
+    year = optInt("year"), radio = optBoolean("radio"), original = optString("original")
 )
 
 // The player keeps source indices. Every action from the UI uses the displayed order.
@@ -45,6 +46,12 @@ internal class PlayQueue(val tracks: List<RyoTrack> = emptyList(), val order: Li
 
     fun source(index: Int) = order?.get(index) ?: index
     fun index(source: Int) = inverse?.get(source) ?: source
+
+    fun offline(files: List<RyoTrack>): PlayQueue {
+        val saved = files.filter { it.downloaded }.associateBy { it.id }
+        if (saved.isEmpty()) return this
+        return PlayQueue(tracks.map { saved[it.id] ?: it },order)
+    }
 
     fun shuffled(first: Int? = null): PlayQueue {
         val indices = tracks.indices.toMutableList()

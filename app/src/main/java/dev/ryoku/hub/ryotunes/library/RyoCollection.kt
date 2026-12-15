@@ -27,6 +27,10 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
     val state = current.asStateFlow()
     private var saved: LibraryRecords? = null
     private val records get() = saved ?: LibraryRecords.decode(prefs.getString("records", null)).also { saved = it }
+    private val originals by lazy { Originals(app) }
+    private var poll: Job? = null
+    private var visible = false
+    private var device = emptyList<RyoTrack>()
     private var local = emptyList<RyoTrack>()
     private val documents = mutableMapOf<Uri, RyoTrack>()
     private var observing = false
@@ -68,12 +72,50 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                     emptyList()
                 }
                 val imported = readImports()
-                local = if (imported.isEmpty()) scanned else (scanned + imported).distinctBy { it.id }
-                current.update { records.publish(it, local) }
+                device = if (imported.isEmpty()) scanned else (scanned + imported).distinctBy { it.id }
+                updateDownloads()
             } catch (e: Exception) {
                 ensureActive()
                 failure("Couldn’t read your music. Check file access and try again.")
             }
+        }
+    }
+
+    fun visible(active: Boolean) {
+        worker.launch {
+            visible = active
+            if (!active) poll?.cancel()
+            else if (current.value.downloading.isNotEmpty()) updateDownloads()
+        }
+    }
+
+    fun download(track: RyoTrack) {
+        worker.launch {
+            try { originals.start(track); updateDownloads() }
+            catch (_: Exception) { failure("Couldn’t start the download. Check available storage.") }
+        }
+    }
+
+    fun cancelDownload(track: RyoTrack) {
+        worker.launch {
+            try { originals.cancel(track); updateDownloads() }
+            catch (_: Exception) { failure("Check the download in Android’s Downloads app.") }
+        }
+    }
+
+    private fun updateDownloads() {
+        poll?.cancel()
+        val copies = try { originals.read() } catch (_: Exception) {
+            failure("Couldn’t check downloads.")
+            Copies()
+        }
+        local = if (copies.files.isEmpty()) device else
+            copies.files + device.filterNot { it.id in copies.mediaIds }
+        current.update { records.publish(it.copy(downloading = copies.progress,pending = copies.pending), local) }
+        if (copies.failed) failure("Couldn’t save the original. Check the connection and available storage.")
+        if (visible && copies.progress.isNotEmpty()) poll = worker.launch {
+            delay(1400)
+            updateDownloads()
         }
     }
 

@@ -1,6 +1,7 @@
 package dev.ryoku.hub.ryotunes
 
 import dev.ryoku.hub.BuildConfig
+import dev.ryoku.hub.ryotunes.library.audioTypes
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
 import org.json.*
@@ -76,9 +77,13 @@ internal fun parseDiscovery(source: RyoSource, text: String): List<RyoTrack> {
                 row.optBoolean("is_delete") || row.optBoolean("is_unlisted")) return@mapNotNull null
             val art = row.optJSONObject("artwork")
             val image = art?.field("1000x1000").orEmpty().ifBlank { art?.field("480x480").orEmpty() }
+            val allowed = row.optBoolean("is_downloadable") && row.optBoolean("is_original_available") &&
+                !row.optBoolean("is_download_gated",true)
+            val format = row.field("orig_filename").substringAfterLast('.',"").lowercase()
             RyoTrack("audius:$id","$audius/$id/stream?$client",name,
                 row.optJSONObject("user")?.field("name").orEmpty(),art = image.takeIf { it.secureUrl() }.orEmpty(),
-                durationMs = row.optInt("duration").coerceAtLeast(0) * 1000L,genre = row.field("genre"))
+                durationMs = row.optInt("duration").coerceAtLeast(0) * 1000L,genre = row.field("genre"),
+                original = if (allowed && format in audioTypes) format else "")
         }
     }.distinctBy { it.id }
 }

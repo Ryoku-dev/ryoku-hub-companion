@@ -7,9 +7,10 @@ data class RyoTrack(
     val album: String = "", val albumId: String = "", val art: String = "",
     val durationMs: Long = 0, val added: Long = 0, val trackNumber: Int = 0,
     val genre: String = "", val folder: String = "", val year: Int = 0,
-    val radio: Boolean = false
+    val radio: Boolean = false, val original: String = ""
 ) {
-    val online get() = radio || id.startsWith("audius:")
+    val downloaded get() = id.startsWith("audius:") && uri.startsWith("content://")
+    val online get() = radio || id.startsWith("audius:") && !downloaded
 }
 
 data class RyoPlaylist(val id: String, val name: String, val tracks: List<String>)
@@ -20,6 +21,8 @@ data class RyoLibrary(
     val playlists: List<RyoPlaylist> = emptyList(),
     val recent: List<String> = emptyList(),
     val plays: Map<String,Int> = emptyMap(),
+    val downloading: Map<String,Int> = emptyMap(),
+    val pending: List<RyoTrack> = emptyList(),
     val lyricsRevision: Int = 0,
     val loading: Boolean = false, val error: String? = null
 )

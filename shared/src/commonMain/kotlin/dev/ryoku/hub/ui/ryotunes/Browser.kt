@@ -124,6 +124,7 @@ private fun Library(index: RyoIndex,a: RyoSession,open: OpenShelf) {
             Section("On this phone")
             Panel {
                 Entry(RyoShelf.Songs,icons.MusicNote)
+                Entry(RyoShelf.Downloads,icons.Download)
                 Entry(RyoShelf.Albums,icons.Album)
                 Entry(RyoShelf.Artists,icons.Mic)
                 Entry(RyoShelf.Folders,icons.Folder)
@@ -159,7 +160,7 @@ private fun Collections(shelf: RyoShelf,groups: List<RyoGroup>,a: RyoSession,bac
         Header(shelf.label,back) {
             if (shelf == RyoShelf.Lists) Glyph(icons.Add,"New playlist") { a.sheets.naming = true }
         }
-        if (groups.size >= 6) MusicSearch(query,"Filter ${shelf.label.lowercase()}",{ query = it })
+        if (keepFilter(query,groups.size,6)) MusicSearch(query,"Filter ${shelf.label.lowercase()}",{ query = it })
         LazyColumn(contentPadding = PaddingValues(vertical = 10.dp)) {
             items(matches,key = { it.id }) { item ->
                 Row(Modifier.fillMaxWidth().clip(form.panel).clickable { pick(item.id) }.padding(vertical = 7.dp),

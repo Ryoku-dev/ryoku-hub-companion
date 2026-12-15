@@ -41,7 +41,7 @@ internal data class LibraryRecords(
     }
 
     fun publish(previous: RyoLibrary, local: List<RyoTrack>): RyoLibrary {
-        val tracks = local + online
+        val tracks = if (online.isEmpty()) local else (local + online).distinctBy { it.id }
         val available = tracks.mapTo(HashSet()) { it.id }
         return previous.copy(
             tracks = tracks,

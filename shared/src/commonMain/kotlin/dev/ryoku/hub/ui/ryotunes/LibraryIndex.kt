@@ -1,7 +1,7 @@
 package dev.ryoku.hub.ui
 
 internal enum class RyoShelf(val label: String) {
-    Songs("Songs"), Albums("Albums"), Artists("Artists"), Lists("Playlists"), Folders("Folders"),
+    Songs("Songs"), Downloads("Downloads"), Albums("Albums"), Artists("Artists"), Lists("Playlists"), Folders("Folders"),
     Genres("Genres"), Liked("Liked songs"), Recent("Recently played"), Top("Most played"),
     Added("Recently added"), Search("Search")
 }
@@ -50,6 +50,7 @@ internal class RyoIndex(private val data: RyoLibrary) {
         RyoShelf.Liked -> liked
         RyoShelf.Recent -> recent
         RyoShelf.Added -> newest
+        RyoShelf.Downloads -> newest.filter { it.downloaded }
         RyoShelf.Top -> top
         RyoShelf.Search -> data.tracks
         else -> local
@@ -70,3 +71,5 @@ internal fun List<RyoTrack>.results(query: String, order: RyoOrder): List<RyoTra
         RyoOrder.Length -> matches.sortedByDescending { it.durationMs }
     }
 }
+
+internal fun keepFilter(query: String, count: Int, threshold: Int) = query.isNotEmpty() || count >= threshold

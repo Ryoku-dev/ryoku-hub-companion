@@ -4,7 +4,7 @@
 
 On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the pairing code in Hub. Use **Access** to pick what your phones can do.
 
-- **RyoTunes** plays on this phone without pairing. Scan for music, pick audio files, or explore Audius and live radio.
+- **RyoTunes** plays on this phone without pairing. Scan for music, pick audio files, or explore Audius and live radio. Save artist-enabled originals in **Library → Downloads**.
 - **Control → Desktop music** browses and controls RyoTunes on the computer. **Desk mode** keeps the clock, music and system stats in view.
 - **Control → Mirror screen** works in both directions. For desktop to phone, turn on **Share desktop** in Super+K, then approve a display for each session. **Trackpad & keyboard** adds control. For phone to desktop, authorize Android wireless debugging once. **Mirror phone** lets this phone start the mirror.
 - **Binder** shows your system card and shares it as a PNG or GIF. Turn on **Card Binder** in Super+K → Phone → Share to scan a friend’s card into the desktop collection.

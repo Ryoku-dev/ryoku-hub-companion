@@ -31,6 +31,24 @@ class IndexTest {
         assertEquals("0:00",ryoTime(-100))
     }
 
+    @Test fun shrinkingListsNeverHideAnActiveFilter() {
+        assertTrue(keepFilter("song",8,9))
+        assertTrue(keepFilter("jazz",0,6))
+        assertFalse(keepFilter("",5,6))
+    }
+
+    @Test fun openingAnExternalDestinationDismissesPlayerAndPlaylistMenus() {
+        val sheets = RyoSheets()
+        sheets.expanded = true
+        sheets.naming = true
+        sheets.adding = listOf(first)
+        sheets.menu = other
+        sheets.reset()
+        assertFalse(sheets.expanded || sheets.naming)
+        assertNull(sheets.menu)
+        assertNull(sheets.adding)
+    }
+
     @Test fun musicTabBelongsToThisPhone() {
         assertTrue(Page.RyoTunes in Page.Home..Page.Kit)
         assertFalse(Page.DesktopMusic in Page.Home..Page.Kit)

@@ -227,6 +227,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action != Intent.ACTION_MAIN && intent.action != "dev.ryoku.hub.RYOTUNES") music.sheets.reset()
         readShare(intent)
     }
 
@@ -258,6 +259,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.visible(true)
+        music.visible(true)
         if (model.state.page == Page.RyoTunes) music.refresh()
     }
 
@@ -272,6 +274,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        music.visible(false)
         model.visible(false)
         super.onStop()
     }

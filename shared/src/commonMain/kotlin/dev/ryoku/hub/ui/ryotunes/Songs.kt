@@ -46,13 +46,16 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
                 maxLines = 1,overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (song.id in data.likes) Icon(Icons.Filled.Favorite,"Liked",Modifier.size(13.dp),tint = colors.primary)
+                if (song.downloaded) Icon(icons.DownloadDone,"On this phone",Modifier.size(15.dp),tint = colors.primary)
                 if (song.online) Icon(if (song.radio) icons.Radio else icons.Cloud,"Streaming",Modifier.size(15.dp),
                     tint = colors.onSurfaceVariant)
                 Text(song.byline(),style = type.bodyMedium,color = colors.onSurfaceVariant,
                     maxLines = 1,overflow = TextOverflow.Ellipsis)
             }
         }
-        if (song.radio || song.durationMs > 0)
+        val progress = data.downloading[song.id]
+        if (progress != null) Text(if (progress < 0) "Saving…" else "$progress%",style = type.labelMedium,color = colors.primary)
+        else if (song.radio || song.durationMs > 0)
             Text(if (song.radio) "LIVE" else ryoTime(song.durationMs),style = type.labelMedium,
                 color = if (song.radio) colors.primary else colors.onSurfaceVariant)
         IconButton(::menu) { Icon(icons.MoreVert,"Options for ${song.title}",tint = colors.onSurfaceVariant) }
@@ -102,16 +105,24 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                     }
                 }
             }
-            if (search || songs.size > 8) MusicSearch(query,if (search) "Song, artist, album or genre" else "Filter songs",
+            if (search || keepFilter(query,songs.size,9)) MusicSearch(query,if (search) "Song, artist, album or genre" else "Filter songs",
                 { query = it },focus = search)
         }
         LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (shelf == RyoShelf.Downloads && data.pending.isNotEmpty()) {
+                items(data.pending,key = { "pending/${it.id}" }) { track ->
+                    SongRow(track,data,a,active) { a.options(track) }
+                }
+            }
             val album = shelf == RyoShelf.Albums && entries.isNotEmpty() && query.isBlank()
             if (album) item { AlbumSleeve(entries,a) }
             if (entries.isEmpty()) item {
                 when {
                     query.isNotBlank() -> EmptySongs(a,true)
                     list != null -> Box(Modifier.padding(18.dp)) { Action("Add songs",icons.Add) { adding = true } }
+                    shelf == RyoShelf.Downloads && data.pending.isNotEmpty() -> Unit
+                    shelf == RyoShelf.Downloads -> Text("In Explore, open an Audius song’s menu and choose Download original when the artist allows it.",
+                        Modifier.padding(20.dp),color = colors.onSurfaceVariant)
                     shelf == RyoShelf.Liked || shelf == RyoShelf.Top || shelf == RyoShelf.Recent -> {
                         Text(if (shelf == RyoShelf.Liked) "Tap the heart on a song to save it here."
                             else "Songs you play will appear here.",Modifier.padding(20.dp),color = colors.onSurfaceVariant)

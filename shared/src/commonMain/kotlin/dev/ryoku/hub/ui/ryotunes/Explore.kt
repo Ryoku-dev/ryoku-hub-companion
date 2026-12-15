@@ -23,6 +23,10 @@ internal fun Explore(data: RyoLibrary,a: RyoSession,active: String?) {
     var error by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     val list = rememberLazyListState()
+    val songs = remember(tracks,data.tracks) {
+        val saved = data.tracks.filter { it.downloaded }.associateBy { it.id }
+        tracks.map { saved[it.id] ?: it }
+    }
     LaunchedEffect(source,search,request) {
         loading = true
         tracks = emptyList()
@@ -76,8 +80,8 @@ internal fun Explore(data: RyoLibrary,a: RyoSession,active: String?) {
                 if (error) TextButton(::submit) { Text("Retry") }
             }
             else -> LazyColumn(Modifier.fillMaxSize(),state = list,contentPadding = PaddingValues(bottom = 20.dp)) {
-                itemsIndexed(tracks,key = { _,track -> track.id }) { i,track ->
-                    SongRow(track,data,a,active) { a.listen(tracks,i) }
+                itemsIndexed(songs,key = { _,track -> track.id }) { i,track ->
+                    SongRow(track,data,a,active) { a.listen(songs,i) }
                 }
             }
         }

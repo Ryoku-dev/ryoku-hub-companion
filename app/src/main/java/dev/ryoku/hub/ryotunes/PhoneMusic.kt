@@ -53,6 +53,8 @@ internal class PhoneMusic(
 
     init { app.player.connect() }
 
+    fun visible(active: Boolean) = catalog.visible(active)
+
     override fun refresh() {
         access = activity.canReadMusic()
         catalog.refresh()
@@ -72,6 +74,8 @@ internal class PhoneMusic(
     }
 
     override fun pickMusic() = launch { audio.launch(arrayOf("audio/*")) }
+    override fun download(track: RyoTrack) = catalog.download(track)
+    override fun cancelDownload(track: RyoTrack) = catalog.cancelDownload(track)
     override fun importLyrics(track: RyoTrack) = launch {
         lyricTrack = track
         text.launch(arrayOf("*/*"))
