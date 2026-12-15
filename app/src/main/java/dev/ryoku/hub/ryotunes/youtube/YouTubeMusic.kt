@@ -11,20 +11,18 @@ internal class YouTubeMusic {
     private val cache = linkedMapOf<Pair<YouTubeSection,String>,Pair<Long,YouTubePage>>()
 
     suspend fun load(section: YouTubeSection, value: String): YouTubePage {
-        val key = section to value
+        val key = youtubeRequest(section,value)
+        val (target,query) = key
         val now = android.os.SystemClock.elapsedRealtime()
         synchronized(cache) { cache[key]?.let { if (now - it.first < 300_000) return it.second } }
-        val page = when (section) {
+        val page = when (target) {
             YouTubeSection.Home -> home()
             YouTubeSection.Collection -> {
-                require(collectionId.matches(value))
-                browse(value)
+                require(collectionId.matches(query))
+                browse(query)
             }
-            YouTubeSection.Radio -> mix(value)
-            else -> when (val link = youtubeLink(value)) {
-                null -> search(section,value)
-                else -> if (link.startsWith("VL") && link.length > 11) browse(link) else mix(link)
-            }
+            YouTubeSection.Radio -> mix(query)
+            else -> search(target,query)
         }
         if (!page.empty) synchronized(cache) {
             if (cache.size >= 15) cache.remove(cache.keys.first())
@@ -68,7 +66,7 @@ internal class YouTubeMusic {
             YouTubeSection.Playlists -> "EgeKAQQoAEABagoQAxAEEAoQCRAF"
             else -> error("Expected a search filter")
         }
-        return request("search",JSONObject().put("query",value.trim().take(160)).put("params",filter))
+        return request("search",JSONObject().put("query",value).put("params",filter))
     }
 
     private suspend fun request(path: String, body: JSONObject) = runInterruptible(Dispatchers.IO) {
@@ -76,17 +74,29 @@ internal class YouTubeMusic {
     }
 }
 
-internal fun youtubeLink(value: String): String? {
+private val linkLike = Regex("""(?i)(?:[a-z][a-z0-9+.-]*://|(?:^|\s)(?://|www\.|(?:[\w-]+\.)+[a-z]{2,}/|mailto:|data:))""")
+
+internal fun youtubeRequest(section: YouTubeSection, value: String): Pair<YouTubeSection,String> {
+    if (section in listOf(YouTubeSection.Home,YouTubeSection.Collection,YouTubeSection.Radio)) return section to value
+    val query = value.trim()
+    youtubeLink(query)?.let { return it }
+    if (linkLike.containsMatchIn(query)) throw InvalidYouTubeLink()
+    return section to query.take(160)
+}
+
+internal fun youtubeLink(value: String): Pair<YouTubeSection,String>? {
     val url = runCatching { URI(value.trim()) }.getOrNull() ?: return null
-    if (url.scheme != "https" || url.host !in setOf("music.youtube.com","youtube.com","www.youtube.com",
+    val host = url.host?.lowercase()
+    if (!url.scheme.equals("https",true) || host !in setOf("music.youtube.com","youtube.com","www.youtube.com",
             "m.youtube.com","youtu.be") || url.host != url.rawAuthority) return null
     fun parameter(key: String) = url.rawQuery?.split('&')?.firstOrNull { it.startsWith("$key=") }?.substringAfter('=')
-    if (url.path == "/playlist") return parameter("list")?.let { "VL$it" }?.takeIf(collectionId::matches)
+    if (url.path == "/playlist" && host != "youtu.be") return parameter("list")?.let { "VL$it" }
+        ?.takeIf(collectionId::matches)?.let { YouTubeSection.Collection to it }
     val id = when {
-        url.host == "youtu.be" -> url.path.removePrefix("/")
+        host == "youtu.be" -> url.path.removePrefix("/")
         url.path == "/watch" -> parameter("v")
         url.path.startsWith("/shorts/") -> url.path.removePrefix("/shorts/")
         else -> null
     }
-    return id?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{11}")) }
+    return id?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{11}")) }?.let { YouTubeSection.Radio to it }
 }

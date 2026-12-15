@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+class InvalidYouTubeLink : IllegalArgumentException()
+
 enum class YouTubeSection { Home, Songs, Albums, Artists, Playlists, Collection, Radio }
 
 data class YouTubeCard(val id: String, val title: String, val subtitle: String, val cover: String) {

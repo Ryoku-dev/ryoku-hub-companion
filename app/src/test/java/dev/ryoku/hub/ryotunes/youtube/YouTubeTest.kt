@@ -51,15 +51,28 @@ class YouTubeTest {
     }
 
     @Test fun acceptsOnlyKnownYouTubeLinksAndArtwork() {
-        assertEquals(id,youtubeLink("$url&si=123"))
-        assertEquals(id,youtubeLink("https://youtu.be/$id?t=12"))
-        assertEquals("VLPLabc",youtubeLink("https://www.youtube.com/playlist?list=PLabc"))
+        assertEquals(YouTubeSection.Radio to id,youtubeLink("$url&si=123"))
+        assertEquals(YouTubeSection.Radio to id,youtubeLink("https://youtu.be/$id?t=12"))
+        assertEquals(YouTubeSection.Collection to "VLPLabc",youtubeLink("https://www.youtube.com/playlist?list=PLabc"))
         assertNull(youtubeLink("https://music.youtube.com.example/watch?v=$id"))
         assertNull(youtubeLink("https://user@youtu.be/$id"))
         assertNull(youtubeLink("https://youtu.be/!"))
         assertEquals("https://yt3.googleusercontent.com/abc=w544-h544-l90-rj",
             coverAddress("https://yt3.googleusercontent.com/abc=w120-h120-l90-rj",900).toString())
         assertNull(coverAddress("https://yt3.googleusercontent.com.evil.test/abc",320))
+    }
+
+    @Test fun linksNeverFallThroughToTextSearch() {
+        val songs = YouTubeSection.Songs
+        for (value in listOf("https://example.invalid/path?x=1","https://youtu.be/bad",
+            "example.org/share?id=1","content://media/12","Title https://example.invalid/song","https://bad url")) {
+            assertThrows(InvalidYouTubeLink::class.java) { youtubeRequest(songs,value) }
+        }
+        assertEquals(songs to "AC/DC",youtubeRequest(songs," AC/DC "))
+        assertEquals(songs to "Bach: Suite 1",youtubeRequest(songs,"Bach: Suite 1"))
+        assertEquals(YouTubeSection.Radio to id,youtubeRequest(songs,"$url&si=123"))
+        assertEquals(YouTubeSection.Collection to "VLPLabc",
+            youtubeRequest(songs,"https://www.youtube.com/playlist?list=PLabc"))
     }
 
     @Test fun unavailableOrProtectedSongsNeverProduceStreams() {

@@ -37,7 +37,7 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
     val query = collection?.id ?: text.trim()
     val needsQuery = searching && collection == null && query.isBlank()
     var page by remember(section,query,retry) { mutableStateOf<YouTubePage?>(null) }
-    var error by remember(section,query,retry) { mutableStateOf(false) }
+    var error by remember(section,query,retry) { mutableStateOf<Exception?>(null) }
     val focus = LocalFocusManager.current
     val scroll = rememberSaveableStateHolder()
     fun back() {
@@ -57,7 +57,7 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
             ensureActive()
             page = result
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { error = true }
+        catch (e: Exception) { error = e }
     }
     Column(Modifier.fillMaxSize()) {
         if (collection != null) {
@@ -104,7 +104,11 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                 }
                 if (collection != null) item("cover") { CollectionHeader(collection,current?.songs.orEmpty(),a) }
                 when {
-                    error -> item("retry") {
+                    error is InvalidYouTubeLink -> item("invalid") {
+                        Text("Paste a YouTube song or playlist link, or search by name.",
+                            Modifier.padding(18.dp),color = colors.onSurfaceVariant)
+                    }
+                    error != null -> item("retry") {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp,vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("Can’t reach YouTube Music.", Modifier.weight(1f),color = colors.onSurfaceVariant)
