@@ -199,14 +199,20 @@ internal fun RyoMiniPlayer(player: RyoPlayback, actions: RyoActions) {
                 }
                 if (previous) IconButton(actions::previous) { Icon(icons.SkipPrevious, "Previous track") }
                 IconButton(actions::toggle) {
-                    if (player.playing || player.loading) Icon(icons.Pause, "Pause", Modifier.size(30.dp))
-                    else Icon(icons.PlayArrow, "Play", Modifier.size(30.dp))
+                    Crossfade(player.playing || player.loading, animationSpec = tween(form.press, easing = form.curve)) {
+                        Icon(if (it) icons.Pause else icons.PlayArrow, if (it) "Pause" else "Play", Modifier.size(30.dp))
+                    }
                 }
                 IconButton(actions::next, enabled = player.canSkip) { Icon(icons.SkipNext, "Next track") }
             }
-            if (!track.radio && duration > 0) Box(Modifier.align(Alignment.BottomStart)
-                .fillMaxWidth((player.positionMs / duration.toFloat()).coerceIn(0f, 1f))
-                .height(3.dp).background(accent))
+            if (!track.radio && duration > 0) {
+                val progress = playbackFraction(player, duration, playbackMotion(player.playing && !player.loading))
+                Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp)) {
+                    val width = size.width * progress.floatValue
+                    val left = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) size.width - width else 0f
+                    drawRect(accent, Offset(left, 0f), size.copy(width = width))
+                }
+            }
         }
     }
 }

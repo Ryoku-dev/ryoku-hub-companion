@@ -3,6 +3,17 @@ package dev.ryoku.hub.ui
 import kotlin.test.*
 
 class PlayerTest {
+    @Test fun predictsBetweenSamplesButNeverKeepsPlayingPastAStall() {
+        val head = PlaybackHead()
+        assertEquals(3000.0, head.frame(3000, 80, 1.5f))
+        assertEquals(3024.0, head.frame(3000, 96, 1.5f))
+        assertEquals(3450.0, head.frame(3450, 380, 1.5f))
+        assertEquals(4350.0, head.frame(3450, 1850, 1.5f))
+        assertEquals(4350.0, head.frame(3450, 1866, 1.5f))
+        assertEquals(120.0, head.frame(120, 1882, 1.5f))
+        assertEquals(74100.0, head.frame(74100, 1898, 1.5f))
+    }
+
     private val songs = listOf("A","B","A","C","D").map { RyoTrack(it, "content://music/$it", it) }
 
     @Test fun playNextMovesTheSelectedOccurrenceAcrossTheCurrentSong() {

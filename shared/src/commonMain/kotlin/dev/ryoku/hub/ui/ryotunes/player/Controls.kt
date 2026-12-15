@@ -19,7 +19,8 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,12 +54,12 @@ internal fun RyoTimeline(
     player: RyoPlayback, track: RyoTrack, levels: StateFlow<FloatArray>, accent: Color, actions: RyoActions
 ) {
     val duration = player.durationMs.takeIf { it > 0 } ?: track.durationMs
-    val playing = player.playing && !player.loading
+    val playing = playbackMotion(player.playing && !player.loading)
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
         if (track.radio || duration <= 0) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LiveBars(levels, playing, accent, 1f, Modifier.weight(1f))
+                LiveBars(levels, playing, accent, Modifier.weight(1f))
                 Text(when {
                     player.loading -> "Buffering…"
                     track.radio -> "Live"
@@ -67,6 +68,7 @@ internal fun RyoTimeline(
             }
         } else {
             var scrub by remember(track.id) { mutableStateOf<Float?>(null) }
+            val progress = playbackFraction(player, duration, playing && scrub == null)
             val value = scrub ?: (player.positionMs / duration.toFloat()).coerceIn(0f, 1f)
             val elapsed = ryoTime(scrub?.let { (duration * it).toLong() } ?: player.positionMs)
             val total = ryoTime(duration)
@@ -77,9 +79,9 @@ internal fun RyoTimeline(
                 scrub?.let { actions.seek((duration * it).toLong()) }
                 scrub = null
             }, thumb = {
-                Box(Modifier.size(5.dp, 36.dp).background(accent, form.action))
+                Spacer(Modifier.size(5.dp, 36.dp))
             }, track = {
-                LiveBars(levels, playing && scrub == null, accent, it.value, Modifier.fillMaxWidth())
+                LiveBars(levels, playing && scrub == null, accent, Modifier.fillMaxWidth()) { scrub ?: progress.floatValue }
             })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(elapsed, style = type.labelMedium, color = if (scrub == null) colors.onSurfaceVariant else accent)
@@ -92,28 +94,55 @@ internal fun RyoTimeline(
 
 @Composable
 private fun LiveBars(
-    levels: StateFlow<FloatArray>, playing: Boolean, accent: Color, fraction: Float, modifier: Modifier
+    levels: StateFlow<FloatArray>, playing: Boolean, accent: Color, modifier: Modifier,
+    progress: (() -> Float)? = null
 ) {
-    val reduced by produceState(false) {
-        val scale = coroutineContext[MotionDurationScale]
-        snapshotFlow { scale?.scaleFactor == 0f }.collect { value = it }
+    val smooth = remember { mutableStateOf(FloatArray(0), neverEqualPolicy()) }
+    LaunchedEffect(levels, playing) {
+        var last = 0L
+        while (true) {
+            withFrameMillis { now ->
+                val samples = if (playing) levels.value else null
+                val bars = smooth.value
+                val elapsed = (now - last).coerceIn(1, 60)
+                last = now
+                if (samples != null && samples.size != bars.size) smooth.value = samples.copyOf()
+                else {
+                    for (i in bars.indices) {
+                        val target = samples?.get(i) ?: 0f
+                        val tau = if (target > bars[i]) 32f else 96f
+                        bars[i] += (target - bars[i]) * (elapsed / tau).coerceAtMost(1f)
+                    }
+                    smooth.value = bars
+                }
+            }
+            if (!playing) { smooth.value = FloatArray(0); break }
+        }
     }
-    val audio = if (playing && !reduced && LocalWindowInfo.current.isWindowFocused) levels.collectAsState() else null
     val cap = if (form.style == Design.Lithic) StrokeCap.Butt else StrokeCap.Round
     val muted = colors.onSurface.copy(alpha = .23f)
-    Canvas(modifier.height(32.dp)) {
-        val bands = audio?.value
-        val count = bands?.size?.takeIf { it > 0 } ?: 36
+    val shape = form.action
+    Canvas(modifier.height(36.dp)) {
+        val bands = smooth.value
+        val count = bands.size.takeIf { it > 0 } ?: 36
         val pitch = size.width / count
         val width = (pitch * .56f).coerceAtMost(5.dp.toPx())
-        val progress = size.width * fraction
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val fraction = progress?.invoke() ?: 1f
+        val edge = size.width * if (rtl) 1f - fraction else fraction
         repeat(count) { i ->
             val x = (i + .5f) * pitch
-            if (fraction < 1f && kotlin.math.abs(x - progress) < width) return@repeat
-            val peak = bands?.getOrNull(i)?.coerceIn(0f, 1f) ?: 0f
+            if (progress != null && kotlin.math.abs(x - edge) < width + 3.dp.toPx()) return@repeat
+            val peak = bands.getOrNull(i)?.coerceIn(0f, 1f) ?: 0f
             val height = 1.dp.toPx() + (size.height / 2 - width) * peak
-            drawLine(if (x < progress) accent else muted,
+            drawLine(if ((x < edge) != rtl) accent else muted,
                 Offset(x, center.y - height), Offset(x, center.y + height), width, cap)
+        }
+        if (progress != null) {
+            val thumb = 5.dp.toPx()
+            translate(left = edge - thumb / 2) {
+                drawOutline(shape.createOutline(size.copy(width = thumb), layoutDirection, this), accent)
+            }
         }
     }
 }
