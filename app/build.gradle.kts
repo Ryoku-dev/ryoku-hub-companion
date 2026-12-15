@@ -11,8 +11,8 @@ android {
         applicationId = "dev.ryoku.hub"
         minSdk = 29
         targetSdk = 36
-        versionCode = 32
-        versionName = "0.24.2"
+        versionCode = 33
+        versionName = "0.24.3"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

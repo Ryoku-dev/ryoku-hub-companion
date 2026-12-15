@@ -37,7 +37,7 @@ internal fun RyoniAccess(s:HubState,a:Actions) {
         Box(Modifier.padding(horizontal=16.dp,vertical=8.dp)) { WorkspaceSwitch(Page.Ryoni,a::open) }
         when {
             pc!=null -> RyoniIntro("Allow Ryoni on ${pc.name}",
-                "In Super + K, open Phone → Access → Tools and turn on Ryoni workspace.") {
+                "In Super + K, open Phone → Access → Tools. Select this phone and turn on Ryoni workspace.") {
                 Action("Check access",icons.Refresh,onClick=a::refresh)
             }
             peer==null -> RyoniIntro("Bring Ryoni with you",
