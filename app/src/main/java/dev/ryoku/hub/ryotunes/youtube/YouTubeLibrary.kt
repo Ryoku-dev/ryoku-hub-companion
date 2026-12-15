@@ -11,7 +11,13 @@ import org.json.JSONObject
 
 internal class YouTubeAccessExpired : IOException()
 
-private val playlistId = Regex("[A-Za-z0-9_-]{3,150}")
+internal suspend fun authorizedLibrary(token: String, renew: suspend (String) -> String?,
+                                       read: suspend (String) -> YouTubeLibrary): YouTubeLibrary {
+    return try { read(token) }
+    catch (error: YouTubeAccessExpired) { read(renew(token) ?: throw error) }
+}
+
+private val accountListId = Regex("[A-Za-z0-9_-]{3,150}")
 
 internal fun libraryUrl(shelf: Shelf, playlist: String?, cursor: String?): URL {
     val path = when {
@@ -19,7 +25,7 @@ internal fun libraryUrl(shelf: Shelf, playlist: String?, cursor: String?): URL {
             "videos?myRating=like&part=snippet,contentDetails&fields=nextPageToken,items(id,snippet(title,channelTitle),contentDetails(duration))"
         shelf == Shelf.Playlists && playlist == null ->
             "playlists?mine=true&part=snippet,contentDetails&fields=nextPageToken,items(id,snippet(title,thumbnails),contentDetails(itemCount))"
-        shelf == Shelf.Playlists && playlist != null && playlistId.matches(playlist) ->
+        shelf == Shelf.Playlists && playlist != null && accountListId.matches(playlist) ->
             "playlistItems?playlistId=$playlist&part=snippet&fields=nextPageToken,items(snippet(title,videoOwnerChannelTitle,resourceId(videoId)))"
         else -> error("Invalid library section")
     }
@@ -39,10 +45,25 @@ internal fun youtubeLibrary(token: String,shelf: Shelf,playlist: String?,cursor:
             200 -> return parseLibrary(connection.inputStream.bufferedReader().use { JSONObject(it.readText()) },
                 shelf == Shelf.Playlists && playlist == null)
             401 -> throw YouTubeAccessExpired()
-            403 -> throw YouTubeLibraryDenied()
+            403 -> {
+                val body = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw libraryDenied(body)
+            }
             else -> throw IOException("YouTube library unavailable")
         }
     } finally { connection.disconnect() }
+}
+
+internal fun libraryDenied(body: String): YouTubeLibraryDenied {
+    val reason = runCatching {
+        JSONObject(body).getJSONObject("error").getJSONArray("errors").getJSONObject(0).getString("reason")
+    }.getOrNull()
+    return YouTubeLibraryDenied(when (reason) {
+        "accessNotConfigured" -> "The YouTube Data API isn’t enabled for this build. Use your desktop library."
+        "quotaExceeded","dailyLimitExceeded" -> "YouTube’s daily request limit was reached. Try again tomorrow."
+        "youtubeSignupRequired" -> "Create a YouTube channel for this Google account first."
+        else -> "YouTube didn’t grant access. Sign out and allow read access when signing in again."
+    })
 }
 
 private fun song(id: String,title: String,artist: String,ms: Long): RyoTrack? {
@@ -61,14 +82,14 @@ private fun countLabel(n: Int) = when (n) {
 internal fun parseLibrary(response: JSONObject,lists: Boolean): YouTubeLibrary {
     val songs = mutableListOf<RyoTrack>()
     val playlists = mutableListOf<YouTubeCard>()
-    val items = response.getJSONArray("items")
+    val items = response.optJSONArray("items") ?: return YouTubeLibrary()
     for (i in 0 until items.length()) {
         val item = items.getJSONObject(i)
         val snippet = item.optJSONObject("snippet") ?: continue
         val title = snippet.optString("title")
         val details = item.optJSONObject("contentDetails")
         if (lists) {
-            val id = item.optString("id").takeIf(playlistId::matches) ?: continue
+            val id = item.optString("id").takeIf(accountListId::matches) ?: continue
             val cover = snippet.optJSONObject("thumbnails")?.optJSONObject("high")?.optString("url").orEmpty()
             playlists.add(YouTubeCard(id,title,countLabel(details?.optInt("itemCount",-1) ?: -1),cover))
         } else {

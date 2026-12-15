@@ -22,6 +22,7 @@ internal class RyoIndex(private val data: RyoLibrary) {
         data.plays === other.plays && data.playlists === other.playlists && data.recent === other.recent
 
     private val all = data.tracks.associateBy { it.id }
+    fun preferSaved(song: RyoTrack) = all[song.id]?.takeIf { it.downloaded } ?: song
     val local = data.tracks.filterNot { it.online }
     val newest = local.sortedByDescending { it.added }
     val liked = data.likes.mapNotNull(all::get).reversed()

@@ -7,8 +7,11 @@ import org.json.JSONObject
 import java.net.URI
 
 internal fun RyoTrack.playable(): Boolean = runCatching {
+    if (uri.startsWith("ryoku-preview:")) return@runCatching desktopPreview(uri)?.second == id.removePrefix("ryoku:") && id.startsWith("ryoku:")
     val source = URI(uri)
-    if (id.startsWith("youtube:")) return@runCatching uri == youtubeUrl
+    if (id.startsWith("youtube:")) return@runCatching uri == youtubeUrl ||
+        downloaded && source.authority == "media" && source.query == null && source.fragment == null &&
+            source.path.matches(Regex("/external(?:_primary)?/audio/media/[0-9]+"))
     if (online) source.scheme.equals("https", true) && !source.host.isNullOrBlank() && source.userInfo == null
     else source.scheme == "content" && !source.authority.isNullOrBlank()
 }.getOrDefault(false)
@@ -30,6 +33,9 @@ internal fun RyoTrack.toTrackJson() = JSONObject().apply {
     put("radio", radio)
     put("original", original)
     put("link", link)
+    put("artistId", artistId)
+    put("video", video)
+    put("videoId", videoId)
 }
 
 internal fun JSONObject.toRyoTrack() = RyoTrack(
@@ -37,7 +43,8 @@ internal fun JSONObject.toRyoTrack() = RyoTrack(
     artist = optString("artist"), album = optString("album"), albumId = optString("albumId"),
     art = optString("art"), durationMs = optLong("duration"), added = optLong("added"),
     trackNumber = optInt("number"), genre = optString("genre"), folder = optString("folder"),
-    year = optInt("year"), radio = optBoolean("radio"), original = optString("original"), link = optString("link")
+    year = optInt("year"), radio = optBoolean("radio"), original = optString("original"), link = optString("link"),
+    artistId = optString("artistId"), video = optBoolean("video"), videoId = optString("videoId")
 )
 
 // The player keeps source indices. Every action from the UI uses the displayed order.

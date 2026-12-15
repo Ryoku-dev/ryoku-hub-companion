@@ -31,13 +31,22 @@ internal fun RyoNowPlaying(
     player: RyoPlayback, library: RyoLibrary, actions: RyoActions,
     levels: StateFlow<FloatArray>
 ) {
-    val track = player.current
+    val current = player.current
+    val credits = current?.let { (actions as? RyoSession)?.sheets?.credits?.get(it.id) }
+    val track = remember(current,credits) {
+        if (credits == null) current else current?.withCredits(listOf(credits))
+    }
     if (track == null) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             IconButton(actions::closePlayer) { Icon(icons.KeyboardArrowDown, "Minimize player") }
             if (player.error != null) Text(player.error, Modifier.align(Alignment.Center).padding(24.dp))
             else CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
+        return
+    }
+    var watching by remember(track.id) { mutableStateOf(false) }
+    if (watching && actions is RyoSession) {
+        actions.Video(player,Modifier.fillMaxSize().safeDrawingPadding()) { watching = false }
         return
     }
     var panel by rememberSaveable { mutableStateOf(RyoPanel.Cover) }
@@ -83,7 +92,10 @@ internal fun RyoNowPlaying(
                     if (panel == RyoPanel.Cover) Icon(icons.KeyboardArrowDown, "Minimize player", Modifier.size(30.dp))
                     else Icon(icons.Close, "Back to artwork")
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (panel == RyoPanel.Cover && track.youtubeId != null && actions is RyoSession &&
+                    maxOf(track.durationMs,player.durationMs) <= 1_800_000L) {
+                    SongVideoToggle(false) { watching = true }
+                } else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     val heading = when (panel) {
                         RyoPanel.Cover -> if (track.radio) "Live radio" else if (track.youtubeId != null) "YouTube Music" else "Now playing"
                         RyoPanel.Queue -> "Queue  ·  ${player.index + 1} / ${player.queue.size}"
@@ -92,7 +104,7 @@ internal fun RyoNowPlaying(
                     val lithic = form.style == Design.Lithic
                     Text(if (lithic) heading.uppercase() else heading, style = if (lithic) type.labelSmall else type.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val subtitle = if (!details) track.title else if (!compact && panel == RyoPanel.Cover) track.album else ""
+                    val subtitle = if (!details) track.title else ""
                     if (subtitle.isNotBlank()) Text(subtitle, style = type.bodySmall, color = colors.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

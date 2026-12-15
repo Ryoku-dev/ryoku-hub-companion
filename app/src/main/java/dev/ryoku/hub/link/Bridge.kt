@@ -59,41 +59,51 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
             }
         }) { stream, _ -> stream.json() }
 
+    private fun connection(path: String, method: String): HttpsURLConnection {
+        val connection = URL("https", host, port, "/v1/$path").openConnection(Proxy.NO_PROXY) as HttpsURLConnection
+        return connection.apply {
+            sslSocketFactory = sockets
+            hostnameVerifier = identity
+            instanceFollowRedirects = false
+            useCaches = false
+            connectTimeout = if (path == "status") 2300 else 5000
+            readTimeout = when {
+                path == "status" -> 8000
+                path == "desk/commands" || path.startsWith("ryoni/") -> 65000
+                else -> 15000
+            }
+            requestMethod = method
+            setRequestProperty("Accept-Encoding", "identity")
+            if (token != null) {
+                setRequestProperty("Authorization", "Bearer $token")
+                if (method == "GET" && (path == "status" || path == "events")) {
+                    phonePower?.invoke()?.let { (level, charging) ->
+                        setRequestProperty("X-Ryoku-Battery", level.toString())
+                        setRequestProperty("X-Ryoku-Charging", if (charging) "1" else "0")
+                    }
+                }
+            }
+        }
+    }
+
+    fun audio(copy: String, start: Long, length: Long): HttpsURLConnection {
+        require(copy.matches(validId) && start >= 0)
+        val end = if (length > 0) Math.addExact(start,length-1).toString() else ""
+        return connection("music/download/$copy","GET").apply { setRequestProperty("Range", "bytes=$start-$end") }
+    }
+
     suspend fun <T> request(
         path: String,
         method: String,
         write: (HttpsURLConnection, () -> Unit) -> Unit = { _, _ -> },
         read: (InputStream, () -> Unit) -> T
     ): T = suspendCancellableCoroutine { task ->
-        val connection = URL("https", host, port, "/v1/$path").openConnection(Proxy.NO_PROXY) as HttpsURLConnection
+        val connection = connection(path,method)
         task.invokeOnCancellation {
             Dispatchers.IO.dispatch(EmptyCoroutineContext) { connection.disconnect() }
         }
         val check = { if (!task.isActive) throw kotlinx.coroutines.CancellationException() }
         try {
-            connection.apply {
-                sslSocketFactory = sockets
-                hostnameVerifier = identity
-                instanceFollowRedirects = false
-                useCaches = false
-                connectTimeout = if (path == "status") 2300 else 5000
-                readTimeout = when {
-                    path == "status" -> 8000
-                    path == "desk/commands" || path.startsWith("ryoni/") -> 65000
-                    else -> 15000
-                }
-                requestMethod = method
-                setRequestProperty("Accept-Encoding", "identity")
-                if (token != null) {
-                    setRequestProperty("Authorization", "Bearer $token")
-                    if (method == "GET" && (path == "status" || path == "events")) {
-                        phonePower?.invoke()?.let { (level, charging) ->
-                            setRequestProperty("X-Ryoku-Battery", level.toString())
-                            setRequestProperty("X-Ryoku-Charging", if (charging) "1" else "0")
-                        }
-                    }
-                }
-            }
             check()
             write(connection, check)
             val code = connection.responseCode

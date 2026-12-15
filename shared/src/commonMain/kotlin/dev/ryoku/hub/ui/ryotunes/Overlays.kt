@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +26,8 @@ import kotlinx.coroutines.CancellationException
 @Composable
 internal fun RyoBar(a: RyoSession) {
     val player by a.playback.collectAsState()
+    val song = player.current
+    LaunchedEffect(song?.id) { if (song != null) a.refreshCredits(song) }
     RyoMiniPlayer(player,a)
 }
 
@@ -57,6 +60,8 @@ internal fun RyoOverlays(state: HubState, hub: Actions) {
     }
     if (ui.connecting) PlaybackDevices(state,hub)
     ui.menu?.let { TrackMenu(it,data,a,state.selected) }
+    if (ui.importing) PlaylistImport(a)
+    ui.downloads?.let { ConfirmDownloads(a,data,it) }
     if (ui.naming) NameList(a)
     else ui.adding?.let { PickList(it,data,a) }
     val message = data.error ?: ui.message
@@ -97,6 +102,20 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
             }
         }
         HorizontalDivider(color = colors.outlineVariant)
+        val progress = data.downloading[track.id]
+        when {
+            progress != null || data.pending.any { it.id == track.id } -> Item(icons.Close,"Cancel download",
+                if (progress == null || progress < 0) "Waiting to download" else "$progress% downloaded",{
+                    a.cancelDownload(track)
+                    ui.menu = null
+                }) {}
+            track.downloaded || data.tracks.any { it.id == track.id && it.downloaded } ->
+                Item(icons.DownloadDone,"Saved on this phone","Music/RyoTunes")
+            track.canDownload() -> Item(icons.Download,"Download song",action = {
+                ui.menu = null
+                ui.downloads = DownloadRequest(listOf(track))
+            }) {}
+        }
         track.youtubeId?.let { id ->
             Item(icons.Radio,if (makingRadio) "Starting radio…" else "Start song radio",action = {
                 if (!makingRadio) scope.launch {
@@ -122,7 +141,7 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
             ui.menu = null
         }) {}
         Item(icons.LibraryAdd,"Add to playlist",action = { ui.menu = null; ui.adding = listOf(track) }) {}
-        Item(icons.Share,if (track.online) "Share song" else "Share audio file",action = {
+        if (!track.isDesktopPreview) Item(icons.Share,if (track.online) "Share song" else "Share audio file",action = {
             ui.menu = null
             a.share(track)
         }) {}
@@ -140,23 +159,7 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
                 ui.menu = null
             }) {}
         }
-        val progress = data.downloading[track.id]
-        val saved = data.tracks.firstOrNull { it.id == track.id && it.downloaded }
-        when {
-            progress != null -> Item(icons.Close,"Cancel download",
-                if (progress < 0) "Waiting to download" else "$progress% downloaded",{
-                    a.cancelDownload(track)
-                    ui.menu = null
-                }) {}
-            saved != null -> Item(icons.DownloadDone,"Saved on this phone","Music/RyoTunes")
-            track.online && track.original.isNotEmpty() -> Item(icons.Download,"Download original",
-                "${track.original.uppercase()} · Music/RyoTunes",{
-                    a.download(track)
-                    ui.message = "Saving to Music/RyoTunes"
-                    ui.menu = null
-                }) {}
-        }
-        if (track.youtubeId != null) Item(icons.OpenInNew,"Open in YouTube Music",action = {
+        if (track.youtubeId != null) Item(Icons.AutoMirrored.Outlined.OpenInNew,"Open in YouTube Music",action = {
             ui.menu = null
             a.openYouTube(track)
         }) {}

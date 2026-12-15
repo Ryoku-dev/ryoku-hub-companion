@@ -31,7 +31,7 @@ internal class AlbumArt(private val context: Context) {
 
     suspend fun load(track: RyoTrack, size: Int): ImageBitmap? {
         val edge = size.coerceIn(64, 1024)
-        val remote = track.online || track.id.startsWith("cover:")
+        val remote = track.online || track.id.startsWith("cover:") || (track.downloaded && track.art.isNotEmpty())
         if (remote && track.art.isBlank()) return null
         val key = "$remote:$edge:${track.art.ifBlank { track.uri }}"
         cache.get(key)?.let { return it.asImageBitmap() }
@@ -39,7 +39,8 @@ internal class AlbumArt(private val context: Context) {
             cache.get(key)?.let { return@withPermit it.asImageBitmap() }
             runInterruptible(Dispatchers.IO) {
                 val bitmap = try {
-                    if (remote) remoteArt(track.art, edge) else localArt(Uri.parse(track.uri), edge)
+                    val embedded = if (!remote || track.downloaded) localArt(Uri.parse(track.uri), edge) else null
+                    embedded ?: if (remote) remoteArt(track.art,edge) else null
                 } catch (_: Exception) { null }
                 bitmap?.also { cache.put(key, it) }?.asImageBitmap()
             }

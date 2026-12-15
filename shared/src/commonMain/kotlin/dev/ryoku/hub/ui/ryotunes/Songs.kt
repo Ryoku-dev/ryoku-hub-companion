@@ -20,16 +20,16 @@ import androidx.compose.ui.unit.dp
 
 internal fun RyoSession.listen(songs: List<RyoTrack>, index: Int = 0, mixed: Boolean = false) {
     if (index !in songs.indices) return
-    play(songs,index,mixed)
-    showPlayer()
+    play(songs.map(sheets.index::preferSaved),index,mixed)
 }
 
 @Composable
 internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: String?,
                      list: RyoPlaylist? = null, play: () -> Unit) {
     val selected = active == song.id
+    val saved = a.sheets.index.preferSaved(song)
     fun menu() {
-        a.options(song)
+        a.options(saved)
         a.sheets.playlist = list
     }
     Row(Modifier.fillMaxWidth().clip(form.panel).combinedClickable(onLongClick = ::menu,onClick = play)
@@ -46,10 +46,13 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
                 maxLines = 1,overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (song.id in data.likes) Icon(Icons.Filled.Favorite,"Liked",Modifier.size(13.dp),tint = colors.primary)
-                if (song.downloaded) Icon(icons.DownloadDone,"On this phone",Modifier.size(15.dp),tint = colors.primary)
-                if (song.online) Icon(if (song.radio) icons.Radio else if (song.youtubeId != null) icons.PlayCircle else icons.Cloud,"Streaming",Modifier.size(15.dp),
+                if (saved.downloaded) Icon(icons.DownloadDone,"On this phone",Modifier.size(15.dp),tint = colors.primary)
+                if (saved.online) Icon(if (song.radio) icons.Radio else if (song.video) icons.Videocam else if (song.youtubeId != null) icons.PlayCircle else icons.Cloud,"Streaming",Modifier.size(15.dp),
                     tint = colors.onSurfaceVariant)
-                Text(song.byline(),style = type.bodyMedium,color = colors.onSurfaceVariant,
+                val album = a.sheets.credits[song.id]?.album ?: song.album
+                val line = if (song.youtubeId != null && song.artist.isNotBlank() && album.isNotBlank())
+                    "${song.artist} · $album" else song.byline()
+                Text(line,style = type.bodyMedium,color = colors.onSurfaceVariant,
                     maxLines = 1,overflow = TextOverflow.Ellipsis)
             }
         }
@@ -77,6 +80,7 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
     Column {
         Column(Modifier.padding(horizontal = 18.dp)) {
             Header(group?.title ?: shelf.label,back) {
+                if (list != null || shelf == RyoShelf.Albums) DownloadButton(a, songs)
                 Box {
                     IconButton({ options = true }) { Icon(icons.MoreVert,"List options") }
                     DropdownMenu(options,{ options = false },shape = form.panel) {

@@ -1,17 +1,25 @@
 package dev.ryoku.hub.ui
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.StateFlow
 
 enum class RyoSource { Audius, Radio }
 class RyoSheets {
-    internal var index = RyoIndex(RyoLibrary())
+    internal val credits = mutableStateMapOf<String,RyoTrack>()
+    internal var index by mutableStateOf(RyoIndex(RyoLibrary()))
     var expanded by mutableStateOf(false)
+    internal var importing by mutableStateOf(false)
+    internal var downloads by mutableStateOf<DownloadRequest?>(null)
+    internal var destination by mutableStateOf<MusicDestination?>(null)
     var sharedLink by mutableStateOf<String?>(null)
     internal var connecting by mutableStateOf(false)
     fun reset() {
         expanded = false
         sharedLink = null
+        importing = false
+        downloads = null
+        destination = null
         connecting = false
         menu = null
         playlist = null
@@ -45,6 +53,7 @@ interface RyoSession : RyoActions {
     fun sendToDesktop(track: RyoTrack)
     override fun connectDevices() { sheets.connecting = true }
     fun download(track: RyoTrack)
+    fun downloadAll(tracks: List<RyoTrack>)
     fun cancelDownload(track: RyoTrack)
     fun create(name: String, tracks: List<RyoTrack>)
     fun rename(id: String, name: String)
@@ -55,6 +64,9 @@ interface RyoSession : RyoActions {
     val youtubeAccount: YouTubeAccount
     fun cachedYouTube(section: YouTubeSection, value: String): YouTubePage?
     suspend fun youtube(section: YouTubeSection, value: String = ""): YouTubePage
+    fun playlistId(url: String): String?
+    suspend fun youtubeCollection(id: String): List<RyoTrack>
+    @Composable fun Video(player: RyoPlayback, modifier: Modifier, onClose: () -> Unit)
     fun openYouTube(track: RyoTrack)
     suspend fun browse(source: RyoSource, query: String, genre: String? = null): List<RyoTrack>
     override fun showPlayer() { sheets.expanded = true }

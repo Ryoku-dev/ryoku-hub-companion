@@ -7,10 +7,11 @@ data class RyoTrack(
     val album: String = "", val albumId: String = "", val art: String = "",
     val durationMs: Long = 0, val added: Long = 0, val trackNumber: Int = 0,
     val genre: String = "", val folder: String = "", val year: Int = 0,
-    val radio: Boolean = false, val original: String = "", val link: String = ""
+    val radio: Boolean = false, val original: String = "", val link: String = "",
+    val artistId: String = "", val video: Boolean = false, val videoId: String = ""
 ) {
-    val downloaded get() = (id.startsWith("audius:") || desktopCopyId != null) && uri.startsWith("content://")
-    val online get() = radio || id.startsWith("youtube:") || id.startsWith("audius:") && !downloaded
+    val downloaded get() = (youtubeId != null || id.startsWith("audius:") || desktopCopyId != null) && uri.startsWith("content://")
+    val online get() = radio || isDesktopPreview || (id.startsWith("youtube:") || id.startsWith("audius:")) && !downloaded
 }
 
 data class RyoPlaylist(val id: String, val name: String, val tracks: List<String>)

@@ -24,7 +24,9 @@ internal class YouTubeMusic {
             YouTubeSection.Home -> home()
             YouTubeSection.Collection -> {
                 require(collectionId.matches(query))
-                browse(query)
+                val result = browse(query)
+                if (query.startsWith("MPRE")) result.copy(songs = result.songs.map { it.copy(albumId = query) })
+                else result
             }
             YouTubeSection.Radio -> mix(query)
             else -> search(target,query)
@@ -36,19 +38,17 @@ internal class YouTubeMusic {
         return page
     }
 
+    suspend fun collection(id: String): List<RyoTrack> {
+        require(collectionId.matches(id) && !id.startsWith("UC"))
+        return allSongs(load(YouTubeSection.Collection,id)) { token ->
+            request("browse",JSONObject().put("continuation",token))
+        }
+    }
+
     private suspend fun home() = coroutineScope {
         val curated = async { optional { browse("FEmusic_home") } }
         val charts = optional { browse("FEmusic_charts") }
-        val lists = charts.shelves.flatMap { it.cards }.filter { it.id.startsWith("VL") }
-        val trending = lists.firstOrNull { it.title.startsWith("Trending") }
-            ?: lists.firstOrNull { it.title.startsWith("Daily Top") } ?: lists.firstOrNull()
-        val picks = trending?.let { optional { browse(it.id) } } ?: YouTubePage()
-        val feed = curated.await()
-        val shelves = feed.shelves.take(1) + charts.shelves + feed.shelves.drop(1)
-        val page = YouTubePage(picks.songs.ifEmpty { feed.songs },shelves,
-            if (picks.songs.isEmpty()) "Quick picks" else trending?.title.orEmpty())
-        if (page.empty) throw IOException("No music feed")
-        page
+        homeFeed(charts,curated.await()) { id -> optional { browse(id) } }
     }
 
     private suspend fun optional(fetch: suspend () -> YouTubePage) = try { fetch() }
@@ -66,18 +66,51 @@ internal class YouTubeMusic {
     private suspend fun search(section: YouTubeSection, value: String): YouTubePage {
         val filter = when (section) {
             YouTubeSection.All -> null
+            YouTubeSection.Videos -> "EgWKAQIQAWoKEAkQBRAKEAMQBA%3D%3D"
             YouTubeSection.Songs -> "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
             YouTubeSection.Albums -> "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D"
             YouTubeSection.Artists -> "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D"
             YouTubeSection.Playlists -> "EgeKAQQoAEABagoQAxAEEAoQCRAF"
             else -> error("Expected a search filter")
         }
-        return request("search",JSONObject().put("query",value).put("params",filter))
+        val result = request("search",JSONObject().put("query",value).put("params",filter))
+        if (section == YouTubeSection.All) {
+            val extra = if (result.songs.isNotEmpty() && result.songs.all { it.video })
+                optional { search(YouTubeSection.Songs,value) }.songs else emptyList()
+            return result.copy(songs = songFirst(result.songs,extra))
+        }
+        return if (section == YouTubeSection.Videos) YouTubePage(result.songs
+            .filter { it.durationMs in 1..1_800_000L }
+            .map { it.copy(video = true, videoId = it.youtubeId.orEmpty()) })
+        else result
     }
 
     private suspend fun request(path: String, body: JSONObject) = runInterruptible(Dispatchers.IO) {
         parseCatalog(musicRequest(path,body))
     }
+}
+
+internal fun songFirst(results: List<RyoTrack>, extra: List<RyoTrack>) =
+    (results + extra).sortedBy { it.video }.distinctBy { it.id }
+
+internal suspend fun homeFeed(charts: YouTubePage,feed: YouTubePage,
+                              browse: suspend (String) -> YouTubePage): YouTubePage {
+    val shelves = feed.shelves.take(1) + charts.shelves + feed.shelves.drop(1)
+    val lists = charts.shelves.flatMap { it.cards }.filter { it.id.startsWith("VL") }
+    val primary = lists.firstOrNull { it.title.startsWith("Daily Top") }
+        ?: lists.firstOrNull { it.title.startsWith("Trending") } ?: lists.firstOrNull()
+    val alternatives = feed.shelves.mapNotNull { shelf -> shelf.cards.firstOrNull { it.id.startsWith("VL") } }
+    val backups = (alternatives.take(2) + lists.filter { it != primary } +
+        shelves.flatMap { it.cards }.filter { it.id.startsWith("VL") || it.album })
+    val options = (listOfNotNull(primary) + backups).distinctBy { it.id }.take(4)
+    for (card in options) {
+        if (card != primary && (feed.songs.isNotEmpty() || charts.songs.isNotEmpty())) break
+        val songs = browse(card.id).songs
+        if (songs.isNotEmpty()) return YouTubePage(songs,shelves,card.title)
+    }
+    val page = YouTubePage(feed.songs.ifEmpty { charts.songs },shelves,"Quick picks")
+    if (page.empty) throw IOException("No music feed")
+    return page
 }
 
 private val linkLike = Regex("""(?i)(?:[a-z][a-z0-9+.-]*://|(?:^|\s)(?://|www\.|(?:[\w-]+\.)+[a-z]{2,}/|mailto:|data:))""")
@@ -112,4 +145,26 @@ internal fun sharedYouTubeLink(text: String): String? {
     val (section,id) = youtubeLink(text) ?: return null
     return if (section == YouTubeSection.Collection) "https://music.youtube.com/playlist?list=${id.removePrefix("VL")}"
         else "https://music.youtube.com/watch?v=$id"
+}
+
+internal suspend fun allSongs(first: YouTubePage, next: suspend (String) -> YouTubePage): List<RyoTrack> {
+    val songs = first.songs.toMutableList()
+    val seen = hashSetOf<String>()
+    var cursor = first.continuation
+    while (cursor != null) {
+        if (!seen.add(cursor) || seen.size > 100) throw IOException("Playlist did not finish")
+        val page = next(cursor)
+        if (page.empty && page.continuation == null) throw IOException("Playlist page unavailable")
+        songs.addAll(page.songs)
+        cursor = page.continuation
+    }
+    return songs.distinctBy { it.id }
+}
+
+internal fun playlistId(url: String): String? {
+    val parsed = runCatching { URI(url.trim().takeIf { it.length <= 2048 } ?: return null) }.getOrNull() ?: return null
+    val link = youtubeLink(url) ?: return null
+    if (link.first == YouTubeSection.Collection) return link.second
+    val list = parsed.rawQuery?.split('&')?.firstOrNull { it.startsWith("list=") }?.substringAfter('=') ?: return null
+    return "VL$list".takeIf { collectionId.matches(it) }
 }

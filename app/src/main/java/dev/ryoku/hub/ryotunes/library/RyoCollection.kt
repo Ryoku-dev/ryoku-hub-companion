@@ -11,6 +11,7 @@ import android.provider.OpenableColumns
 import dev.ryoku.hub.ui.RyoLibrary
 import dev.ryoku.hub.ui.RyoLine
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.ui.youtubeId
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,8 +21,9 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
     private val app = context.applicationContext
     private val resolver = app.contentResolver
     private val artwork = AlbumArt(app)
-    private val worker = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]) +
-        Dispatchers.IO.limitedParallelism(1))
+    private val serial = Dispatchers.IO.limitedParallelism(1)
+    private val worker = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]) + serial)
+    private val downloads by lazy { SongDownloads(app) }
     private val prefs by lazy { app.getSharedPreferences("ryotunes.library", Context.MODE_PRIVATE) }
     private val current = MutableStateFlow(RyoLibrary())
     val state = current.asStateFlow()
@@ -90,20 +92,60 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
         worker.launch {
             visible = active
             if (!active) poll?.cancel()
-            else if (current.value.downloading.isNotEmpty()) updateDownloads()
+            else {
+                if (current.value.downloading.isNotEmpty() || downloads.count > 0) updateDownloads()
+                if (downloads.count > 0) startDownloads()
+            }
         }
     }
 
-    fun download(track: RyoTrack) {
+    fun downloadAll(tracks: List<RyoTrack>) {
         worker.launch {
-            try { originals.start(track); updateDownloads() }
+            val existing = local.mapTo(current.value.downloading.keys.toMutableSet()) { it.id }
+            val fresh = downloadSelection(tracks,existing)
+            if (fresh.isEmpty()) return@launch
+            try {
+                downloads.enqueue(fresh)
+                updateDownloads()
+                if (downloads.count > 0) startDownloads()
+                for (track in fresh) if (track.youtubeId == null) originals.start(track)
+                updateDownloads()
+            } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { failure("Couldn’t start the download. Check available storage.") }
+        }
+    }
+
+    private fun startDownloads() {
+        try { app.startForegroundService(Intent(app,MusicDownloadService::class.java)) }
+        catch (_: RuntimeException) { failure("Reopen Hub to resume your downloads.") }
+    }
+
+    suspend fun processDownloads(notify: (String,Int) -> Unit) = withContext(serial) {
+        while (isActive) {
+            val track = downloads.first ?: break
+            if (local.none { it.id == track.id }) {
+                try {
+                    notify(track.title,downloads.count)
+                    downloads.save(track) { amount ->
+                        current.update { state ->
+                            if (track.id !in state.downloading) state
+                            else state.copy(downloading = state.downloading + (track.id to amount))
+                        }
+                    }
+                } catch (cancelled: CancellationException) { ensureActive() }
+                catch (_: Exception) { failure("Couldn’t save ${track.title}. Check your connection or storage.") }
+            }
+            if (downloads.first === track) downloads.remove(track.id)
+            updateDownloads()
         }
     }
 
     fun cancelDownload(track: RyoTrack) {
         worker.launch {
-            try { originals.cancel(track); updateDownloads() }
+            try {
+                if (track.youtubeId != null) downloads.remove(track.id) else originals.cancel(track)
+                updateDownloads()
+            }
             catch (_: Exception) { failure("Check the download in Android’s Downloads app.") }
         }
     }
@@ -115,9 +157,15 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
             Copies()
         }
         val desktop = try { DesktopCopies(app).read() } catch (_: SecurityException) { Copies() }
-        local = if (copies.files.isEmpty() && desktop.files.isEmpty()) device else
-            desktop.files + copies.files + device.filterNot { it.id in copies.mediaIds || it.id in desktop.mediaIds }
-        current.update { records.publish(it.copy(downloading = copies.progress,pending = copies.pending), local) }
+        val saved = try { downloads.files.read() } catch (_: SecurityException) { Copies() }
+        val files = desktop.files + saved.files + copies.files
+        val indexed = copies.mediaIds + desktop.mediaIds + saved.mediaIds
+        local = if (files.isEmpty()) device else files + device.filterNot { it.id in indexed }
+        val queued = downloads.tracks
+        current.update { state ->
+            val progress = queued.associate { it.id to (state.downloading[it.id] ?: -1) }
+            records.publish(state.copy(downloading = copies.progress + progress, pending = copies.pending + queued),local)
+        }
         if (copies.failed) failure("Couldn’t save the original. Check the connection and available storage.")
         if (visible && copies.progress.isNotEmpty()) poll = worker.launch {
             delay(1400)

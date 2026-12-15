@@ -52,6 +52,19 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
             tab = MusicTab.Search
         }
     }
+    LaunchedEffect(a.sheets.destination) {
+        val target = a.sheets.destination ?: return@LaunchedEffect
+        if (target.local != null) {
+            tab = MusicTab.Library
+            shelf = target.local
+            key = target.query
+            a.sheets.destination = null
+        } else {
+            shelf = null
+            key = null
+            tab = MusicTab.Search
+        }
+    }
     val state = rememberSaveableStateHolder()
     val open: OpenShelf = { section, item -> key = item; shelf = section }
     fun back() {
@@ -74,7 +87,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
                         when (page) {
                             MusicTab.Listen, MusicTab.Search -> YouTubeBrowser(a,data,index,active,
                                 page == MusicTab.Search,open) { tab = MusicTab.Search }
-                            MusicTab.Library -> Library(index,a,open)
+                            MusicTab.Library -> Library(index,a,data,active,open)
                             MusicTab.Downloads -> SongList(RyoShelf.Downloads,null,null,index.songs(RyoShelf.Downloads),
                                 data,a,active,null)
                         }
@@ -117,17 +130,12 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
         val compact = maxWidth < 380.dp
         Row(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp,vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
-            IconButton(a::connectDevices) {
-                BadgedBox(badge = { if (offers > 0) Badge { Text(offers.toString()) } }) {
-                    Icon(icons.SpeakerGroup,"Connect devices")
-                }
-            }
-            if (!compact) IconButton(more) { Icon(icons.Radio,"Live radio",Modifier.size(25.dp)) }
             Box {
-                Glyph(if (compact) icons.MoreVert else icons.Add,if (compact) "Music options" else "Add music") { menu = true }
+                Glyph(icons.Add,"Add music") { menu = true }
                 DropdownMenu(menu,{ menu = false },shape = form.panel) {
                     fun pick(action: () -> Unit) { menu = false; action() }
+                    DropdownMenuItem({ Text("Add playlist by link") },{ pick { a.sheets.importing = true } },
+                        leadingIcon = { Icon(icons.Link,null) })
                     if (compact) DropdownMenuItem({ Text("Live radio") },{ pick(more) },
                         leadingIcon = { Icon(icons.Radio,null) })
                     DropdownMenuItem({ Text("Search library") },{ pick(search) },
@@ -139,14 +147,22 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
                     DropdownMenuItem({ Text("Refresh library") },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
                 }
             }
+            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
+            IconButton(a::connectDevices) {
+                BadgedBox(badge = { if (offers > 0) Badge { Text(offers.toString()) } }) {
+                    Icon(icons.SpeakerGroup,"Connect devices")
+                }
+            }
+            if (!compact) IconButton(more) { Icon(icons.Radio,"Live radio",Modifier.size(25.dp)) }
         }
     }
 }
 
 @Composable
-private fun Library(index: RyoIndex,a: RyoSession,open: OpenShelf) {
+private fun Library(index: RyoIndex,a: RyoSession,data: RyoLibrary,active: String?,open: OpenShelf) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(18.dp,12.dp,18.dp,26.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item("desktop") { DesktopLibrarySection(a,data,active) }
         item {
             @Composable fun Entry(shelf: RyoShelf, icon: ImageVector) {
                 val n = index.groups(shelf)?.size ?: index.songs(shelf).size

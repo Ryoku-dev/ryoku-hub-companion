@@ -11,64 +11,95 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Task
 import dev.ryoku.hub.HubModel
 import dev.ryoku.hub.library.musicPath
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 internal class PhoneYouTubeAccount(
     private val activity: ComponentActivity, private val hub: HubModel
 ) : YouTubeAccount {
     private val client by lazy { Identity.getAuthorizationClient(activity) }
+    private val play by lazy { GoogleApiAvailability.getInstance() }
     private val prefs by lazy { activity.getSharedPreferences("youtube-access",0) }
     private var access: String? = null
     override var signedIn by mutableStateOf(false)
         private set
     override var authorizing by mutableStateOf(false)
         private set
+    override var google by mutableStateOf(GoogleAccess.Available)
+        private set
     override var message by mutableStateOf<String?>(null)
         private set
     override val desktop get() = hub.state.selected?.takeIf { hub.state.desktop?.music == true }
+
     private val consent = activity.registerForActivityResult(StartIntentSenderForResult()) { result ->
         val data = result.data
-        if (result.resultCode != Activity.RESULT_OK || data == null) {
-            authorizing = false
+        authorizing = false
+        if (data == null) {
+            if (result.resultCode != Activity.RESULT_CANCELED) message = "Google didn’t return an account. Try again."
             return@registerForActivityResult
         }
         try {
             accept(client.getAuthorizationResultFromIntent(data))
-        } catch (error: ApiException) { failed(error) }
+        } catch (error: Exception) { failed(error) }
+    }
+
+    private fun available(): Boolean {
+        val status = play.isGooglePlayServicesAvailable(activity)
+        google = when (status) {
+            ConnectionResult.SUCCESS -> GoogleAccess.Available
+            ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED,ConnectionResult.SERVICE_DISABLED -> GoogleAccess.UpdateRequired
+            else -> GoogleAccess.Missing
+        }
+        message = when (google) {
+            GoogleAccess.Missing -> "Google sign-in needs Google Play services on this phone."
+            GoogleAccess.UpdateRequired -> "Enable or update Google Play services to sign in."
+            else -> null
+        }
+        return google == GoogleAccess.Available
     }
 
     override fun restore() {
-        if (prefs.getBoolean("linked",false) && !signedIn) authorize(false)
+        if (!authorizing && !signedIn && available() && prefs.getBoolean("linked",false)) authorize(false)
     }
 
-    override fun signIn() = authorize(true)
+    override fun signIn() {
+        if (authorizing) return
+        if (available()) authorize(true)
+        else if (google == GoogleAccess.UpdateRequired) {
+            authorizing = true
+            play.makeGooglePlayServicesAvailable(activity).addOnCompleteListener {
+                authorizing = false
+                if (it.isSuccessful && available()) authorize(true)
+            }
+        }
+    }
+
+    private fun request(chooseAccount: Boolean) = AuthorizationRequest.builder()
+        .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/youtube.readonly")))
+        .setOptOutIncludingGrantedScopes(true)
+        .apply { if (chooseAccount) setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT) }
+        .build()
 
     private fun authorize(interactive: Boolean) {
-        if (authorizing) return
-        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) != ConnectionResult.SUCCESS) {
-            message = "Google Play services are needed on this phone. You can still use your desktop library."
-            return
-        }
         authorizing = true
-        message = null
-        val builder = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/youtube.readonly")))
-            .setOptOutIncludingGrantedScopes(true)
-        if (interactive) builder.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
-        client.authorize(builder.build()).addOnSuccessListener { result ->
-            if (activity.isDestroyed || activity.isFinishing) return@addOnSuccessListener
-            val pending = result.pendingIntent
-            when {
-                !result.hasResolution() -> accept(result)
-                !interactive || pending == null -> authorizing = false
-                else -> try {
-                    consent.launch(IntentSenderRequest.Builder(pending).build())
-                } catch (error: RuntimeException) { failed(error) }
-            }
-        }.addOnFailureListener(::failed)
+        try {
+            client.authorize(request(interactive)).addOnSuccessListener { result ->
+                if (activity.isDestroyed || activity.isFinishing) return@addOnSuccessListener
+                val pending = result.pendingIntent
+                when {
+                    !result.hasResolution() -> accept(result)
+                    !interactive || pending == null -> authorizing = false
+                    else -> try {
+                        consent.launch(IntentSenderRequest.Builder(pending).build())
+                    } catch (error: RuntimeException) { failed(error) }
+                }
+            }.addOnFailureListener(::failed).addOnCanceledListener { authorizing = false }
+        } catch (error: RuntimeException) { failed(error) }
     }
 
     private fun accept(result: AuthorizationResult) {
@@ -88,11 +119,16 @@ internal class PhoneYouTubeAccount(
         authorizing = false
         message = when ((error as? ApiException)?.statusCode) {
             CommonStatusCodes.CANCELED -> null
-            CommonStatusCodes.DEVELOPER_ERROR -> "This build isn’t registered for Google sign-in yet."
+            CommonStatusCodes.DEVELOPER_ERROR -> {
+                google = GoogleAccess.Unregistered
+                "Google sign-in isn’t registered for this build."
+            }
             CommonStatusCodes.NETWORK_ERROR -> "Check your connection and try again."
             else -> "Google couldn’t sign you in. Try again or use your desktop library."
         }
     }
+
+    private fun clear(token: String) = client.clearToken(ClearTokenRequest.builder().setToken(token).build())
 
     override fun signOut() {
         val previous = access
@@ -100,7 +136,7 @@ internal class PhoneYouTubeAccount(
         signedIn = false
         message = null
         prefs.edit().remove("linked").apply()
-        if (previous != null) client.clearToken(ClearTokenRequest.builder().setToken(previous).build())
+        if (previous != null) clear(previous)
     }
 
     override suspend fun library(computer: Computer?, shelf: Shelf, playlist: String?, cursor: String?): YouTubeLibrary {
@@ -111,9 +147,11 @@ internal class PhoneYouTubeAccount(
                 desktopLibrary(json(musicPath(shelf,playlist,offset)),offset)
             }
         }
-        val token = checkNotNull(access)
+        var token = checkNotNull(access)
         try {
-            return runInterruptible(Dispatchers.IO) { youtubeLibrary(token,shelf,playlist,cursor) }
+            return authorizedLibrary(token,{ renew(it)?.also { next -> token = next } }) { value ->
+                runInterruptible(Dispatchers.IO) { youtubeLibrary(value,shelf,playlist,cursor) }
+            }
         } catch (error: YouTubeAccessExpired) {
             if (token == access) {
                 signOut()
@@ -122,4 +160,19 @@ internal class PhoneYouTubeAccount(
             throw error
         }
     }
+
+    private suspend fun renew(token: String): String? {
+        if (token != access) return null
+        clear(token).resultOrThrow()
+        if (token != access) return null
+        val result = client.authorize(request(false)).resultOrThrow()
+        if (token != access || result.hasResolution()) return null
+        return result.accessToken?.takeIf { it.isNotBlank() }?.also { access = it }
+    }
+}
+
+private suspend fun <T> Task<T>.resultOrThrow(): T = suspendCancellableCoroutine { continuation ->
+    addOnSuccessListener { continuation.resume(it) }
+    addOnFailureListener { continuation.resumeWithException(it) }
+    addOnCanceledListener { continuation.resumeWithException(java.io.IOException("Sign-in canceled")) }
 }

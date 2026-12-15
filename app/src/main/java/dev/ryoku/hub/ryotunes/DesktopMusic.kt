@@ -4,6 +4,9 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.viewModelScope
 import dev.ryoku.hub.HubModel
 import dev.ryoku.hub.link.LinkException
+import dev.ryoku.hub.library.library
+import dev.ryoku.hub.library.musicPath
+import dev.ryoku.hub.library.playback
 import dev.ryoku.hub.ryotunes.library.DesktopCopies
 import dev.ryoku.hub.ryotunes.library.desktopPage
 import dev.ryoku.hub.ui.*
@@ -16,6 +19,22 @@ internal fun RyoTrack.handoffBody(positionMs: Long): JSONObject = JSONObject().a
     else put("copyId",requireNotNull(desktopCopyId))
     put("positionMs",positionMs.coerceIn(0,100_000_000_000L))
 }
+
+internal fun JSONObject.syncedShelf(offset: Int): DesktopShelf {
+    val rows = library()
+    val items = rows.mapIndexed { index, entry ->
+        val id = getJSONArray("items").getJSONObject(index).optString("youtubeId")
+        val song = if (!entry.playlist && dev.ryoku.hub.ryotunes.youtube.video.matches(id)) {
+            val link = "https://music.youtube.com/watch?v=$id"
+            RyoTrack("youtube:$id",link,entry.title,entry.artist,art = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                durationMs = entry.durationMs,link = link)
+        } else null
+        DesktopSong(entry,song)
+    }
+    return DesktopShelf(items,if (optBoolean("more") && rows.isNotEmpty()) offset + rows.size else null)
+}
+
+internal fun RyoLibrary.hasSavedCopy(id: String) = tracks.any { it.id == id && it.downloaded }
 
 internal class DesktopMusic(
     private val hub: HubModel,
@@ -39,12 +58,27 @@ internal class DesktopMusic(
         return hub.client.onDesktop(peer) { json("music/downloads?offset=$offset").desktopPage(offset) }
     }
 
+    override suspend fun shelf(computer: Computer, kind: Shelf, playlist: String?, offset: Int): DesktopShelf {
+        val peer = hub.peer?.takeIf { it.id == computer.id } ?: throw LinkException("Reconnect to this desktop.")
+        return hub.client.onDesktop(peer) { json(musicPath(kind,playlist,offset)).syncedShelf(offset) }
+    }
+
+    override fun playOnDesktop(computer: Computer, entry: MusicItem) {
+        val peer = hub.peer?.takeIf { it.id == computer.id } ?: return
+        scope.launch {
+            try {
+                hub.client.onDesktop(peer) { playback(MusicEvent.Choose(entry)) }
+                sheets.message = "Playing on ${peer.name}"
+            } catch (e: LinkException) { sheets.message = e.message }
+        }
+    }
+
     override fun progress(id: String) = progress[id]
 
     override fun save(computer: Computer, item: DesktopDownload) {
         val peer = hub.peer?.takeIf { it.id == computer.id } ?: return
         val id = item.track.id
-        if (id in progress || app.collection.state.value.tracks.any { it.id == id }) return
+        if (id in progress || app.collection.state.value.hasSavedCopy(id)) return
         progress[id] = 0
         scope.launch {
             try {

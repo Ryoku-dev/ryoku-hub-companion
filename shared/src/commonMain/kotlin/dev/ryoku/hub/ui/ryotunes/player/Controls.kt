@@ -31,9 +31,27 @@ internal fun PlayerTitle(track: RyoTrack, liked: Boolean, actions: RyoActions, c
     val material = form.style == Design.Material
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = if (compact) type.titleLarge else type.headlineSmall,
+            val link = track.youtubeUrl
+            val related = if (link != null && actions is RyoSession) Modifier
+                .clickable(onClickLabel = "Show related songs") {
+                    actions.sheets.sharedLink = link
+                    actions.closePlayer()
+                } else Modifier
+            Text(track.title, related,style = if (compact) type.titleLarge else type.headlineSmall,
                 fontWeight = FontWeight.Bold, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
-            Text(track.byline(), color = colors.onSurfaceVariant, style = type.bodyLarge,
+            if (actions is RyoSession && !track.radio && (track.artist.isNotBlank() || track.album.isNotBlank())) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically) {
+                    if (track.artist.isNotBlank()) Text(track.artist,Modifier.clip(form.action)
+                        .clickable(onClickLabel = "View artist") { actions.browseArtist(track) }
+                        .padding(vertical = 8.dp),color = colors.primary, style = type.bodyLarge)
+                    if (track.album.isNotBlank()) {
+                        if (track.artist.isNotBlank()) Text("  ·  ",color = colors.onSurfaceVariant)
+                        Text(track.album,Modifier.clip(form.action)
+                            .clickable(onClickLabel = "View album") { actions.browseAlbum(track) }
+                            .padding(vertical = 8.dp), color = colors.onSurfaceVariant,style = type.bodyLarge)
+                    }
+                }
+            } else Text(track.byline(), color = colors.onSurfaceVariant, style = type.bodyLarge,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconToggleButton(liked, { actions.like(track) }) {

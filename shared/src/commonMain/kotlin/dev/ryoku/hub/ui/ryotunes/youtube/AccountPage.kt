@@ -18,7 +18,8 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
     val account = a.youtubeAccount
     LaunchedEffect(account) { account.restore() }
     val desktop = account.desktop
-    var computer by remember(desktop) { mutableStateOf<Computer?>(null) }
+    val useDesktop = !account.signedIn && account.google in listOf(GoogleAccess.Missing,GoogleAccess.Unregistered)
+    var computer by remember(desktop,useDesktop) { mutableStateOf(desktop.takeIf { useDesktop }) }
     var playlist by remember(computer,account.signedIn) { mutableStateOf<YouTubeCard?>(null) }
     var shelf by remember(computer,account.signedIn) { mutableStateOf(Shelf.Liked) }
     fun back() {
@@ -40,10 +41,14 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
                 Text("Your YouTube library",style = type.headlineMedium)
                 Text("Listen to your likes and playlists on this phone. RyoTunes only requests read access.",
                     style = type.bodyLarge,color = colors.onSurfaceVariant)
-                Button(account::signIn,Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                if (account.google != GoogleAccess.Missing) Button(account::signIn,Modifier.fillMaxWidth().heightIn(min = 50.dp),
                     enabled = !account.authorizing,shape = form.action) {
                     if (account.authorizing) CircularProgressIndicator(Modifier.size(20.dp),strokeWidth = 2.dp)
-                    else Text("Sign in to YouTube")
+                    else Text(when (account.google) {
+                        GoogleAccess.UpdateRequired -> "Update Google Play services"
+                        GoogleAccess.Unregistered -> "Retry Google sign-in"
+                        else -> "Sign in to YouTube"
+                    })
                 }
                 account.message?.let { Text(it,style = type.bodyMedium,color = colors.onSurfaceVariant) }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -59,6 +64,10 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
                 }
             }
             return@Column
+        }
+        if (playlist == null && computer != null && useDesktop) {
+            Text("Using your desktop’s YouTube library. " + account.message.orEmpty(),
+                Modifier.padding(horizontal = 18.dp,vertical = 6.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
         if (playlist == null) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -96,7 +105,7 @@ private fun LibraryRows(a: RyoSession,data: RyoLibrary,active: String?,computer:
                 (page.songs + next.songs).distinctBy { it.id },
                 (page.playlists + next.playlists).distinctBy { it.id },next.next)
         } catch (e: CancellationException) { throw e }
-        catch (_: YouTubeLibraryDenied) { error = "YouTube hasn’t granted access to this library. Check your account permissions." }
+        catch (e: YouTubeLibraryDenied) { error = e.reason }
         catch (_: Exception) { error = if (computer != null) "Check that RyoTunes is running on your desktop."
             else "Couldn’t load your YouTube library." }
         loading = false
@@ -104,7 +113,11 @@ private fun LibraryRows(a: RyoSession,data: RyoLibrary,active: String?,computer:
     val state = key(key) { rememberLazyListState() }
     LazyColumn(Modifier.fillMaxSize(),state = state,contentPadding = PaddingValues(bottom = 18.dp)) {
         if (page != null) {
-            if (playlist != null && page.songs.isNotEmpty()) item { CollectionHeader(playlist,page.songs,a) }
+            if (playlist != null && page.songs.isNotEmpty()) item {
+                CollectionHeader(playlist,page.songs,a,loadAll = {
+                    page.allSongs { next -> a.youtubeAccount.library(computer,shelf,playlist.id,next) }
+                })
+            }
             itemsIndexed(page.songs,key = { i,s -> "$i-" + s.id }) { i,s ->
                 SongRow(s,data,a,active) { a.listen(page.songs,i) }
             }

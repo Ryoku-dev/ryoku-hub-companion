@@ -28,6 +28,8 @@ class YouTubeTest {
         val song = parseCatalog(JSONObject(response)).songs.single()
         assertEquals(id,song.youtubeId)
         assertEquals("Hana",song.artist)
+        assertEquals("UC1234",song.artistId)
+        assertEquals("MPRE123",song.albumId)
         assertEquals("Morning",song.album)
         assertEquals(3724000L,song.durationMs)
         assertTrue(song.online && song.playable())

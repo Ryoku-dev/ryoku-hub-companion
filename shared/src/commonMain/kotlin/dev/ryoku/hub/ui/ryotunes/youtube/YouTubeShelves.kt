@@ -25,7 +25,7 @@ internal fun ChartPager(page: YouTubePage,a: RyoSession,active: String?,featured
         val tint by animateColorAsState(ryoAccent(art))
         Box(Modifier.fillMaxWidth().heightIn(min = 194.dp).clip(form.shape(form.dialog))
             .background(lerp(Ink,tint,.34f)).combinedClickable(onLongClick = { a.options(song) },onClick = {
-                if (active == song.id) a.showPlayer() else a.listen(songs,i)
+                if (active == song.id) a.toggle() else a.listen(songs,i)
             })) {
             if (art != null) Image(art,null,Modifier.matchParentSize(),contentScale = ContentScale.Crop)
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
@@ -83,13 +83,17 @@ internal fun ResultRow(card: YouTubeCard,a: RyoSession,enter: (YouTubeCard) -> U
 }
 
 @Composable
-internal fun CollectionHeader(card: YouTubeCard,songs: List<RyoTrack>,a: RyoSession) {
+internal fun CollectionHeader(card: YouTubeCard,songs: List<RyoTrack>,a: RyoSession,
+    loadAll: (suspend () -> List<RyoTrack>)? = null) {
     Column(Modifier.padding(horizontal = 18.dp,vertical = 10.dp),verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Cover(card,a,Modifier.size(108.dp))
             Column(Modifier.weight(1f)) {
                 Text(card.title,style = type.headlineSmall,maxLines = 3,overflow = TextOverflow.Ellipsis)
-                Text(card.subtitle,style = type.bodyMedium,color = colors.onSurfaceVariant,maxLines = 2,overflow = TextOverflow.Ellipsis)
+                if (card.subtitle.isNotBlank()) Text(card.subtitle,style = type.bodyMedium,color = colors.onSurfaceVariant,maxLines = 2,overflow = TextOverflow.Ellipsis)
+            }
+            if (!card.artist && songs.isNotEmpty()) IconButton({ a.shareList(card.title,songs) }) {
+                Icon(icons.Share,"Share songs")
             }
         }
         if (songs.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically,
@@ -99,8 +103,9 @@ internal fun CollectionHeader(card: YouTubeCard,songs: List<RyoTrack>,a: RyoSess
                 Text(if (card.artist) "Top songs" else "Play",Modifier.padding(start = 5.dp))
             }
             IconButton({ a.listen(songs,mixed = true) }) { Icon(icons.Shuffle,"Shuffle") }
+            if (!card.artist) DownloadButton(a,songs,loadAll)
             IconButton({ a.sheets.adding = songs }) { Icon(icons.LibraryAdd,"Add to playlist") }
-            IconButton({ a.shareList(card.title,songs) }) { Icon(icons.Share,"Share songs") }
+            if (card.artist) IconButton({ a.shareList(card.title,songs) }) { Icon(icons.Share,"Share songs") }
         }
     }
 }

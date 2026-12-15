@@ -51,4 +51,41 @@ class DesktopMusicTest {
         assertEquals(7150L,track.positionMs)
         assertTrue(offers("../playlist").isEmpty())
     }
+
+    @Test fun previewRequiresThePairedComputerAndExactCopyReference() {
+        val pc = "ef19".repeat(8)
+        val track = RyoTrack("ryoku:$key","ryoku-preview://$pc/$key","Song","Band")
+        assertTrue(track.playable())
+        assertTrue(track.isDesktopPreview)
+        assertFalse(track.copy(id = "ryoku:$pc").playable())
+        assertFalse(track.copy(id = "youtube:abc123_DEF-").playable())
+        for (bad in listOf("https://pc/$key","ryoku-preview://pc/$key","ryoku-preview://$pc/../$key",
+            "ryoku-preview://$pc/$key?token=bad","ryoku-preview://$pc/$key#fragment")) {
+            assertFalse(bad,track.copy(uri = bad).playable())
+        }
+    }
+
+    @Test fun libraryKeepsDesktopOnlyEntriesAndPaginatesUsingAllRows() {
+        val shelf = JSONObject("""{"items":[
+            {"kind":"track","id":"a","title":"Local","youtubeId":"LOCAL:music"},
+            {"kind":"track","id":"b","title":"Shared","artist":"Artist","youtubeId":"q0fxW7hK38s"},
+            {"kind":"playlist","id":"c","title":"Mix","youtubeId":"q0fxW7hK38s"}
+        ],"more":true}""").syncedShelf(35)
+        assertEquals(38,shelf.next)
+        assertNull(shelf.items[0].playable)
+        assertEquals("q0fxW7hK38s",shelf.items[1].playable?.youtubeId)
+        assertTrue(shelf.items[1].playable!!.playable())
+        assertTrue(shelf.items[2].entry.playlist)
+        assertNull(shelf.items[2].playable)
+    }
+
+    @Test fun playingADesktopPreviewDoesNotDisableItsDownloadButton() {
+        val track = RyoTrack("ryoku:$key","ryoku-preview://$key/$key","Song","Band")
+        val history = dev.ryoku.hub.ryotunes.library.LibraryRecords().played(track.id).remember(listOf(track))
+        val before = history.publish(RyoLibrary(),emptyList())
+        assertEquals(track,before.tracks.single())
+        assertFalse(before.hasSavedCopy(track.id))
+        val saved = track.copy(uri = "content://media/external/audio/media/10")
+        assertTrue(history.publish(before,listOf(saved)).hasSavedCopy(track.id))
+    }
 }

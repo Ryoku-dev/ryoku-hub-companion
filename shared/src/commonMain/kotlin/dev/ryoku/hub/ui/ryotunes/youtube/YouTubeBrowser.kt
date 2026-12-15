@@ -43,9 +43,20 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
     }
     var error by remember(section,query,retry) { mutableStateOf<Exception?>(null) }
     val focus = LocalFocusManager.current
+    if (searching) LaunchedEffect(a.sheets.destination) {
+        val target = a.sheets.destination ?: return@LaunchedEffect
+        if (target.local != null) return@LaunchedEffect
+        focus.clearFocus()
+        shared = null
+        category = target.section
+        text = target.query
+        history = listOfNotNull(target.card)
+        a.sheets.destination = null
+    }
     if (searching) LaunchedEffect(a.sheets.sharedLink) {
         val link = a.sheets.sharedLink ?: return@LaunchedEffect
         focus.clearFocus()
+        history = emptyList()
         shared = link
         a.sheets.sharedLink = null
     }
@@ -91,7 +102,7 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp,vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (item in listOf(YouTubeSection.All,YouTubeSection.Artists,YouTubeSection.Songs,YouTubeSection.Albums,YouTubeSection.Playlists)) {
+                    for (item in listOf(YouTubeSection.All,YouTubeSection.Artists,YouTubeSection.Songs,YouTubeSection.Videos,YouTubeSection.Albums,YouTubeSection.Playlists)) {
                         FilterChip(category == item,{ category = item; focus.clearFocus() },
                             label = { Text(item.name) },shape = form.action)
                     }
@@ -110,6 +121,7 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
             return@Column
         }
         val current = page
+        val dial = if (home) rememberDial(index,current?.songs.orEmpty(),a) else emptyList()
         val stateKey = if (collection == null) "root" else "collection-${history.size}"
         scroll.SaveableStateProvider(stateKey) {
             val position = key(section,query) { rememberLazyListState() }
@@ -125,7 +137,14 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                         IconButton(search) { Icon(icons.Search,"Search YouTube Music") }
                     }
                 }
-                if (collection != null) item("cover") { CollectionHeader(collection,current?.songs.orEmpty(),a) }
+                if (collection != null) item("cover") {
+                    val loader: (suspend () -> List<RyoTrack>)? = if (current?.continuation != null && !collection.artist)
+                        suspend { a.youtubeCollection(collection.id) } else null
+                    CollectionHeader(collection,current?.songs.orEmpty(),a,loader)
+                }
+                if (home && (dial.isNotEmpty() || current?.songs?.isNotEmpty() == true)) {
+                    item("dial") { QuickDial(dial,a,active) }
+                }
                 when {
                     error is InvalidYouTubeLink -> item("invalid") {
                         Text("Paste a YouTube song or playlist link, or search by name.",
@@ -147,7 +166,10 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                         Text(if (collection == null) "No matches. Try a different search." else "No tracks available.",
                             Modifier.padding(18.dp),color = colors.onSurfaceVariant)
                     }
-                    home && current.songs.isNotEmpty() -> item("charts") { ChartPager(current,a,active) }
+                    home && current.songs.isNotEmpty() -> item("charts") {
+                        Spacer(Modifier.height(18.dp))
+                        ChartPager(current,a,active)
+                    }
                 }
                 if (home && index.recent.isNotEmpty()) item("recent") {
                     ShelfTitle(RyoShelf.Recent) { open(RyoShelf.Recent,null) }
@@ -157,7 +179,12 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                     val featured = shared != null && collection == null && current.songs.isNotEmpty()
                     if (featured) item("shared") {
                         ChartPager(current,a,active,featured = true)
-                        if (current.songs.size > 1) MusicHeading(if (query.contains("/playlist?")) "Playlist" else "Song radio")
+                        val playlist = a.playlistId(query)
+                        if (playlist != null) Row(Modifier.fillMaxWidth().padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { MusicHeading(current.heading.ifBlank { "Playlist" }) }
+                            DownloadButton(a,current.songs) { a.youtubeCollection(playlist) }
+                        } else if (current.songs.size > 1) MusicHeading("Song radio")
                     }
                     current.top?.let { card ->
                         item("top") {
@@ -172,6 +199,24 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                         val start = if (featured) 1 else 0
                         items(current.songs.size - start,key = { i -> current.songs[i + start].id }) { i ->
                             SongRow(current.songs[i + start],data,a,active) { a.listen(current.songs,i + start) }
+                        }
+                    }
+                    if (current.continuation != null && collection != null && !collection.artist) item("complete") {
+                        var loadingAll by remember { mutableStateOf(false) }
+                        val scope = rememberCoroutineScope()
+                        TextButton({
+                            loadingAll = true
+                            scope.launch {
+                                try {
+                                    val all = a.youtubeCollection(collection.id)
+                                    ensureActive()
+                                    page = current.copy(songs = all,continuation = null)
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { a.sheets.message = "Couldn’t load more songs." }
+                                finally { loadingAll = false }
+                            }
+                        },enabled = !loadingAll,modifier = Modifier.fillMaxWidth()) {
+                            Text(if (loadingAll) "Loading…" else "Show all songs")
                         }
                     }
                     current.shelves.forEachIndexed { i,shelf ->

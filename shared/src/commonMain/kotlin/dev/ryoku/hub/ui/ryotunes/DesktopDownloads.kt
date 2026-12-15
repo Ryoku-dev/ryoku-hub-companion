@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 private val copyId = Regex("[a-f0-9]{32}")
 val RyoTrack.desktopCopyId: String? get() = id.takeIf { it.startsWith("ryoku:") }
     ?.removePrefix("ryoku:")?.takeIf(copyId::matches)
+val RyoTrack.isDesktopPreview get() = uri.startsWith("ryoku-preview:")
 val RyoTrack.canContinue get() = youtubeId != null || desktopCopyId != null
 
 data class DesktopDownload(val track: RyoTrack, val bytes: Long)
@@ -21,6 +22,8 @@ data class DownloadPage(val items: List<DesktopDownload>, val next: Int?)
 interface DesktopLibrary {
     val computer: Computer?
     val unavailable: String?
+    suspend fun shelf(computer: Computer, kind: Shelf, playlist: String?, offset: Int): DesktopShelf
+    fun playOnDesktop(computer: Computer, entry: MusicItem)
     suspend fun page(computer: Computer, offset: Int): DownloadPage
     fun save(computer: Computer, item: DesktopDownload)
     fun progress(id: String): Int?
@@ -79,9 +82,14 @@ internal fun desktopDownloads(a: RyoSession, local: List<RyoTrack>, query: Strin
             val percent = library.progress(entry.track.id)
             val save = { library.save(pc,entry) }
             val detail = listOf(entry.track.artist,fileSize(entry.bytes)).filter(String::isNotBlank).joinToString(" · ")
-            Item(icons.Cloud,entry.track.title,detail,if (percent == null) save else null) {
+            Item(icons.PlayCircle,entry.track.title,detail, {
+                val queue = remaining.map { item ->
+                    item.track.copy(uri = "ryoku-preview://${pc.id}/${item.track.desktopCopyId}")
+                }
+                a.play(queue,remaining.indexOf(entry),false)
+            }) {
                 if (percent != null) Text("$percent%",style = type.labelLarge,color = colors.primary)
-                else FilledTonalIconButton(save) { Icon(icons.Download,"Save ${entry.track.title} on this phone") }
+                else FilledTonalIconButton(save) { Icon(icons.CloudDownload,"Save ${entry.track.title} on this phone") }
             }
         }
         page.next?.let { next ->

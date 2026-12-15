@@ -15,9 +15,11 @@ import androidx.media3.common.util.UnstableApi
 import dev.ryoku.hub.ryotunes.youtube.SongDataSource
 import dev.ryoku.hub.ryotunes.youtube.SongUnavailable
 import dev.ryoku.hub.ui.youtubeId
+import dev.ryoku.hub.ui.isDesktopPreview
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -82,8 +84,11 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
 
     private val youtube by lazy { ProgressiveMediaSource.Factory { SongDataSource() } }
 
+    private val previews by lazy { ProgressiveMediaSource.Factory { DesktopAudio(this) } }
+
     private fun RyoTrack.source() = when {
-        youtubeId != null -> youtube.createMediaSource(item())
+        isDesktopPreview -> previews.createMediaSource(item())
+        youtubeId != null && !downloaded -> youtube.createMediaSource(item())
         online -> remote.createMediaSource(item())
         else -> local.createMediaSource(item())
     }
@@ -145,6 +150,10 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         engine?.let { return it }
         val attributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         val player = ExoPlayer.Builder(this, Waveform(levels).renderers(this))
+            .setLoadControl(DefaultLoadControl.Builder()
+                .setBufferDurationsMsForStreaming(15_000,50_000,800,1500)
+                .setBackBuffer(30_000,false)
+                .build())
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -221,6 +230,11 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     override fun play(tracks: List<RyoTrack>, index: Int, shuffle: Boolean) {
         if (!validate(tracks) || index !in tracks.indices) return
         val player = player(restore = false)
+        if (!shuffle && queue.order == null && player.mediaItemCount == tracks.size && queue.tracks == tracks) {
+            player.seekToDefaultPosition(index)
+            start(player)
+            return
+        }
         val list = PlayQueue(tracks.toList())
         queue = if (shuffle) list.shuffled() else list
         load(player, if (shuffle) 0 else index, 0)

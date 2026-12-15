@@ -20,10 +20,15 @@ internal fun ryoTime(ms: Long): String {
 }
 
 @Composable
-internal fun rememberRyoArt(track: RyoTrack, actions: RyoActions, large: Boolean = false): ImageBitmap? =
-    key(track.id, track.art, large) {
-        produceState<ImageBitmap?>(null) { value = actions.artwork(track, if (large) 1024 else 320) }.value
+internal fun rememberRyoArt(track: RyoTrack, actions: RyoActions, large: Boolean = false): ImageBitmap? {
+    val cover = (actions as? RyoSession)?.sheets?.credits?.get(track.id)?.art ?: track.art
+    return key(track.id, large) {
+        produceState<ImageBitmap?>(null,cover,track.uri) {
+            val art = actions.artwork(track.copy(art = cover), if (large) 1024 else 320)
+            if (art != null) value = art
+        }.value
     }
+}
 
 @Composable
 internal fun ryoAccent(image: ImageBitmap?): Color {

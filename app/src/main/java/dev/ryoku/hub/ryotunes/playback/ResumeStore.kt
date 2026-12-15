@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import dev.ryoku.hub.ryotunes.library.Originals
+import dev.ryoku.hub.ryotunes.library.MusicFiles
 import dev.ryoku.hub.ui.RyoPlayback
 import dev.ryoku.hub.ui.RyoRepeat
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,7 @@ import java.io.File
 
 internal class ResumeStore(context: Context) {
     private val originals by lazy { Originals(context) }
+    private val songs by lazy { MusicFiles(context,"ryotunes.youtube") }
     private val file = AtomicFile(File(context.noBackupFilesDir, "ryotunes-queue.json"))
     private val prefs by lazy { context.getSharedPreferences("ryotunes-position", Context.MODE_PRIVATE) }
     private var last: PlayQueue? = null
@@ -21,7 +23,7 @@ internal class ResumeStore(context: Context) {
     suspend fun restore(): Pair<PlayQueue, RyoPlayback> = withContext(dispatcher) {
         val previous = runCatching { PlayQueue.decode(file.readFully().decodeToString()) }.getOrDefault(PlayQueue())
         val queue = if (previous.tracks.none { it.online && !it.radio }) previous else
-            runCatching { previous.offline(originals.read(prune = false).files) }.getOrDefault(previous)
+            runCatching { previous.offline(originals.read(prune = false).files + songs.read().files) }.getOrDefault(previous)
         last = queue
         val index = prefs.getInt("index", 0).takeIf { it in queue.visible.indices } ?: 0
         val track = queue.visible.getOrNull(index)

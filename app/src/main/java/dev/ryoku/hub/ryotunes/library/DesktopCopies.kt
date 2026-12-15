@@ -10,6 +10,7 @@ import dev.ryoku.hub.ryotunes.playback.toTrackJson
 import dev.ryoku.hub.ui.*
 import org.json.JSONObject
 import java.io.IOException
+import java.io.OutputStream
 
 private val formats = audioTypes + mapOf("m4b" to "audio/mp4", "oga" to "audio/ogg")
 private val folder = "${Environment.DIRECTORY_MUSIC}/RyoTunes/"
@@ -27,31 +28,42 @@ internal fun JSONObject.desktopPage(offset: Int): DownloadPage {
     return DownloadPage(tracks,if (optBoolean("more") && rows.length() > 0) offset + rows.length() else null)
 }
 
-internal class DesktopCopies(private val app: Context) {
-    private val records = app.getSharedPreferences("ryotunes.desktop",0)
-    private val resolver = app.contentResolver
+internal class DesktopCopies(app: Context) {
+    private val files = MusicFiles(app,"ryotunes.desktop")
+    fun read() = files.read()
 
     suspend fun save(bridge: Bridge, download: DesktopDownload, progress: Progress) {
         val track = download.track
         val id = track.id.removePrefix("ryoku:")
         require(validId.matches(id) && track.original in formats)
+        files.save(track,download.bytes) { output ->
+            bridge.request("music/download/$id","GET") { input, check ->
+                transfer(input,output,download.bytes,check,progress)
+            }
+        }
+    }
+}
+
+internal class MusicFiles(app: Context, name: String) {
+    private val records = app.getSharedPreferences(name,0)
+    private val resolver = app.contentResolver
+
+    suspend fun save(track: RyoTrack, bytes: Long, write: suspend (OutputStream) -> Unit) {
         val values = ContentValues().apply {
             put(Audio.RELATIVE_PATH,folder)
             put(Audio.DISPLAY_NAME,track.audioName())
-            put(Audio.MIME_TYPE,formats.getValue(track.original))
+            put(Audio.MIME_TYPE,if (track.original == "webm") "audio/webm" else formats.getValue(track.original))
             put(Audio.IS_PENDING,1)
         }
         val uri = resolver.insert(Audio.EXTERNAL_CONTENT_URI,values) ?: throw IOException()
         var saved = false
         try {
-            bridge.request("music/download/$id","GET") { input, check ->
-                val output = resolver.openOutputStream(uri) ?: throw IOException()
-                output.use { transfer(input,it,download.bytes,check,progress) }
-            }
+            val output = resolver.openOutputStream(uri) ?: throw IOException()
+            output.use { write(it) }
             val copy = track.copy(uri = uri.toString(),folder = folder.trimEnd('/'),added = System.currentTimeMillis()/1000)
             if (resolver.update(uri,ContentValues().apply { put(Audio.IS_PENDING,0) },null,null) != 1)
                 throw IOException()
-            records.edit().putString(uri.lastPathSegment,copy.toTrackJson().put("bytes",download.bytes).toString()).apply()
+            records.edit().putString(uri.lastPathSegment,copy.toTrackJson().put("bytes",bytes).toString()).apply()
             saved = true
         } finally {
             if (!saved) runCatching { resolver.delete(uri,null,null) }
@@ -71,7 +83,8 @@ internal class DesktopCopies(private val app: Context) {
                 val track = runCatching {
                     val row = JSONObject(value)
                     require(row.getLong("bytes") == cursor.getLong(1))
-                    row.toRyoTrack().copy(durationMs = cursor.getLong(2))
+                    val track = row.toRyoTrack()
+                    track.copy(durationMs = cursor.getLong(2).takeIf { it > 0 } ?: track.durationMs)
                 }.getOrNull() ?: continue
                 indexed.add("audio:$id")
                 tracks.add(track)
