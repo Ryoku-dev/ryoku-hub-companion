@@ -22,7 +22,18 @@ class LibraryTest {
         assertEquals("Sora",page.top?.title)
         assertEquals("100 subscribers",page.top?.subtitle)
         assertEquals(listOf("ABCDEFGHIJK","ABCDEFGHIJL"),page.songs.map { it.youtubeId })
+        assertEquals("Sora",page.songs.first().artist)
+        assertEquals("",page.songs.last().artist)
         assertTrue(page.shelves.isEmpty())
+    }
+
+    @Test fun aTypeLabelOrTimeIsNeverMistakenForAnArtist() {
+        val row = JSONObject(song).getJSONObject("musicResponsiveListItemRenderer")
+        row.put("subtitle",JSONObject("""{"runs":[{"text":"Song"},{"text":" • "},{"text":"3:56"}]}"""))
+        val result = parseCatalog(JSONObject("""{"contents":[{"musicCardShelfRenderer":{"title":$artist,
+            "contents":[{"musicResponsiveListItemRenderer":$row}]}}]}""")).songs.single()
+        assertEquals("Sora",result.artist)
+        assertEquals(236000L,result.durationMs)
     }
 
     @Test fun artistsCanBeIdentifiedFromAnInlineTitleLink() {

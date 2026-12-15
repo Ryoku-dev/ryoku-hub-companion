@@ -33,7 +33,9 @@ private fun JSONObject.card(): YouTubeCard? {
     return YouTubeCard(id,title,subtitle,cover())
 }
 
-private fun JSONObject.song(header: JSONObject?): RyoTrack? {
+private val playbackTime = Regex("""(?:\d{1,3}:){1,2}\d{2}""")
+
+private fun JSONObject.song(header: JSONObject?, artist: String = ""): RyoTrack? {
     val id = optJSONObject("playlistItemData")?.optString("videoId")?.takeIf(video::matches)
         ?: optString("videoId").takeIf(video::matches)
         ?: optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId")?.takeIf(video::matches)
@@ -45,12 +47,15 @@ private fun JSONObject.song(header: JSONObject?): RyoTrack? {
     if (name.isBlank()) return null
     val runs = (optJSONObject("longBylineText") ?: optJSONObject("subtitle") ?: columns.getOrNull(1))?.optJSONArray("runs").rows()
     val by = runs.firstOrNull { it.browseId().startsWith("UC") }?.optString("text")
-        ?: runs.firstOrNull()?.optString("text").orEmpty().takeUnless { it.endsWith(" plays") }.orEmpty()
+        ?: runs.map { it.optString("text").trim() }.firstOrNull {
+            it.any(Char::isLetterOrDigit) && it !in listOf("Song","Video","Single") &&
+                !it.endsWith(" plays") && !it.endsWith(" views") && !playbackTime.matches(it)
+        } ?: artist
     val time = optJSONObject("lengthText").text().ifBlank {
         optJSONArray("fixedColumns")?.optJSONObject(0)?.optJSONObject("musicResponsiveListItemFixedColumnRenderer")
             ?.optJSONObject("text").text()
     }.ifBlank { runs.lastOrNull()?.optString("text").orEmpty() }
-    val seconds = if (time.matches(Regex("""(?:\d{1,3}:){1,2}\d{2}""")))
+    val seconds = if (playbackTime.matches(time))
         time.split(':').fold(0L) { total,t -> total * 60 + t.toLong() } else 0L
     val album = runs.firstOrNull { it.browseId().startsWith("MPRE") }
     val link = "https://music.youtube.com/watch?v=$id"
@@ -72,23 +77,23 @@ internal fun parseCatalog(root: JSONObject): YouTubePage {
             it.optJSONObject("subtitle").text().substringBefore(" • ") in listOf("Album","EP","Single")
         }
 
-    fun read(value: Any?, into: MutableList<YouTubeCard>, depth: Int) {
+    fun read(value: Any?, into: MutableList<YouTubeCard>, depth: Int, artist: String = "") {
         if (depth > 36) return
         when (value) {
-            is JSONArray -> for (i in 0 until value.length()) read(value.opt(i),into,depth+1)
+            is JSONArray -> for (i in 0 until value.length()) read(value.opt(i),into,depth+1,artist)
             is JSONObject -> for (name in value.keys()) {
                 when (name) {
                     "musicResponsiveListItemRenderer", "musicTwoRowItemRenderer", "playlistPanelVideoRenderer" -> {
                         val row = value.optJSONObject(name) ?: continue
                         val card = row.card()
                         if (card != null) into.add(card)
-                        else row.song(header)?.let { tracks.add(it) }
+                        else row.song(header,artist)?.let { tracks.add(it) }
                     }
                     "musicCardShelfRenderer" -> {
                         val row = value.optJSONObject(name) ?: continue
                         top = row.card()
                         if (top == null) row.song(header)?.let { tracks.add(it) }
-                        read(row.optJSONArray("contents"),into,depth+1)
+                        read(row.optJSONArray("contents"),into,depth+1,top?.takeIf { it.artist }?.title.orEmpty())
                     }
                     "musicCarouselShelfRenderer" -> {
                         val shelf = value.optJSONObject(name) ?: continue
