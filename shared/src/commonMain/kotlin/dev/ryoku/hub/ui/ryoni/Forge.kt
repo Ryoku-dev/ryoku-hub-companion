@@ -42,7 +42,7 @@ data class ForgeDetail(val item: ForgeItem, val body: String = "", val comments:
 fun ForgeBrowser(
     filter: ForgeFilter, list: ForgeList, detail: ForgeDetail?, loading: Boolean, error: String?,
     change: (ForgeFilter) -> Unit, open: (ForgeItem) -> Unit, browser: (String) -> Unit,
-    back: () -> Unit, refresh: () -> Unit, retry: () -> Unit, more: () -> Unit
+    discuss:(String)->Unit, back: () -> Unit, refresh: () -> Unit, retry: () -> Unit, more: () -> Unit
 ) {
     val scroll = rememberLazyListState()
     val focus = LocalFocusManager.current
@@ -98,6 +98,12 @@ fun ForgeBrowser(
                     item {
                         Row(Modifier.padding(top = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             ForgeRow(row,filter.pulls,true)
+                        }
+                    }
+                    item {
+                        FilledTonalButton({discuss(row.discussion(list.repository,filter.pulls))},shape=form.action) {
+                            RyoniMark(colors.onSecondaryContainer,Modifier.size(18.dp))
+                            Text("Draft in Ryoni",Modifier.padding(start=8.dp))
                         }
                     }
                     if (selected.body.isNotBlank()) item {
@@ -218,4 +224,10 @@ fun NoRepository() {
     Panel(Modifier.padding(18.dp)) {
         Item(icons.FolderOpen,"No projects yet","Open a GitHub repository in Ryoni on your computer.")
     }
+}
+
+internal fun ForgeItem.discussion(repo:String,pulls:Boolean):String {
+    val target=url.ifBlank { "$repo#$number" }
+    return if (pulls) "Review pull request $target and flag any risks."
+        else "Investigate issue $target and propose a fix."
 }

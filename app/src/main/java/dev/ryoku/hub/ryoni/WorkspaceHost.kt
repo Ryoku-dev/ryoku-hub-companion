@@ -98,7 +98,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         }
     }
 
-    fun create(id:String) = action {
+    fun startThread(id:String, draft:String) = action {
         val target=if (id=="local") id else id.ticket()
         val created=link.onDesktop(peer) { json("ryoni/projects/"+target,JSONObject()).getJSONObject("thread").threadEntry() }
         picker?.cancel()
@@ -107,8 +107,10 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         models=null
         chat=null
         tab=WorkTab.Threads
+        if (draft.isNotEmpty()) drafts[created.id]=draft
         current=created
     }
+    fun create(id:String) = startThread(id,"")
 
     val thread = current
     LaunchedEffect(thread?.id,tab,refresh,life) {
@@ -221,9 +223,11 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         if (data!=null && selected==tab) when(selected) {
             WorkTab.Threads -> threadState.SaveableStateProvider("threads") {
                 ThreadList(data,list,project,{ project=it; scope.launch { list.scrollToItem(0) } },
-                    ::change,::create,pending)
+                    ::change,::create,pending,drafts.keys+memory.media.keys) { target,op -> action {
+                        link.onDesktop(peer) { json("ryoni/threads/"+target.id.ticket(),ThreadAction(op).body()) }
+                    } }
             }
-            WorkTab.Tasks -> WorkTasks(data.tasks)
+            WorkTab.Tasks -> WorkTasks(data.tasks) { select(WorkTab.Review) }
             WorkTab.Issues -> {
                 val projects=data.projects.filterNot { it.local }
                 val repo=projects.firstOrNull { it.id==project } ?: projects.firstOrNull()
@@ -231,18 +235,19 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                 else Column(Modifier.fillMaxSize()) {
                     Box(Modifier.padding(horizontal = 16.dp)) { ProjectMenu(projects,repo.id,{project=it}) }
                     Box(Modifier.weight(1f)) {
-                        ForgePane(link,peer,repo.id) { select(WorkTab.Threads) }
+                        ForgePane(link,peer,repo.id,discuss={ draft -> startThread(repo.id,draft) },
+                            back={ select(WorkTab.Threads) })
                     }
                 }
             }
             WorkTab.Review -> ReviewPane(reviews,attention,desktop.reviews,!pending && error==null,::change,::respond)
-            WorkTab.Bots -> WorkspaceBots(link,peer,actions) { select(WorkTab.Review) }
+            WorkTab.Bots -> WorkspaceBots(link,peer,actions,refresh) { select(WorkTab.Review) }
         }
     }
 }
 
 @Composable
-private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,review:()->Unit) {
+private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,refresh:Int,review:()->Unit) {
     val scope=rememberCoroutineScope()
     var kit by remember { mutableStateOf(KitState(tab=KitTab.Bots)) }
     val controller=remember { KitController(scope,link) {kit=it} }
@@ -256,6 +261,7 @@ private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,review:()->U
             try { awaitCancellation() } finally { controller.update(peer,false,false,true) }
         }
     }
+    LaunchedEffect(refresh) { if (refresh>0) controller.dispatch(KitEvent.Refresh) }
     BackHandler(kit.bot!=null) { controller.dispatch(KitEvent.Back) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val bot=kit.bot

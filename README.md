@@ -8,7 +8,7 @@ On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing,
 - **Remote → Mirror screen** works in both directions. For desktop to phone, turn on **Share desktop** in Super+K, then approve a display for each session. **Trackpad & keyboard** adds control. For phone to desktop, authorize Android wireless debugging once. **Mirror phone** lets this phone start the mirror.
 - **Binder** shows your system card and shares it as a PNG or GIF. Turn on **Card Binder** in Super+K → Phone → Share to scan a friend’s card into the desktop collection.
 - **Ryoni** switches to project threads, bots, tasks and GitHub issues and pull requests. Under **Access → Tools**, turn on **Ryoni workspace** for your phone. **Ryoni approvals** lets you answer requests in **Review**.
-- **Kit** opens Ryoget downloads and Ryoni chats. **Music** opens your RyoTunes library.
+- **Kit** runs downloads on the PC. With **Files** and **Downloads** enabled, save the result on this phone or open an APK in Android’s installer. **Music** opens your RyoTunes library.
 - **Settings → About** checks for signed updates from GitHub or a paired computer.
 
 For development, run `bin/run-android` with JDK 21 and the Android SDK. `bin/check` runs tests and lint. The pairing test uses a neighbouring Ryoku checkout or `RYOKU_SRC`.

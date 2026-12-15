@@ -1,0 +1,40 @@
+package dev.ryoku.hub.ui
+
+import kotlin.test.*
+
+class ThreadGroupsTest {
+    private val hub=Project("a","Ryoku Hub",false)
+    private val tunes=Project("b","RyoTunes",false)
+    private fun thread(id:String,project:Project,state:String="idle") =
+        ThreadItem(id,"Topic $id",project.id,state,"","","")
+    private val index=WorkIndex(listOf(hub,tunes),listOf(
+        thread("1",hub),thread("2",tunes,"settled"),thread("3",tunes,"snoozed"),
+        thread("4",hub,"working"),thread("5",tunes,"attention"),thread("6",hub)),emptyList())
+
+    private fun rows(filter:ThreadFilter=ThreadFilter.Recent,project:String="",query:String="") =
+        index.threadGroups(project,query,filter,setOf("6")).values.flatten().map { it.id }
+
+    @Test fun priorityGroupsKeepDesktopOrderAndNeverDuplicateThreads() {
+        assertEquals(listOf("5","4","6","1"),rows())
+        assertEquals(listOf("4","6","1"),rows(project=hub.id))
+        assertEquals(listOf("4"),rows(ThreadFilter.Working))
+        assertEquals(listOf("5"),rows(ThreadFilter.Attention))
+        assertEquals(listOf("6"),rows(ThreadFilter.Drafts))
+        assertEquals(listOf("2","3"),rows(ThreadFilter.History))
+    }
+
+    @Test fun searchFindsProjectNamesAndHistoryWithoutLeakingAcrossTheSelectedProject() {
+        assertEquals(listOf("5","2","3"),rows(query=" TUNES "))
+        assertEquals(listOf("2"),rows(query="Topic 2"))
+        assertEquals(emptyList(),rows(project=hub.id,query="tunes"))
+        assertEquals(listOf("3"),rows(ThreadFilter.History,query="topic 3"))
+    }
+
+    @Test fun menusFollowRyoniRestrictions() {
+        assertEquals(listOf("settle","snooze"),thread("1",hub).organizeActions())
+        assertEquals(listOf("snooze"),thread("2",hub,"working").organizeActions())
+        assertTrue(thread("3",hub,"attention").organizeActions().isEmpty())
+        assertEquals(listOf("reopen"),thread("4",hub,"settled").organizeActions())
+        assertContains(thread("5",hub,"snoozed").organizeActions(),"wake")
+    }
+}

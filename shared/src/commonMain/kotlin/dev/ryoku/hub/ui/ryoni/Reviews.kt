@@ -72,6 +72,13 @@ fun ReviewCard(item:Review,granted:Boolean,enabled:Boolean,reply:(Review,Reply)-
             Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.origin,style = type.labelLarge)
                 Text(item.title,style = type.titleMedium)
+                val summary=when (item.kind) {
+                    "confirm","input" -> item.detail.lineSequence().firstOrNull().orEmpty()
+                    "ask" -> item.questions.firstOrNull()?.text.orEmpty()
+                    else -> ""
+                }
+                if (summary.isNotBlank()) Text(summary,style=type.bodyMedium,maxLines=2,
+                    overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Icon(icons.ChevronRight,"Open request")
         }

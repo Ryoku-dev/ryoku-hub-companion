@@ -20,7 +20,7 @@ import dev.ryoku.hub.ui.ForgeList
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun ForgePane(link: LinkClient, peer: Peer, project: String, back: () -> Unit) = key(peer.id,project) {
+internal fun ForgePane(link: LinkClient, peer: Peer, project: String, discuss:(String)->Unit, back: () -> Unit) = key(peer.id,project) {
     val owner = LocalLifecycleOwner.current
     val context = LocalContext.current
     var filter by remember { mutableStateOf(ForgeFilter()) }
@@ -101,6 +101,6 @@ internal fun ForgePane(link: LinkClient, peer: Peer, project: String, back: () -
                 Toast.makeText(context,"Browser access denied.",Toast.LENGTH_SHORT).show()
             }
         },
-        back = ::close, refresh = { load(1) }, retry = { load(request) },
+        discuss = discuss, back = ::close, refresh = { load(1) }, retry = { load(request) },
         more = { load((detail?.page ?: list.page) + 1) })
 }
