@@ -114,8 +114,9 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
             failure("Couldn’t check downloads.")
             Copies()
         }
-        local = if (copies.files.isEmpty()) device else
-            copies.files + device.filterNot { it.id in copies.mediaIds }
+        val desktop = try { DesktopCopies(app).read() } catch (_: SecurityException) { Copies() }
+        local = if (copies.files.isEmpty() && desktop.files.isEmpty()) device else
+            desktop.files + copies.files + device.filterNot { it.id in copies.mediaIds || it.id in desktop.mediaIds }
         current.update { records.publish(it.copy(downloading = copies.progress,pending = copies.pending), local) }
         if (copies.failed) failure("Couldn’t save the original. Check the connection and available storage.")
         if (visible && copies.progress.isNotEmpty()) poll = worker.launch {

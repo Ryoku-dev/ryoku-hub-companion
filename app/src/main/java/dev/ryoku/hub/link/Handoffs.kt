@@ -21,7 +21,10 @@ internal fun JSONObject.pending(): List<RemoteFile> {
         val row = files.getJSONObject(i)
         val id = row.getString("id").takeIf(validId::matches) ?: return@mapNotNull null
         val tune = row.optJSONObject("tune")?.let {
-            Track(it.optString("title").take(200),it.optString("artist").take(200),it.optLong("positionMs").coerceAtLeast(0))
+            val youtube = it.optString("youtubeId")
+            if (youtube.isNotEmpty() && !youtube.matches(Regex("[A-Za-z0-9_-]{11}"))) return@mapNotNull null
+            Track(it.optString("title").take(200),it.optString("artist").take(200),
+                it.optLong("positionMs").coerceIn(0,100_000_000_000L),youtube)
         }
         RemoteFile(id, safeName(row.getString("name")), row.getLong("size"), tune)
     }

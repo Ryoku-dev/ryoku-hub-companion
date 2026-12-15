@@ -9,7 +9,7 @@ data class RyoTrack(
     val genre: String = "", val folder: String = "", val year: Int = 0,
     val radio: Boolean = false, val original: String = "", val link: String = ""
 ) {
-    val downloaded get() = id.startsWith("audius:") && uri.startsWith("content://")
+    val downloaded get() = (id.startsWith("audius:") || desktopCopyId != null) && uri.startsWith("content://")
     val online get() = radio || id.startsWith("youtube:") || id.startsWith("audius:") && !downloaded
 }
 

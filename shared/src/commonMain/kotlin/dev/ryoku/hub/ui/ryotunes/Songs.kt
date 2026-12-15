@@ -73,6 +73,7 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
     val entries = remember(songs,query,order) { songs.results(query,order) }
     val search = shelf == RyoShelf.Search
     val scroll = rememberLazyListState()
+    val desktop = if (shelf == RyoShelf.Downloads) desktopDownloads(a,songs,query,order) else null
     Column {
         Column(Modifier.padding(horizontal = 18.dp)) {
             Header(group?.title ?: shelf.label,back) {
@@ -109,10 +110,14 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                     }
                 }
             }
-            if (search || keepFilter(query,songs.size,9)) MusicSearch(query,if (search) "Song, artist, album or genre" else "Filter songs",
+            if (search || desktop != null || keepFilter(query,songs.size,9)) MusicSearch(query,if (search) "Song, artist, album or genre" else "Filter songs",
                 { query = it },focus = search)
         }
         LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (desktop != null) {
+                desktop()
+                if (entries.isNotEmpty() || data.pending.isNotEmpty()) item { MusicHeading("On this phone") }
+            }
             if (shelf == RyoShelf.Downloads && data.pending.isNotEmpty()) {
                 items(data.pending,key = { "pending/${it.id}" }) { track ->
                     SongRow(track,data,a,active) { a.options(track) }
@@ -122,11 +127,9 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
             if (album) item { AlbumSleeve(entries,a) }
             if (entries.isEmpty()) item {
                 when {
+                    desktop != null -> Unit
                     query.isNotBlank() -> EmptySongs(a,true)
                     list != null -> Box(Modifier.padding(18.dp)) { Action("Add songs",icons.Add) { adding = true } }
-                    shelf == RyoShelf.Downloads && data.pending.isNotEmpty() -> Unit
-                    shelf == RyoShelf.Downloads -> Text("Under Audius and radio, open a song’s menu and choose Download original when the artist allows it.",
-                        Modifier.padding(20.dp),color = colors.onSurfaceVariant)
                     shelf == RyoShelf.Liked || shelf == RyoShelf.Top || shelf == RyoShelf.Recent -> {
                         Text(if (shelf == RyoShelf.Liked) "Tap the heart on a song to save it here."
                             else "Songs you play will appear here.",Modifier.padding(20.dp),color = colors.onSurfaceVariant)

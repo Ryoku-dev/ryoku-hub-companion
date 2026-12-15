@@ -13,7 +13,7 @@ internal fun Status.view(previous: Desktop?): Desktop {
     val image = previous?.takeIf { preview && it.revision == wallpaper }?.wallpaper
     return Desktop(name, style.design(), dark, accent, files, clipboard, controls, volume,
         muted, battery, nowPlaying, artist, playing, inbox.map {
-            Incoming(it.id,it.name,it.size,it.tune?.let { t -> Song(t.title,t.artist,t.positionMs) })
+            Incoming(it.id,it.name,it.size,it.tune?.let { t -> Song(t.title,t.artist,t.positionMs,t.youtubeId) })
         },
         hasPlayer, canLaunchTunes, route, stats, image, wallpaper, music, input, downloads, bots, updates, tailscale, screen, directTouch, binder, mirror, ryoni, reviews, ScreenPhase.from(screenPhase,screen,mirror))
 }

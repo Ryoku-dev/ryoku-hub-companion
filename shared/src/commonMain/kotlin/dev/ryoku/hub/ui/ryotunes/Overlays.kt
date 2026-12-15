@@ -126,8 +126,14 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
             ui.menu = null
             a.share(track)
         }) {}
-        Item(icons.Computer,if (track.online) "Copy song details to computer" else "Send file to computer",
-            peer?.name ?: "Pair a Ryoku desktop", { a.sendToDesktop(track) })
+        if (track.canContinue || !track.online) {
+            val action = when {
+                !track.canContinue -> "Send file to computer"
+                a.playback.value.current?.id == track.id -> "Continue on desktop"
+                else -> "Open in RyoTunes on desktop"
+            }
+            Item(icons.Computer,action,peer?.name ?: "Pair a Ryoku desktop", { a.sendToDesktop(track) })
+        }
         ui.playlist?.let { list ->
             Item(icons.RemoveCircleOutline,"Remove from ${list.name}",action = {
                 a.remove(list.id,track.id)

@@ -523,7 +523,23 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         val song = file.tune ?: return
         if (!current.controls) return notice("Allow playback controls in Super + K → Phone.")
         if (TunePlayer.state.value.transferId == id) return
-        val app = getApplication<Application>()
+        val app = getApplication<dev.ryoku.hub.ryotunes.HubApp>()
+        if (song.youtubeId.isNotBlank()) {
+            transfer { p, _ ->
+                val link = "https://music.youtube.com/watch?v=${song.youtubeId}"
+                val track = RyoTrack("youtube:${song.youtubeId}",link,song.title,song.artist,
+                    art = "https://i.ytimg.com/vi/${song.youtubeId}/hqdefault.jpg",link = link)
+                state = state.copy(transferLabel = "Getting ${song.title} ready")
+                app.player.acceptDesktop(track,song.positionMs) {
+                    if (!foreground || p != peer) throw LinkException("Return to Hub to switch devices.")
+                    client.pauseTune(p,id)
+                }
+                open(Page.RyoTunes)
+                try { client.finishTune(p,id) } catch (_: java.io.IOException) { }
+                "Playing on this phone"
+            }
+            return
+        }
         transfer { p, progress ->
             val audio = try {
                 withContext(Dispatchers.IO) { TunePlayer.file(app,id) }
@@ -535,7 +551,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 val track = Track(song.title,song.artist,song.positionMs)
                 client.cacheSong(p,RemoteFile(id,file.name,file.bytes,track),audio,progress)
                 if (!foreground) throw LinkException("Return to Hub and tap Play to switch devices.")
-                (app as dev.ryoku.hub.ryotunes.HubApp).player.stop()
+                app.player.stop()
                 TunePlayer.start(app,audio,song.title,song.artist,p.id,id,song.positionMs)
                 started = true
                 "Switching to this phone…"

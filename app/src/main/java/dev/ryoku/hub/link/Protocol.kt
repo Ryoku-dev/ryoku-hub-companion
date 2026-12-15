@@ -4,7 +4,7 @@ import java.io.IOException
 import java.net.URI
 
 data class Peer(val id: String, val name: String, val host: String, val port: Int, val pin: String, val alternatives: List<String> = emptyList())
-data class Track(val title: String, val artist: String, val positionMs: Long)
+data class Track(val title: String, val artist: String, val positionMs: Long, val youtubeId: String = "")
 data class RemoteFile(val id: String, val name: String, val size: Long, val tune: Track? = null)
 data class OfferedBuild(val name: String, val digest: String, val bytes: Long)
 data class Status(

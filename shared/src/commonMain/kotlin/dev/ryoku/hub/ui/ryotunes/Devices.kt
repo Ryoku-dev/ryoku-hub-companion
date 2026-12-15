@@ -48,7 +48,9 @@ internal fun PlaybackDevices(s: HubState,hub: Actions) {
                 Item(icons.Computer,"Control desktop music",
                     d.track.ifBlank { "Open Hub → Music" },{ open(Page.DesktopMusic) })
                 song?.let { track ->
-                    Item(icons.Send,if (track.online) "Copy song details to PC" else "Send audio file to PC",
+                    if (track.canContinue) Item(icons.Computer,"Continue on desktop",
+                        track.title,{ a.sendToDesktop(track) })
+                    else if (!track.online) Item(icons.Send,"Send audio file to PC",
                         track.title,{ a.sendToDesktop(track) })
                 }
             }

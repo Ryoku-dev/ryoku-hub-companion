@@ -10,7 +10,7 @@ enum class AutoCopy { Off, Starting, Active, Missing, Unavailable, PermissionReq
 
 data class Computer(val id: String, val name: String)
 data class Exchange(val name: String, val uri: String? = null, val downloadId: String? = null)
-data class Song(val title: String, val artist: String, val positionMs: Long)
+data class Song(val title: String, val artist: String, val positionMs: Long, val youtubeId: String = "")
 data class LocalPlayback(val song: Song, val durationMs: Long, val playing: Boolean, val preparing: Boolean)
 data class Incoming(val id: String, val name: String, val bytes: Long, val tune: Song? = null)
 data class Vitals(

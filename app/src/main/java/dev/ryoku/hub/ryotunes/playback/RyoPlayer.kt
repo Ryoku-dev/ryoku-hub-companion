@@ -70,6 +70,14 @@ internal class RyoPlayer(
         }
     }
 
+    suspend fun acceptDesktop(track: RyoTrack, position: Long, pauseDesktop: suspend () -> Long) {
+        connect()
+        val player = withTimeoutOrNull(5000) { service.filterNotNull().first() }
+            ?: throw dev.ryoku.hub.link.LinkException("Open RyoTunes on your phone and retry.")
+        player.restored.join()
+        player.acceptDesktop(track,position,pauseDesktop)
+    }
+
     override fun play(tracks: List<RyoTrack>, index: Int, shuffle: Boolean) = send { play(tracks, index, shuffle) }
     override fun toggle() = send { toggle() }
     override fun next() = send { next() }

@@ -23,6 +23,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import dev.ryoku.hub.MainActivity
+import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.music.TunePlayer
 import dev.ryoku.hub.ryotunes.HubApp
 import dev.ryoku.hub.ryotunes.widget.RyoWidget
@@ -162,6 +163,35 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         if (tracks.all { it.playable() }) return true
         state.update { it.copy(error = "Choose audio on this phone or a secure stream.") }
         return false
+    }
+
+    suspend fun acceptDesktop(track: RyoTrack, position: Long, pauseDesktop: suspend () -> Long) {
+        if (!track.playable()) throw LinkException("Choose another song on your desktop.")
+        val player = player(restore = false)
+        val requested = PlayQueue(listOf(track))
+        val ready = CompletableDeferred<Boolean>()
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) ready.complete(true)
+            }
+            override fun onPlayerError(error: PlaybackException) { ready.complete(false) }
+        }
+        player.pause()
+        clearError()
+        queue = requested
+        load(player,0,position)
+        player.addListener(listener)
+        try {
+            player.prepare()
+            if (withTimeoutOrNull(20_000) { ready.await() } != true || queue !== requested || player !== engine)
+                throw LinkException("Couldn’t load this song. Playback stayed on your computer.")
+            val at = pauseDesktop()
+            if (queue !== requested || player !== engine) throw LinkException("Playback changed on this phone.")
+            player.seekTo(at.coerceAtLeast(0))
+            start(player)
+        } finally {
+            if (player === engine) player.removeListener(listener)
+        }
     }
 
     override fun play(tracks: List<RyoTrack>, index: Int, shuffle: Boolean) {

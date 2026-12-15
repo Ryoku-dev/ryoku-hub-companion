@@ -36,6 +36,7 @@ internal class PhoneMusic(
     override val levels = app.player.levels
     override val library = catalog.state
     override val sheets = RyoSheets()
+    override val desktopLibrary = DesktopMusic(hub,app,sheets,::connectDevices)
     override var access by mutableStateOf(app.canReadMusic())
         private set
 
@@ -85,8 +86,8 @@ internal class PhoneMusic(
     override fun shareList(name: String, tracks: List<RyoTrack>) = launch { activity.shareMusicList(name,tracks) }
     override fun sendToDesktop(track: RyoTrack) {
         sheets.reset()
-        if (track.online) hub.offer(emptyList(),track.shareText(),external = false)
-        else hub.offer(listOf(Uri.parse(track.uri)),null,external = false,song = track)
+        if (track.canContinue) desktopLibrary.resume(track)
+        else if (!track.online) hub.offer(listOf(Uri.parse(track.uri)),null,external = false,song = track)
     }
 
     override fun pickMusic() = launch { audio.launch(arrayOf("audio/*")) }

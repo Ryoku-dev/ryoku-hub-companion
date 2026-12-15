@@ -1,0 +1,88 @@
+package dev.ryoku.hub.ryotunes
+
+import androidx.compose.runtime.*
+import androidx.lifecycle.viewModelScope
+import dev.ryoku.hub.HubModel
+import dev.ryoku.hub.link.LinkException
+import dev.ryoku.hub.ryotunes.library.DesktopCopies
+import dev.ryoku.hub.ryotunes.library.desktopPage
+import dev.ryoku.hub.ui.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+
+internal fun RyoTrack.handoffBody(positionMs: Long): JSONObject = JSONObject().apply {
+    val video = youtubeId
+    if (video != null) put("youtubeId",video).put("title",title.take(200)).put("artist",artist.take(200))
+    else put("copyId",requireNotNull(desktopCopyId))
+    put("positionMs",positionMs.coerceIn(0,100_000_000_000L))
+}
+
+internal class DesktopMusic(
+    private val hub: HubModel,
+    private val app: HubApp,
+    private val sheets: RyoSheets,
+    private val connect: () -> Unit
+) : DesktopLibrary {
+    private val scope = hub.viewModelScope
+    private val progress = mutableStateMapOf<String,Int>()
+    private var handingOff = false
+    override val computer get() = hub.state.selected
+    override val unavailable get() = when {
+        hub.state.desktop == null -> "Connect to your desktop to see its downloads."
+        hub.state.desktop?.music != true || hub.state.desktop?.files != true ->
+            "Enable Music and Files in Super + K → Phone."
+        else -> null
+    }
+
+    override suspend fun page(computer: Computer, offset: Int): DownloadPage {
+        val peer = hub.peer?.takeIf { it.id == computer.id } ?: throw LinkException("Reconnect to this desktop.")
+        return hub.client.onDesktop(peer) { json("music/downloads?offset=$offset").desktopPage(offset) }
+    }
+
+    override fun progress(id: String) = progress[id]
+
+    override fun save(computer: Computer, item: DesktopDownload) {
+        val peer = hub.peer?.takeIf { it.id == computer.id } ?: return
+        val id = item.track.id
+        if (id in progress || app.collection.state.value.tracks.any { it.id == id }) return
+        progress[id] = 0
+        scope.launch {
+            try {
+                hub.client.onDesktop(peer) {
+                    DesktopCopies(app).save(this,item) { bytes,total ->
+                        val percent = (bytes * 100 / total).toInt()
+                        scope.launch { if (id in progress) progress[id] = percent }
+                    }
+                }
+                app.collection.refresh()
+                sheets.message = "Saved ${item.track.title} on this phone"
+            } catch (e: LinkException) {
+                sheets.message = e.message
+            } finally { progress.remove(id) }
+        }
+    }
+
+    fun resume(track: RyoTrack) {
+        val peer = hub.peer ?: run { connect(); return }
+        val desktop = hub.state.desktop ?: run { connect(); return }
+        if (!desktop.music || !desktop.controls) {
+            sheets.message = "Enable Music and Controls in Super + K → Phone."
+            return
+        }
+        if (handingOff) return
+        handingOff = true
+        scope.launch {
+            try {
+                val current = app.player.state.value.takeIf { it.current?.id == track.id }
+                val body = track.handoffBody(current?.positionMs ?: 0)
+                sheets.message = "Opening on ${peer.name}…"
+                hub.client.onDesktop(peer) { json("music/continue",body) }
+                val now = app.player.state.value
+                if (current?.playing == true && now.playing && now.current?.id == track.id) app.player.toggle()
+                sheets.message = "Playing on ${peer.name}"
+            } catch (e: LinkException) {
+                sheets.message = e.message
+            } finally { handingOff = false }
+        }
+    }
+}

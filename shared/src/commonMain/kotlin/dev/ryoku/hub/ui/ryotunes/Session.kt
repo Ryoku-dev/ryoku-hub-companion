@@ -29,6 +29,7 @@ class RyoSheets {
 }
 
 interface RyoSession : RyoActions {
+    val desktopLibrary: DesktopLibrary
     val sheets: RyoSheets
     val access: Boolean
     val library: StateFlow<RyoLibrary>

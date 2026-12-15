@@ -14,7 +14,7 @@ private fun time(ms: Long) = "${ms / 60_000}:${(ms / 1000 % 60).toString().padSt
 internal fun TuneOffer(file: Incoming, a: Actions) {
     val song = file.tune ?: return
     Item(icons.Headphones, song.title.ifBlank { file.name },
-        listOf(song.artist,"Continue at ${time(song.positionMs)}",fileSize(file.bytes))
+        listOf(song.artist,"Continue at ${time(song.positionMs)}",if (song.youtubeId.isNotEmpty()) "YouTube Music" else fileSize(file.bytes))
             .filter(String::isNotBlank).joinToString(" · "), { a.playHere(file.id) }) {
         IconButton({ a.playHere(file.id) }) { Icon(icons.PlayCircle,"Play on this phone", tint = colors.primary) }
     }
