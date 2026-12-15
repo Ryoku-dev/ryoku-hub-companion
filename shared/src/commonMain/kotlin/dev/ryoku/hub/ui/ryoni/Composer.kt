@@ -47,7 +47,7 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         editor.action(ThreadAction(verb,text))
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 5.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (chat!=null && chat.queue.isNotEmpty()) QueuePanel(chat.queue,editor)
         if (chat?.hasDraft==true) Text("Finish the draft open on your computer to send here.",color = colors.primary,style = type.bodySmall)
@@ -65,14 +65,14 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
         }
         Surface(shape=shape,color=colors.surfaceContainerHigh,border=BorderStroke(1.dp,ink),
             shadowElevation=if (form.style==Design.Adwaita) 2.dp else 0.dp) {
-            Column(Modifier.fillMaxWidth().padding(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(3.dp)) {
                 if (media.count>0) attachments()
                 var field by remember { mutableStateOf(TextFieldValue(text,TextRange(text.length))) }
                 val current=if (field.text==text) field else TextFieldValue(text,TextRange(text.length))
                 SideEffect { if (field!=current) field=current }
                 BasicTextField(current,{ next ->
                     if (next.text.length<=24000) { field=next;editor.edit(next.text) }
-                },Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 10.dp).focusRequester(focus)
+                },Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 6.dp).focusRequester(focus)
                     .onFocusChanged { selected=it.hasFocus }.onPreviewKeyEvent {
                         if (it.isCtrlPressed && it.key==Key.Enter) {
                             if (it.type==KeyEventType.KeyUp) send()
@@ -82,7 +82,7 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                     readOnly=editor.pending,maxLines=5,
                     cursorBrush = SolidColor(colors.primary),textStyle = type.bodyLarge.copy(color=colors.onSurface),
                     decorationBox = { inner ->
-                        Box(Modifier.heightIn(min = 28.dp)) {
+                        Box(Modifier.heightIn(min = 24.dp)) {
                             if (text.isEmpty()) Text(when {
                                 !busy -> "Message Ryoni…"
                                 steering -> "Guide the current reply…"

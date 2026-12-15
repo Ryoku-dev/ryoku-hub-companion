@@ -38,7 +38,7 @@ fun ProjectMenu(projects:List<Project>, selected:String, choose:(String)->Unit) 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProjectPicker(title:String, projects:List<Project>, selected:String?, close:()->Unit, choose:(String)->Unit) {
+internal fun ProjectPicker(title:String, projects:List<Project>, selected:String?, close:()->Unit, choose:(String)->Unit) {
     var query by remember { mutableStateOf("") }
     val matches = projects.filter { it.name.contains(query.trim(),true) }
     ModalBottomSheet(close,shape=form.shape(form.dialog),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
@@ -111,7 +111,6 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(ThreadFilter.Recent) }
-    var adding by remember { mutableStateOf(false) }
     var closed by rememberSaveable(project,query,filter) { mutableStateOf(emptyList<String>()) }
     var opened by rememberSaveable(project,query,filter) { mutableStateOf(emptyList<String>()) }
     var more by rememberSaveable(project,query,filter) { mutableStateOf(emptyList<String>()) }
@@ -137,8 +136,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
         list.requestScrollToItem(0)
     }
     fun compose() {
-        val target=selected ?: index.projects.singleOrNull()
-        if (target==null) adding=true else new(target.id)
+        new(selected?.id ?: "local")
     }
     BackHandler(searching || filter!=ThreadFilter.Recent) {
         if (searching) closeSearch() else switch(ThreadFilter.Recent)
@@ -154,14 +152,15 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                 leadingIcon={ Icon(icons.Search,null) },placeholder={ Text("Threads or projects") },
                 trailingIcon={ IconButton(::closeSearch) { Icon(icons.Close,"Close search") } })
             LaunchedEffect(Unit) { focus.requestFocus() }
-        } else Row(Modifier.fillMaxWidth().heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically) {
+        } else Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
             Text(if (history) "History" else "Threads",Modifier.weight(1f).semantics { heading() },
-                style=type.headlineLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
+                style=type.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
             IconButton({switch(ThreadFilter.History)}) {
                 if (history) Icon(icons.Forum,"Recent threads",tint=colors.primary)
                 else Icon(icons.History,"Thread history")
             }
             IconButton({ searching=true }) { Icon(icons.Search,"Search threads") }
+            FilledIconButton(::compose,enabled=!pending,shape=form.action) { Icon(icons.Add,"New thread") }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -189,7 +188,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                     }
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(bottom=92.dp)) {
+                LazyColumn(Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(bottom=20.dp)) {
                     groups.entries.forEachIndexed { position, (group,threads) ->
                         val id = group.id
                         val preview=if (overview) threads.previewLimit(position,drafts) else threads.size
@@ -217,16 +216,9 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                         }
                     }
                 }
-                val expanded by remember(list) { derivedStateOf { list.firstVisibleItemIndex==0 } }
-                if (!searching && !history && !pending) ExtendedFloatingActionButton(
-                    onClick=::compose,icon={ Icon(icons.Edit,if (expanded) null else "New thread") },text={ Text("New thread") },
-                    modifier=Modifier.align(Alignment.BottomEnd).padding(bottom=16.dp),expanded=expanded,
-                    shape=if (form.style==Design.Material) MaterialTheme.shapes.large else form.action,
-                    containerColor=colors.primary,contentColor=colors.onPrimary)
             }
         }
     }
-    if (adding) ProjectPicker("New thread",index.projects,null,{ adding=false },new)
 }
 
 @Composable
@@ -312,35 +304,6 @@ private fun ThreadRow(entry:ThreadItem,draft:Boolean,pending:Boolean,open:(Threa
                         else -> "Reopen"
                     })
                 },enabled = !pending,onClick = { menu=false; organize(entry,action) })
-            }
-        }
-    }
-}
-
-@Composable
-fun WorkTasks(tasks:List<WorkItem>,review:()->Unit) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Header("Tasks") }
-        if (tasks.isEmpty()) item {
-            Box(Modifier.fillParentMaxHeight(.8f)) { RyoniIntro("No active tasks","Tasks you give your bots will appear here.") }
-        }
-        items(tasks) { task ->
-            var expanded by remember(task.title) { mutableStateOf(false) }
-            Panel {
-                Column(Modifier.fillMaxWidth().clickable { expanded=!expanded }.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(task.bot+" · "+when(task.state) {
-                        "ask" -> "Needs you"
-                        "work" -> "Working"
-                        "held" -> "Stopped"
-                        "check" -> "Checking"
-                        else -> task.state.replaceFirstChar { it.uppercase() }
-                    },style = type.labelLarge,color = colors.primary)
-                    Text(task.title,style = type.titleMedium)
-                    if (task.detail.isNotBlank()) Text(task.detail,style = type.bodyMedium,color = colors.onSurfaceVariant,
-                        maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-                    if (task.state=="ask") FilledTonalButton(review,shape=form.action) { Text("Review questions") }
-                }
             }
         }
     }

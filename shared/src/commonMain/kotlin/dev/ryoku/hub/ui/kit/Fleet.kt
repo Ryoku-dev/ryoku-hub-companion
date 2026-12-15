@@ -44,7 +44,7 @@ fun Fleet(k: KitState, a: Actions) {
         if (k.bots.isNotEmpty()) item {
             val busy = k.bots.count { it.state == "working" }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),verticalAlignment = Alignment.CenterVertically) {
-                Text("Ryoni",Modifier.weight(1f),style = type.headlineSmall)
+                Text("Bots",Modifier.weight(1f),style = type.headlineSmall)
                 if (busy > 0) Text("$busy working",style = type.labelLarge,color = colors.primary)
             }
         }
@@ -75,7 +75,7 @@ fun Fleet(k: KitState, a: Actions) {
 }
 
 @Composable
-fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit)? = null) {
+fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit)? = null,manage:(()->Unit)? = null) {
     val canSend = k.draft.isNotBlank() && !k.loading && !k.pending && k.error == null && bot.blocked.isEmpty()
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -85,7 +85,8 @@ fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit
             Text(bot.name,style = type.titleLarge,maxLines = 1,overflow = TextOverflow.Ellipsis)
             Text(bot.caption,style = type.bodyMedium,color = colors.onSurfaceVariant, maxLines = 1,overflow = TextOverflow.Ellipsis)
         }
-        Glyph(icons.Refresh,"Refresh messages") { a.kit(KitEvent.Refresh) }
+        if (manage!=null) Glyph(icons.Tune,"Manage "+bot.name,manage)
+        else Glyph(icons.Refresh,"Refresh messages") { a.kit(KitEvent.Refresh) }
     }
     if (k.loading || k.pending) LinearProgressIndicator(Modifier.fillMaxWidth())
     val scroll = rememberLazyListState()
@@ -97,9 +98,9 @@ fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit
         items(k.messages.asReversed()) { line ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement = if (line.mine) Arrangement.End else Arrangement.Start) {
                 SelectionContainer {
-                    Text(line.text,Modifier.widthIn(max = 320.dp).background(
-                        if (line.mine) colors.primaryContainer else colors.surfaceContainer,form.panel).padding(14.dp),
-                        style = type.bodyLarge,color = if (line.mine) colors.onPrimaryContainer else colors.onSurface)
+                    if (line.mine) Text(line.text,Modifier.widthIn(max=320.dp).background(colors.surfaceContainerHigh,form.panel)
+                        .padding(14.dp),style=type.bodyLarge)
+                    else RyoniText(line.text)
                 }
             }
         }
@@ -109,6 +110,7 @@ fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit
                 color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
         }
     }
+    if (bot.queued>0) Text("${bot.queued} queued",style=type.labelMedium,color=colors.primary)
     k.error?.let { KitError(it,a) }
     if (bot.state=="approval" && review!=null) {
         Button(review,modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),shape = form.action) {
@@ -146,7 +148,7 @@ internal fun Portraits() {
 }
 
 @Composable
-private fun Portrait(key: String, modifier: Modifier) {
+internal fun Portrait(key: String, modifier: Modifier) {
     val picture = when (key) {
         "barbell" -> Res.drawable.kit_barbell
         "book" -> Res.drawable.kit_book

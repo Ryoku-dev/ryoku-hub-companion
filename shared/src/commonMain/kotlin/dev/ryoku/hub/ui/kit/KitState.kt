@@ -11,7 +11,9 @@ fun String.isApkName() = length > 4 && endsWith(".apk",ignoreCase = true)
 
 data class Bot(
     val id: String, val name: String, val portrait: String, val state: String,
-    val status: String, val thread: String, val blocked: String, val permission: String = ""
+    val status: String, val thread: String, val blocked: String, val permission: String = "",
+    val paused: Boolean=false, val active: Boolean=false, val manager:Boolean=false, val hasChat:Boolean=false,
+    val queued:Int=0
 )
 
 data class BotLine(val mine: Boolean, val text: String)

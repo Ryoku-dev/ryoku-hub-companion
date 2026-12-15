@@ -30,6 +30,9 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     val threadState=rememberSaveableStateHolder()
     val drafts=memory.drafts
     var drawer by remember { mutableStateOf(false) }
+    var browsing by remember { mutableStateOf(false) }
+    var creation by remember { mutableStateOf<Pair<String,String>?>(null) }
+    var engines by remember { mutableStateOf<List<EngineChoice>?>(null) }
     var picker by remember { mutableStateOf<Job?>(null) }
     var models by remember { mutableStateOf<List<ModelOption>?>(null) }
     var project by memory.project
@@ -50,6 +53,8 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     fun change(item:ThreadItem?) {
         if (item!=null && threadId==item.id) {drawer=false;return}
         drawer=false
+        browsing=false
+        creation=null
         picker?.cancel()
         models=null
         poll?.cancel()
@@ -76,6 +81,8 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         refreshing=false
         error = (e as? LinkException)?.message ?: "Couldn’t reach Ryoni. Check your connection."
         if (e is LinkException && e.code in listOf(401,403)) {
+            browsing=false
+            creation=null
             chat=null
             index=null
             reviews=emptyList()
@@ -108,9 +115,18 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         }
     }
 
-    fun startThread(id:String, draft:String) = action {
+    fun startThread(id:String,draft:String) {
+        if (pending) return
+        drawer=false
+        error=null
+        creation=id to draft
+    }
+    fun createThread(id:String,draft:String,model:String) = action {
         val target=if (id=="local") id else id.ticket()
-        val created=link.onDesktop(peer) { json("ryoni/projects/"+target,JSONObject()).getJSONObject("thread").threadEntry() }
+        val body=JSONObject().apply { if (model.isNotEmpty()) put("model",model.ticket()) }
+        val created=link.onDesktop(peer) { json("ryoni/projects/"+target,body).getJSONObject("thread").threadEntry() }
+        creation=null
+        browsing=false
         picker?.cancel()
         drawer=false
         dialogs=emptyList()
@@ -119,6 +135,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         tab=WorkTab.Threads
         if (draft.isNotEmpty()) drafts[created.id]=draft
         index=index?.withThread(created)
+        project=created.project
         threadId=created.id
     }
     fun create(id:String) = startThread(id,"")
@@ -157,6 +174,19 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     }
     BackHandler { if (drawer) drawer=false else if (thread!=null) change(null) else if(tab!=WorkTab.Threads) select(WorkTab.Threads) else actions.back() }
 
+    creation?.let { (target,draft) ->
+        LaunchedEffect(peer.id,target) {
+            try {
+                engines=link.onDesktop(peer) {
+                    json("ryoni/engines").rows("options") { EngineChoice(it.getString("id").ticket(),
+                        it.getString("engine"),it.getString("model"),it.optBoolean("default")) }
+                }
+            } catch(e:CancellationException) {throw e}
+            catch(e:Exception) {engines=emptyList()}
+        }
+        NewThreadSheet(index?.projects.orEmpty(),target,draft,engines,pending,error,
+            dismiss={creation=null;again()},create={id,model->createThread(id,draft,model)})
+    }
     if (thread!=null) {
         val path="ryoni/threads/"+thread.id.ticket()
         val draft=drafts[thread.id].orEmpty()
@@ -164,6 +194,15 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         fun edit(value:String) {
             if (value.length>24000) {error="Messages can have up to 24,000 characters.";return}
             if (value.isEmpty()) drafts.remove(thread.id) else drafts[thread.id]=value
+        }
+        val folder=index?.projects?.firstOrNull {it.id==thread.project && !it.local}
+        if (browsing && folder!=null && desktop.files) {
+            ProjectPane(link,peer,folder,mention={ path ->
+                val mention=if (path.any {it.isWhitespace()}) "@\""+path+"\"" else "@"+path
+                edit(listOf(draft.trimEnd(),mention).filter {it.isNotEmpty()}.joinToString(" ")+" ")
+                browsing=false
+            },close={browsing=false})
+            return
         }
         val media=rememberMedia(thread.id,files,{ chosen ->
             if (chosen.isEmpty()) memory.media.remove(thread.id) else memory.media[thread.id]=chosen
@@ -218,7 +257,11 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                     val first=shown.turns.firstOrNull()?.id ?: return@action
                     val earlier=link.onDesktop(peer) {json(path+"?before="+first.ticket()).transcript(thread.id)}
                     chat=shown.copy(turns=(earlier.turns+shown.turns).distinctBy { it.id },more=earlier.more)
-                }},retry=::again,error=error,requests=dialogs,granted=desktop.reviews,reply=::respond) {
+                }},retry=::again,error=error,requests=dialogs,granted=desktop.reviews,reply=::respond,
+                browse=if(folder==null) null else ({
+                    if (desktop.files) browsing=true
+                    else error="Allow file sharing in Super + K → Phone to browse projects."
+                })) {
                     AttachmentStrip(files) { item ->
                         if (!pending) {
                             val remaining=files-item
@@ -234,7 +277,9 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     }
     val data=index
     val attention=data?.threads.orEmpty().filter { it.state=="attention" }
-    Workspace(desktop.name,tab,::select,actions::open,reviews.size+attention.size,data!=null,
+    val questions=data?.tasks.orEmpty().count {it.state=="ask"}
+    val waiting=reviews.size+attention.size+questions
+    Workspace(desktop.name,tab,::select,actions::open,waiting,data!=null,
         pending || (refreshing && tab!=WorkTab.Threads),error,::reload) { selected ->
         if (data!=null && selected==tab) when(selected) {
             WorkTab.Threads -> threadState.SaveableStateProvider("threads") {
@@ -243,27 +288,26 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                         link.onDesktop(peer) { json("ryoni/threads/"+target.id.ticket(),ThreadAction(op).body()) }
                     } }
             }
-            WorkTab.Tasks -> WorkTasks(data.tasks) { select(WorkTab.Review) }
-            WorkTab.Issues -> {
-                val projects=data.projects.filterNot { it.local }
-                val repo=projects.firstOrNull { it.id==project } ?: projects.firstOrNull()
-                if (repo==null) NoRepository()
-                else Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.padding(horizontal = 16.dp)) { ProjectMenu(projects,repo.id,{project=it}) }
-                    Box(Modifier.weight(1f)) {
-                        ForgePane(link,peer,repo.id,discuss={ draft -> startThread(repo.id,draft) },
-                            back={ select(WorkTab.Threads) })
-                    }
+            WorkTab.Dashboard -> DashboardPane(link,peer,refresh,data,waiting,::select)
+            WorkTab.Tasks -> WorkTasks(data.tasks,desktop.reviews,pending,error,{select(WorkTab.Review)}) { id,op,text,done ->
+                action {
+                    val key=if(id=="new") id else id.ticket()
+                    val body=JSONObject().put("action",op).put("text",text)
+                    link.onDesktop(peer){json("ryoni/tasks/"+key,body)}
+                    done()
                 }
             }
-            WorkTab.Review -> ReviewPane(reviews,attention,desktop.reviews,!pending && error==null,::change,::respond)
-            WorkTab.Bots -> WorkspaceBots(link,peer,actions,refresh) { select(WorkTab.Review) }
+            WorkTab.Issues -> Repositories(link,peer,data,project,refresh,
+                discuss=::startThread,back={select(WorkTab.Threads)})
+            WorkTab.Review -> ReviewPane(reviews,attention,desktop.reviews,!pending && error==null,::change,::respond,
+                questions) {select(WorkTab.Tasks)}
+            WorkTab.Bots -> WorkspaceBots(link,peer,actions,refresh,desktop.reviews) { select(WorkTab.Review) }
         }
     }
 }
 
 @Composable
-private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,refresh:Int,review:()->Unit) {
+private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,refresh:Int,reviews:Boolean,review:()->Unit) {
     val scope=rememberCoroutineScope()
     var kit by remember { mutableStateOf(KitState(tab=KitTab.Bots)) }
     val controller=remember { KitController(scope,link) {kit=it} }
@@ -281,6 +325,33 @@ private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,refresh:Int,
     BackHandler(kit.bot!=null) { controller.dispatch(KitEvent.Back) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val bot=kit.bot
-        if (bot!=null) Conversation(kit,bot,local,review) else Fleet(kit,local)
+        if (bot==null) Fleet(kit,local) else key(bot.id) {
+            var managing by remember { mutableStateOf<Bot?>(null) }
+            var pending by remember { mutableStateOf(false) }
+            var failure by remember { mutableStateOf<String?>(null) }
+            Conversation(kit,bot,local,review) {failure=null;managing=bot}
+            managing?.let { target ->
+                val stale=target.thread!=bot.thread
+                ManageBot(target,reviews,pending || kit.pending,
+                    if (stale) "This conversation changed. Reopen controls to continue." else failure,
+                    dismiss={managing=null}) { op,text,permission ->
+                    if (!stale && !pending && !kit.pending) {
+                        pending=true
+                        failure=null
+                        scope.launch {
+                            try {
+                                val body=JSONObject().put("thread",target.thread.ticket()).put("action",op)
+                                    .put("text",text).put("permission",permission)
+                                link.onDesktop(peer) {json("ryoni/bots/"+target.id.ticket(),body)}
+                                managing=null
+                                controller.dispatch(KitEvent.Refresh)
+                            } catch(e:CancellationException) { throw e }
+                            catch(e:Exception) {failure=(e as? LinkException)?.message ?: "Couldn’t update this bot."}
+                            finally {pending=false}
+                        }
+                    }
+                }
+            }
+        }
     }
 }

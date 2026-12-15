@@ -41,7 +41,8 @@ internal fun JSONObject.workspace() = WorkIndex(
     rows("projects") { Project(it.getString("id").also { id -> if (id!="local") id.ticket() },
         it.getString("name"),it.optBoolean("local")) },
     rows("threads") { it.threadEntry() },
-    rows("tasks") { WorkItem(it.getString("title"),it.optString("detail"),it.optString("bot"),it.optString("state")) }
+    rows("tasks") { WorkItem(it.getString("title"),it.optString("detail"),it.optString("bot"),it.optString("state"),
+        it.optString("id").also { key->if(key.isNotBlank()) key.ticket() },it.optBoolean("flow"),age(it.optLong("updated"))) }
 )
 
 internal fun WorkIndex.withThread(item:ThreadItem):WorkIndex {

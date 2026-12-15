@@ -4,6 +4,10 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -18,13 +22,14 @@ import androidx.compose.ui.unit.*
 data class Project(val id:String, val name:String, val local:Boolean)
 data class ThreadItem(val id:String,val title:String,val project:String,val state:String,val model:String,
                       val permission:String,val age:String)
-data class WorkItem(val title:String,val detail:String,val bot:String,val state:String)
+data class WorkItem(val title:String,val detail:String,val bot:String,val state:String,
+                    val id:String="",val flow:Boolean=false,val age:String="")
 data class WorkIndex(val projects:List<Project>,val threads:List<ThreadItem>,val tasks:List<WorkItem>)
 data class Turn(val id:String,val mine:Boolean,val text:String,val time:String,val tools:List<WorkStep> = emptyList())
 data class Transcript(val turns:List<Turn>, val busy:Boolean, val status:String, val stream:String, val more:Boolean,
                       val queued:List<String>, val hasDraft:Boolean, val progress:ProgressInfo=ProgressInfo(),
                       val queue:List<QueuedMessage> = emptyList())
-enum class WorkTab { Threads, Bots, Tasks, Review, Issues }
+enum class WorkTab { Dashboard, Threads, Bots, Tasks, Review, Issues }
 
 @Composable
 internal fun RyoniMark(color: Color, modifier: Modifier) {
@@ -51,7 +56,7 @@ fun Workspace(
     page:@Composable (WorkTab)->Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 8.dp),
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Ryoni,switch) }
             if (available && tab!=WorkTab.Issues) Glyph(icons.Refresh,"Refresh Ryoni on $name",refresh)
@@ -64,9 +69,7 @@ fun Workspace(
             }
             return@Column
         }
-        Box(Modifier.fillMaxWidth().height(3.dp)) {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
         if (error != null) WorkFailure(error,refresh)
         val design = form
         AnimatedContent(tab,Modifier.weight(1f),transitionSpec = {
@@ -75,13 +78,38 @@ fun Workspace(
                 sign * it/9
             }) togetherWith fadeOut(tween(design.press))
         }) { current -> page(current) }
-        BottomNavigation(tab,listOf(
+        val haptic=LocalHapticFeedback.current
+        val destinations=listOf(
+            Destination(WorkTab.Dashboard,"Home",icons.Insights),
             Destination(WorkTab.Threads,"Threads",icons.Forum),
             Destination(WorkTab.Bots,"Bots",icons.SmartToy),
             Destination(WorkTab.Tasks,"Tasks",icons.Checklist),
             Destination(WorkTab.Review,"Review",icons.PendingActions,reviewCount),
-            Destination(WorkTab.Issues,"Issues",icons.Adjust)
-        ),choose)
+            Destination(WorkTab.Issues,"GitHub",icons.Code)
+        )
+        Surface(color=colors.surfaceContainer) {
+            Row(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
+                for (item in destinations) {
+                    val active=item.id==tab
+                    val fill by animateColorAsState(if (active) colors.secondaryContainer else Color.Transparent,
+                        tween(form.press,easing=form.curve))
+                    val tint=if (active) colors.onSecondaryContainer else colors.onSurfaceVariant
+                    Column(Modifier.weight(1f).heightIn(min=48.dp).clip(form.action)
+                        .selectable(active,role=Role.Tab) {
+                            if (!active) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            choose(item.id)
+                        },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                        Box(Modifier.width(46.dp).height(28.dp).background(fill,form.action),contentAlignment=Alignment.Center) {
+                            BadgedBox(badge={ if (item.badge>0) Badge { Text(item.badge.toString()) } }) {
+                                Icon(item.icon,null,Modifier.size(20.dp),tint=tint)
+                            }
+                        }
+                        Text(item.label,style=type.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis,
+                            color=if (active) colors.primary else colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }
 

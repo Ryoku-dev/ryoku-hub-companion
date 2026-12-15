@@ -30,19 +30,32 @@ sealed interface Reply {
 
 @Composable
 fun ReviewPane(items:List<Review>,threads:List<ThreadItem>,granted:Boolean,enabled:Boolean,
-               open:(ThreadItem)->Unit,reply:(Review,Reply)->Unit) {
+               open:(ThreadItem)->Unit,reply:(Review,Reply)->Unit,questions:Int=0,tasks:()->Unit={}) {
+    val groups=remember(items) { items.groupBy { it.origin } }
     LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(horizontal = 18.dp,vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Header("Review") {} }
+        item {
+            Row(Modifier.fillMaxWidth().heightIn(min=42.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text("Review",Modifier.weight(1f),style=type.titleLarge)
+                val waiting=items.size+threads.size+questions
+                if (waiting>0) Text("$waiting waiting",style=type.labelLarge,color=colors.primary)
+            }
+        }
+        if (questions>0) item {
+            Panel { Item(icons.Checklist,"Task questions","$questions waiting for an answer",tasks) }
+        }
         if (!granted) item { AccessHint() }
-        if (items.isEmpty() && threads.isEmpty()) item {
+        if (items.isEmpty() && threads.isEmpty() && questions==0) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 56.dp),horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(icons.DoneAll,null,Modifier.size(38.dp),tint = colors.primary)
                 Text("You’re caught up",style = type.titleLarge,modifier = Modifier.padding(top = 12.dp))
             }
         }
-        items(items,key = {it.id}) { item ->
-            Box(Modifier.animateItem()) { ReviewCard(item,granted,enabled,reply) }
+        for ((origin,rows) in groups) {
+            item { Section(origin.ifBlank { "Requests" }+"  ·  "+rows.size) }
+            items(rows,key = {it.id}) { item ->
+                Box(Modifier.animateItem()) { ReviewCard(item,granted,enabled,reply,showOrigin=false) }
+            }
         }
         if (threads.isNotEmpty()) item { Text("In threads",style = type.titleMedium,modifier = Modifier.padding(top = 10.dp)) }
         items(threads,key = {it.id}) { thread ->
@@ -52,15 +65,15 @@ fun ReviewPane(items:List<Review>,threads:List<ThreadItem>,granted:Boolean,enabl
 }
 
 @Composable
-private fun AccessHint() {
+internal fun AccessHint() {
     Text("To reply here, open Super + K → Phone → Access → Tools on your desktop and turn on Ryoni approvals.",
         color = colors.onSurfaceVariant,style = type.bodyMedium)
 }
 
 @Composable
-fun ReviewCard(item:Review,granted:Boolean,enabled:Boolean,reply:(Review,Reply)->Unit) = key(item.id) {
+fun ReviewCard(item:Review,granted:Boolean,enabled:Boolean,reply:(Review,Reply)->Unit,showOrigin:Boolean=true) = key(item.id) {
     var opened by remember { mutableStateOf(false) }
-    Surface(shape = form.panel,color = colors.secondaryContainer,
+    Surface(shape = form.panel,color = colors.surfaceContainer,
         onClick = { opened=true },modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -70,7 +83,7 @@ fun ReviewCard(item:Review,granted:Boolean,enabled:Boolean,reply:(Review,Reply)-
                 else -> Icons.AutoMirrored.Outlined.HelpOutline
             },null)
             Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.origin,style = type.labelLarge)
+                if (showOrigin) Text(item.origin,style = type.labelLarge)
                 Text(item.title,style = type.titleMedium)
                 val summary=when (item.kind) {
                     "confirm","input" -> item.detail.lineSequence().firstOrNull().orEmpty()

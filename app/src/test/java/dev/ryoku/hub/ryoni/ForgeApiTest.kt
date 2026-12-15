@@ -94,4 +94,23 @@ class ForgeApiTest {
             first.withPage(thread().put("repository","another/repo"),2,repo,true)
         }
     }
+    @Test fun pullTabsPinTheirRemoteAndRejectCrossRepositoryRequests() {
+        val pulls=ForgeFilter(pulls=true)
+        for (tab in listOf("conversation","files","checks","commits")) {
+            assertEquals("ryoni/projects/$project/pulls/92?page=1&repo=ryoku-dev%2Fsample&tab=$tab",
+                pulls.path(project,1,92,repo,tab))
+        }
+        assertThrows(IllegalArgumentException::class.java) { pulls.path(project,1,92,"a/../b","files") }
+        assertThrows(IllegalArgumentException::class.java) { ForgeFilter().path(project,1,92,repo,"files") }
+        assertThrows(IllegalArgumentException::class.java) { pulls.path(project,1,92,repo,"write") }
+        val item=ForgeList().withPage(page(1),1,true).items.single()
+        val body=thread().put("item",item(1).put("checks","passing").put("head","new").put("base","main"))
+            .put("comments",JSONArray().put(JSONObject().put("id","a.kt").put("author","a.kt")
+                .put("body","+line").put("at","modified  +1  −0")))
+        val result=ForgeDetail(item,tab="files").withPage(body,1,repo,true)
+        assertEquals("files",result.tab)
+        assertEquals("passing",result.item.checks)
+        assertEquals("new",result.item.head)
+        assertEquals("modified  +1  −0",result.comments.single().date)
+    }
 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -27,7 +28,7 @@ import kotlinx.coroutines.launch
 fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEditor,list:LazyListState,
                back:()->Unit,sidebar:()->Unit,older:()->Unit,retry:()->Unit,error:String?,
                requests:List<Review>,granted:Boolean,reply:(Review,Reply)->Unit,
-               attachments:@Composable ()->Unit) {
+               browse:(()->Unit)?=null,attachments:@Composable ()->Unit) {
     val scope=rememberCoroutineScope()
     val focus=remember { FocusRequester() }
     val searchFocus=remember { FocusRequester() }
@@ -70,7 +71,7 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
     }) {
         ThreadBar(entry,project,editor,if (searching) ::closeSearch else back,sidebar,refresh=retry,search={
             searching=!searching; query=""; match=0
-        },info=progress)
+        },info=progress,browse=browse)
         if (searching) {
             LaunchedEffect(Unit) { searchFocus.requestFocus() }
             OutlinedTextField(query,{query=it;match=0},Modifier.fillMaxWidth().padding(horizontal=12.dp)
@@ -108,8 +109,8 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
                             }
                         }
                 }
-            } else LazyColumn(Modifier.fillMaxSize(),state=list,reverseLayout=true,contentPadding=PaddingValues(16.dp),
-                verticalArrangement=Arrangement.spacedBy(18.dp,Alignment.Top)) {
+            } else LazyColumn(Modifier.fillMaxSize(),state=list,reverseLayout=true,contentPadding=PaddingValues(horizontal=18.dp,vertical=14.dp),
+                verticalArrangement=Arrangement.spacedBy(14.dp,Alignment.Top)) {
                 if (requests.isNotEmpty()) item("requests") {
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         for (item in requests) ReviewCard(item,granted,!pending && error==null,reply)
@@ -151,16 +152,16 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
 
 @Composable
 private fun ThreadBar(entry:ThreadItem,project:String,editor:ThreadEditor,back:()->Unit,sidebar:()->Unit,
-                      refresh:()->Unit,search:()->Unit,info:ProgressInfo) {
+                      refresh:()->Unit,search:()->Unit,info:ProgressInfo,browse:(()->Unit)?) {
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var name by remember(entry.title) { mutableStateOf(entry.title) }
     val permission=when (entry.permission) { "full"->"Full access"; "read-only"->"Read only"; "ask"->"Ask"; else->"" }
-    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=6.dp),
+    Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=1.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         IconButton(back) {Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back to workspace")}
         Column(Modifier.weight(1f).clip(form.panel).clickable { sidebar() }.padding(vertical=4.dp)) {
-            Text(entry.title,style=type.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(entry.title,style=type.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 Icon(icons.FolderOpen,null,Modifier.size(14.dp),tint=colors.primary)
                 Text(listOf(project,permission).filter(String::isNotBlank).joinToString("  ·  "),style=type.labelMedium,
@@ -168,18 +169,14 @@ private fun ThreadBar(entry:ThreadItem,project:String,editor:ThreadEditor,back:(
                 Icon(icons.ExpandMore,"Switch thread",Modifier.size(15.dp),tint=colors.onSurfaceVariant)
             }
         }
-        if (info.limit>0) {
-            val used=(info.used.toFloat()/info.limit).coerceIn(0f,1f)
-            Box(Modifier.size(42.dp).clip(form.action).clickable {menu=true},contentAlignment=Alignment.Center) {
-                CircularProgressIndicator(progress={used},modifier=Modifier.size(34.dp),strokeWidth=2.dp,
-                    trackColor=colors.outlineVariant)
-                Text(((used*100).toInt()).toString()+"%",style=type.labelMedium)
-            }
-        }
+        if (browse!=null) IconButton(browse) { Icon(icons.FolderOpen,"Project files") }
         Box {
             IconButton({menu=true}) { Icon(icons.MoreHoriz,"Thread actions") }
             DropdownMenu(menu,{menu=false},shape=form.panel) {
-                if (info.limit>0) Text("${info.used} / ${info.limit} tokens",Modifier.padding(16.dp),style=type.bodySmall)
+                if (info.limit>0) Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text("${info.used} / ${info.limit} tokens",style=type.bodySmall)
+                    LinearProgressIndicator(progress={(info.used.toFloat()/info.limit).coerceIn(0f,1f)},modifier=Modifier.width(164.dp))
+                }
                 DropdownMenuItem({Text("Switch thread")},{menu=false;sidebar()},leadingIcon={Icon(icons.Forum,null)})
                 DropdownMenuItem({Text("Find in chat")},{menu=false;search()},leadingIcon={Icon(icons.Search,null)})
                 DropdownMenuItem({Text("Rename")},{menu=false;name=entry.title;rename=true},leadingIcon={Icon(icons.Edit,null)})
@@ -220,16 +217,16 @@ private fun TurnRow(turn:Turn,highlight:Boolean,editor:ThreadEditor,insert:(Stri
     val mine=turn.mine
     var expanded by remember(turn.id) { mutableStateOf(false) }
     val long=mine && (turn.text.length>540 || turn.text.count {it=='\n'}>8)
-    val shade=if (highlight) colors.secondaryContainer else if (mine) colors.primaryContainer else Color.Transparent
+    val shade=if (highlight) colors.primaryContainer else if (mine) colors.surfaceContainerHigh else Color.Transparent
     Column(Modifier.fillMaxWidth(),horizontalAlignment=if (mine) Alignment.End else Alignment.Start) {
         if (!mine && turn.text.isNotBlank()) Author(turn.time)
         if (turn.tools.isNotEmpty()) ActivitySteps(turn.tools,false)
         if (turn.text.isNotEmpty()) {
             if (mine) BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopEnd) {
                 Surface(shape=form.shape(form.dialog),color=shade,modifier=Modifier.widthIn(max=maxWidth*.90f)) {
-                Column(Modifier.padding(horizontal=16.dp,vertical=12.dp)) {
+                Column(Modifier.animateContentSize(tween(form.duration,easing=form.curve)).padding(horizontal=15.dp,vertical=11.dp)) {
                     SelectionContainer {
-                        Text(turn.text,style=type.bodyLarge,maxLines=if (long && !expanded) 6 else Int.MAX_VALUE,
+                        Text(turn.text,style=type.bodyLarge.copy(lineHeight=25.sp),maxLines=if (long && !expanded) 6 else Int.MAX_VALUE,
                             overflow=TextOverflow.Ellipsis)
                     }
                     if (long) TextButton({expanded=!expanded}) {Text(if(expanded) "Show less" else "Show more")}

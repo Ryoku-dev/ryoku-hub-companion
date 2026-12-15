@@ -16,6 +16,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 private val inline=Regex(
@@ -59,8 +60,15 @@ private fun RichLine(text:String,style:TextStyle,modifier:Modifier=Modifier) {
 @Composable
 fun RyoniText(text:String) {
     val blocks=remember(text) { messageBlocks(text) }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        for (part in blocks) when(part) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        for (part in blocks) MarkdownPart(part)
+    }
+}
+
+@Composable
+internal fun MarkdownPart(part:MessageBlock) {
+    val body=type.bodyLarge.copy(fontSize=16.sp,lineHeight=26.sp)
+    when(part) {
             is MessageBlock.Code -> CodeSample(part)
             is MessageBlock.Table -> MessageTable(part.rows)
             is MessageBlock.Body -> when {
@@ -71,15 +79,14 @@ fun RyoniText(text:String) {
                 },Modifier.semantics { heading() })
                 part.marker!="" -> Row(Modifier.padding(start=(part.indent*7).dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(part.marker,color=colors.primary,style=type.bodyLarge)
-                    RichLine(part.text,type.bodyLarge)
+                    RichLine(part.text,body)
                 }
                 part.quote -> Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Spacer(Modifier.width(3.dp).fillMaxHeight().background(colors.primary,form.action))
-                    RichLine(part.text,type.bodyLarge.copy(color=colors.onSurfaceVariant))
+                    RichLine(part.text,body.copy(color=colors.onSurfaceVariant))
                 }
-                else -> RichLine(part.text,type.bodyLarge)
+                else -> RichLine(part.text,body)
             }
-        }
     }
 }
 

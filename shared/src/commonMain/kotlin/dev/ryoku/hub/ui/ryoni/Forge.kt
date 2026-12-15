@@ -21,6 +21,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -31,18 +35,20 @@ data class ForgeFilter(val pulls: Boolean = false, val state: String = "open", v
 }
 
 data class ForgeItem(val number: Int, val title: String, val state: String, val author: String, val updated: String,
-                     val comments: Int, val labels: List<String>, val draft: Boolean, val url: String = "")
+                     val comments: Int, val labels: List<String>, val draft: Boolean, val url: String = "",
+                     val checks:String="",val checkCount:Int=0,val review:String="",val merge:String="",
+                     val head:String="",val base:String="",val additions:Int=0,val deletions:Int=0,val changedFiles:Int=0)
 data class ForgeComment(val id: String, val author: String, val body: String, val at: String, val date: String)
 data class ForgeList(val repository: String = "", val items: List<ForgeItem> = emptyList(), val page: Int = 0,
                      val more: Boolean = false, val total: Int = -1)
 data class ForgeDetail(val item: ForgeItem, val body: String = "", val comments: List<ForgeComment> = emptyList(),
-                       val page: Int = 0, val more: Boolean = false, val commentsError: String? = null)
+                       val page: Int = 0, val more: Boolean = false, val commentsError: String? = null,val tab:String="conversation")
 
 @Composable
 fun ForgeBrowser(
     filter: ForgeFilter, list: ForgeList, detail: ForgeDetail?, loading: Boolean, error: String?,
     change: (ForgeFilter) -> Unit, open: (ForgeItem) -> Unit, browser: (String) -> Unit,
-    discuss:(String)->Unit, back: () -> Unit, refresh: () -> Unit, retry: () -> Unit, more: () -> Unit
+    switchTab:(String)->Unit,discuss:(String)->Unit, back: () -> Unit, refresh: () -> Unit, retry: () -> Unit, more: () -> Unit
 ) {
     val scroll = rememberLazyListState()
     val focus = LocalFocusManager.current
@@ -93,38 +99,52 @@ fun ForgeBrowser(
                     if (row.url.isNotEmpty()) Glyph(Icons.AutoMirrored.Outlined.OpenInNew,"Open on GitHub") { browser(row.url) }
                     Glyph(icons.Refresh,"Refresh discussion",refresh)
                 }
-                LazyColumn(Modifier.fillMaxWidth().weight(1f),contentPadding = PaddingValues(bottom = 24.dp),
+                if (filter.pulls) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        for ((tab,label) in listOf("conversation" to "Chat","files" to "Files","checks" to "Checks","commits" to "Commits")) {
+                            FilterChip(selected.tab==tab,{ if (selected.tab!=tab) switchTab(tab) },label={Text(label)},shape=form.action)
+                        }
+                    }
+                }
+                val detailScroll=remember(selected.tab) { LazyListState() }
+                LazyColumn(Modifier.fillMaxWidth().weight(1f),state=detailScroll,contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Row(Modifier.padding(top = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             ForgeRow(row,filter.pulls,true)
                         }
                     }
-                    item {
+                    if (selected.tab=="conversation") item {
                         FilledTonalButton({discuss(row.discussion(list.repository,filter.pulls))},shape=form.action) {
                             RyoniMark(colors.onSecondaryContainer,Modifier.size(18.dp))
                             Text("Draft in Ryoni",Modifier.padding(start=8.dp))
                         }
                     }
-                    if (selected.body.isNotBlank()) item {
+                    if (selected.tab=="conversation" && selected.body.isNotBlank()) item {
                         SelectionContainer { RyoniText(selected.body) }
                     }
                     if (selected.page > 0 || selected.comments.isNotEmpty()) item {
-                        Section(if (selected.comments.isEmpty() && !selected.more) "No comments yet" else "Discussion")
+                        val label=if(selected.tab=="conversation") "comments" else selected.tab
+                        if (selected.comments.isEmpty() && !selected.more) Section("No $label yet")
+                        else if (selected.tab=="conversation") Section("Discussion")
                     }
-                    items(selected.comments,key = { it.id }) { comment ->
-                        Panel(Modifier.animateItem()) {
+                    items(selected.comments,key = { selected.tab+"/"+it.id }) { comment ->
+                        if (selected.tab=="files") PatchRow(comment)
+                        else Panel(Modifier.animateItem()) {
                             Column(Modifier.padding(14.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(comment.author.ifBlank { "Unknown author" },Modifier.weight(1f),
                                         style = type.titleSmall,color = colors.primary)
                                     Text(comment.date,style = type.bodySmall,color = colors.onSurfaceVariant)
                                 }
-                                SelectionContainer { RyoniText(comment.body) }
+                                SelectionContainer {
+                                    if (selected.tab=="conversation") RyoniText(comment.body)
+                                    else Text(comment.body,style=type.bodyMedium)
+                                }
                             }
                         }
                     }
-                    item { PageEnd(loading,error,selected.more,"More comments",retry,more) }
+                    item { PageEnd(loading,error,selected.more,if(selected.tab=="conversation") "More comments" else "More "+selected.tab,retry,more) }
                 }
             }
         }
@@ -191,6 +211,15 @@ private fun RowScope.ForgeRow(item: ForgeItem, pulls: Boolean, expanded: Boolean
             maxLines = if (expanded) Int.MAX_VALUE else 3,overflow = TextOverflow.Ellipsis)
         Text(listOf(if (expanded) "" else "#${item.number}",state,item.author,item.updated)
             .filter { it.isNotBlank() }.joinToString(" · "),style = type.bodySmall,color = colors.onSurfaceVariant)
+        if (pulls) {
+            val signals=listOf(if(item.checkCount>0) "${item.checkCount} checks · ${item.checks}" else "",
+                item.review,item.merge).filter {it.isNotBlank()}.joinToString("  ·  ").replace('_',' ')
+            if (signals!="") Text(signals,style=type.labelMedium,color=if (item.checks=="failing") colors.error else colors.primary)
+            if (expanded && item.base!="" && item.head!="") {
+                Text(item.head+" → "+item.base,style=type.bodyMedium)
+                Text("${item.changedFiles} files    +${item.additions}    −${item.deletions}",style=type.labelLarge,color=colors.primary)
+            }
+        }
         if (item.labels.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (label in item.labels) Text(label,Modifier.background(colors.primaryContainer,form.panel)
@@ -230,4 +259,38 @@ internal fun ForgeItem.discussion(repo:String,pulls:Boolean):String {
     val target=url.ifBlank { "$repo#$number" }
     return if (pulls) "Review pull request $target and flag any risks."
         else "Investigate issue $target and propose a fix."
+}
+
+@Composable
+private fun PatchRow(file:ForgeComment) {
+    var expanded by remember(file.id) {mutableStateOf(false)}
+    val added=colors.primary
+    val removed=colors.error
+    Panel {
+        Row(Modifier.fillMaxWidth().clickable {expanded=!expanded}.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+            Icon(if(expanded) icons.ExpandLess else icons.ExpandMore,"Toggle diff")
+            Column(Modifier.weight(1f).padding(start=8.dp)) {
+                Text(file.author,style=type.titleSmall)
+                Text(file.date,style=type.labelMedium,color=colors.onSurfaceVariant)
+            }
+        }
+        if (expanded) {
+            val patch=remember(file.body,added,removed) {
+                buildAnnotatedString {
+                    for (line in file.body.lineSequence()) {
+                        when {
+                            line.startsWith("+") -> withStyle(SpanStyle(color=added)) {appendLine(line)}
+                            line.startsWith("-") -> withStyle(SpanStyle(color=removed)) {appendLine(line)}
+                            else -> appendLine(line)
+                        }
+                    }
+                }
+            }
+            SelectionContainer {
+                if (file.body.isEmpty()) Text("No text diff available",Modifier.padding(14.dp))
+                else Text(patch,Modifier.horizontalScroll(rememberScrollState()).padding(14.dp),
+                    softWrap=false,style=type.bodySmall,fontFamily=FontFamily.Monospace)
+            }
+        }
+    }
 }
