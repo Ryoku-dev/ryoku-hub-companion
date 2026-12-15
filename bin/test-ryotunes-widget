@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source bin/android-env
+serial="${ANDROID_SERIAL:-emulator-5574}"
+package=dev.ryoku.hub
+component="$package/.MainActivity"
+
+device_shell() { adb -s "$serial" shell "$@"; }
+
+if ! device_shell dumpsys appwidget | grep -F "$package.ryotunes.widget.RyoWidget" >/dev/null; then
+    echo "RyoTunes widget is missing on $serial" >&2
+    exit 1
+fi
+for action in LIBRARY RYOTUNES; do
+    device_shell input keyevent KEYCODE_HOME
+    device_shell am start -W -n "$component" -a "$package.$action"
+    sleep 1
+    if ! device_shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | grep -F "$component" >/dev/null; then
+        echo "Hub did not stay open after $action on $serial" >&2
+        exit 1
+    fi
+done

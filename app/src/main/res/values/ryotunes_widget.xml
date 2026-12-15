@@ -1,6 +1,7 @@
 <resources>
     <string name="ryotunes_widget_name">RyoTunes player</string>
     <string name="ryotunes_widget_description">Play music on this phone and skip through your queue.</string>
+    <string name="ryotunes_widget_device">On this phone</string>
     <string name="ryotunes_widget_browse">Find music</string>
     <string name="ryotunes_widget_open">Open RyoTunes</string>
     <string name="ryotunes_widget_previous">Previous song</string>

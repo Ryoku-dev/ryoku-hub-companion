@@ -41,12 +41,12 @@ internal fun widgetViews(context: Context, options: Bundle, state: WidgetState, 
     val artist = track?.artist?.ifBlank { track.album }.orEmpty()
     fun layout(height: Int) = RemoteViews(context.packageName, R.layout.ryotunes_widget).apply {
         val compact = height < 116
-        val tall = height >= 156 && track != null && artist.isNotBlank()
+        val tall = height >= 156
         if (artwork == null) setImageViewResource(R.id.ryo_backdrop, R.drawable.ryo_widget_sleeve)
         else setImageViewBitmap(R.id.ryo_backdrop, artwork)
         setOnClickPendingIntent(R.id.ryo_card, open)
-        setViewVisibility(R.id.ryo_brand, if (tall) View.VISIBLE else View.GONE)
-        setTextViewText(R.id.ryo_brand, status)
+        setViewVisibility(R.id.ryo_status, if (tall) View.VISIBLE else View.GONE)
+        setTextViewText(R.id.ryo_brand, if (artist.isBlank()) context.getString(R.string.ryotunes_widget_device) else status)
         setTextViewText(R.id.ryo_title, track?.title ?: context.getString(R.string.ryotunes))
         setTextViewTextSize(R.id.ryo_title, TypedValue.COMPLEX_UNIT_SP, if (compact) 16f else if (tall) 22f else 18f)
         setTextViewText(R.id.ryo_artist, if (!tall && (state.error || state.loading)) status else artist.ifBlank { status })

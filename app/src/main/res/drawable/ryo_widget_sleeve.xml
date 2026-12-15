@@ -2,7 +2,7 @@
     android:width="320dp" android:height="160dp" android:viewportWidth="320" android:viewportHeight="160">
     <path android:fillColor="#693C38" android:pathData="M0,0H320V160H0Z"/>
     <path android:fillColor="@color/ryo_widget_sun" android:pathData="M114,160C152,66 233,0 320,0V160Z"/>
-    <group android:translateX="262" android:translateY="76" android:rotation="-24" android:pivotX="0" android:pivotY="0">
+    <group android:translateX="227" android:translateY="69" android:rotation="-24" android:pivotX="0" android:pivotY="0">
         <path android:fillColor="@color/ryo_widget_ink" android:pathData="M-87,0a87,87 0,1 0,174 0a87,87 0,1 0,-174 0"/>
         <path android:fillColor="#3E302A" android:pathData="M0,0L-34,-80A87,87 0,0 1,35 -79Z M0,0L34,80A87,87 0,0 1,-35 79Z"/>
         <path android:strokeColor="#876958" android:strokeWidth=".7" android:strokeAlpha=".65"
