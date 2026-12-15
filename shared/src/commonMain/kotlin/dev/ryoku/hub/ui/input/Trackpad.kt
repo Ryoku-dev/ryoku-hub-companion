@@ -63,7 +63,7 @@ internal fun Trackpad(s: HubState, a: Actions) {
 }
 
 @Composable
-private fun RowScope.ClickButton(right: Boolean, a: Actions) {
+internal fun RowScope.ClickButton(right: Boolean, a: Actions) {
     val haptic = LocalHapticFeedback.current
     FilledTonalButton({
         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
@@ -77,7 +77,7 @@ private fun RowScope.ClickButton(right: Boolean, a: Actions) {
 }
 
 @Composable
-private fun TypeOnComputer(name: String, pad: PadState, focus: FocusRequester, send: (PadEvent) -> Unit) {
+internal fun TypeOnComputer(name: String, pad: PadState, focus: FocusRequester, send: (PadEvent) -> Unit) {
     var draft by remember { mutableStateOf("") }
     var acknowledged by remember(pad.sent) { mutableStateOf(false) }
     LaunchedEffect(pad.sent) {

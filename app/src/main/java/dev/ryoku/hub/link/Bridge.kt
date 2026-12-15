@@ -41,6 +41,9 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
 ) {
     init { require(networkKind(host) != null) }
     private val trust = DesktopTrust(pin)
+    private val identity = HostnameVerifier { name, session ->
+        name == host && session.peerCertificates.firstOrNull()?.let { trust.matches(it.encoded) } == true
+    }
     private val sockets = SSLContext.getInstance("TLS").apply {
         init(null, arrayOf(trust), null)
     }.socketFactory
@@ -70,9 +73,7 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
         try {
             connection.apply {
                 sslSocketFactory = sockets
-                hostnameVerifier = HostnameVerifier { name, session ->
-                    name == host && session.peerCertificates.firstOrNull()?.let { trust.matches(it.encoded) } == true
-                }
+                hostnameVerifier = identity
                 instanceFollowRedirects = false
                 useCaches = false
                 connectTimeout = if (path == "status") 2300 else 5000

@@ -31,7 +31,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
         val easing = form.curve
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
             Box(Modifier.fillMaxSize(),contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = if (s.page == Page.Desk) 1200.dp else 600.dp).fillMaxSize().imePadding()) {
+                Column(Modifier.widthIn(max = when (s.page) { Page.Viewer -> androidx.compose.ui.unit.Dp.Infinity; Page.Desk -> 1200.dp; else -> 600.dp }).fillMaxSize().imePadding()) {
                     AnimatedContent(s.page, Modifier.weight(1f), transitionSpec = {
                         val direction = if (targetState > initialState) 1 else -1
                         if (material) {
@@ -43,7 +43,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 direction * (if (lithic) shift else it / 9)
                             }) togetherWith fadeOut(tween(duration/2))
                     }) { page ->
-                        val inset = if (page == Page.Welcome || page == Page.Home || page == Page.Desk) Modifier else Modifier.statusBarsPadding()
+                        val inset = if (page == Page.Welcome || page == Page.Home || page == Page.Desk || page == Page.Viewer) Modifier else Modifier.statusBarsPadding()
                             .then(if (page !in Page.Home..Page.Kit) Modifier.navigationBarsPadding() else Modifier)
                         Box(inset.fillMaxSize()) {
                             when (page) {
@@ -58,7 +58,8 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 Page.Kit -> Kit(s,a)
                                 Page.Trackpad -> Trackpad(s,a)
                                 Page.Desk -> Desk(s,a)
-                                Page.Mirror -> Mirror(a)
+                                Page.Mirror -> Mirror(s,a)
+                                Page.Viewer -> if (s.page == Page.Viewer) Viewer(s,a)
                                 Page.About -> About(s,a)
                                 Page.Network -> Network(s,a)
                                 Page.Settings -> Settings(s,a)

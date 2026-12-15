@@ -20,10 +20,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var target: String? = null
     private var destination: Page? = null
     private val prefs = app.getSharedPreferences("hub",0)
-    private val client = LinkClient(app)
+    internal val client = LinkClient(app)
     private val clip = Clipboard(app,client)
     private var peers = emptyList<Peer>()
-    private val peer get() = peers.firstOrNull { it.id == state.selected?.id }
+    internal val peer get() = peers.firstOrNull { it.id == state.selected?.id }
     private var poll: Job? = null
     private var transfer: Job? = null
     private var loadingImage: Job? = null
@@ -90,7 +90,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private fun updateSections() {
         val d = state.desktop
         tools.update(peer,foreground && state.page == Page.Kit && d != null,d?.downloads == true,d?.bots == true)
-        pointer.update(peer,foreground && state.page == Page.Trackpad && d?.input == true)
+        pointer.update(peer,foreground && d?.input == true &&
+            (state.page == Page.Trackpad || (state.page == Page.Viewer && d.screen)))
         if (d == null) updater.update(null,null)
         library.update(peer,foreground && state.page == Page.Music && state.desktop != null,
             state.desktop?.music == true)
@@ -167,6 +168,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         }
     }
 
+    override fun quality(sharp: Boolean) { state = state.copy(sharp = sharp) }
+
     override fun open(page: Page) {
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.Home) prefs.edit().putBoolean("started",true).apply()
@@ -182,6 +185,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
             Page.Network -> networkOrigin
             Page.About -> Page.Settings
+            Page.Viewer -> Page.Mirror
             Page.Mirror, Page.Trackpad, Page.Desk -> Page.Remote
             Page.Scan -> Page.Pair
             Page.Pair -> if (state.onboarding) Page.Welcome else Page.Home
@@ -203,7 +207,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     fun visible(visible: Boolean) {
         foreground = visible
-        if (!visible) focus(false)
+        if (!visible) {
+            if (state.page == Page.Viewer) open(Page.Mirror)
+            focus(false)
+        }
         refresh()
     }
 
@@ -213,9 +220,11 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (!foreground) return
         val p = peer ?: return
         poll = viewModelScope.launch {
+            var retryViewer = true
             while (isActive) {
                 try {
                     val data = client.status(p)
+                    retryViewer = true
                     val screen = data.view(state.desktop)
                     updater.update(p, data.build.takeIf { data.updates })
                     val capture = data.capture?.let { CaptureRequest(it.id,it.folder) }
@@ -236,6 +245,13 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                     } else if (!data.clipboard || state.share != null) clip.reset()
                 } catch (e: LinkException) {
                     clip.reset()
+                    if (retryViewer && state.page == Page.Viewer && e.code == 0) {
+                        retryViewer = false
+                        state = state.copy(desktop = state.desktop?.copy(input = false))
+                        updateSections()
+                        delay(400)
+                        continue
+                    }
                     state = state.copy(desktop = null,capture = null,offlineReason = e.message)
                     updateSections()
                     if (e.code == 401) {

@@ -5,6 +5,7 @@
 On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the pairing code in Hub. Use **Access** to pick what your phones can do.
 
 - **Remote** controls your desktop. **Desk mode** keeps the clock, music and system stats in view.
+- **Remote → Mirror screen** works in both directions. For desktop to phone, turn on **Share desktop** in Super+K, then approve a display for each session. **Trackpad & keyboard** adds control.
 - **Kit** opens Ryoget downloads and Ryoni chats. **Music** opens your RyoTunes library.
 - **Settings → About** checks for signed updates from GitHub or a paired computer.
 

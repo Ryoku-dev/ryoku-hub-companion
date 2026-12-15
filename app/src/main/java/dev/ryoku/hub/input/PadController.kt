@@ -5,6 +5,7 @@ import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.link.Peer
 import dev.ryoku.hub.ui.PadEvent
 import dev.ryoku.hub.ui.PadState
+import dev.ryoku.hub.ui.PointGesture
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
@@ -79,6 +80,10 @@ internal class PadQueue {
                 x = (last.x + event.x).coerceIn(-2048,2048),
                 y = (last.y + event.y).coerceIn(-2048,2048)
             ))
+        } else if (event is PadEvent.Point && last is PadEvent.Point && event.gesture == last.gesture &&
+            (event.gesture == PointGesture.Drag || event.gesture == PointGesture.Move)) {
+            events.removeLast()
+            events.addLast(event)
         } else {
             if (events.size >= 12 && event != PadEvent.Release) return false
             if (event == PadEvent.Release && event == last) return false
@@ -94,6 +99,10 @@ internal fun PadEvent.body(): JSONObject {
         is PadEvent.Motion -> {
             data.put("x", x.coerceIn(-2048,2048)).put("y", y.coerceIn(-2048,2048))
             gesture.name.lowercase()
+        }
+        is PadEvent.Point -> {
+            data.put("x", x.coerceIn(0,65535)).put("y", y.coerceIn(0,65535))
+            "point-" + gesture.name.lowercase()
         }
         is PadEvent.Click -> if (right) "right" else "click"
         is PadEvent.Key -> { data.put("key", name); "key" }

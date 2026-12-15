@@ -62,7 +62,7 @@ internal fun RemoteTools(desktop: Desktop?, a: Actions) {
                 }
             }
             Text(if (pad) "Trackpad" else "Mirror screen",style = type.titleMedium,color = accent)
-            Text(if (pad) (if (enabled) "Mouse & keyboard" else "Set up access") else "USB or Wi-Fi",
+            Text(if (pad) (if (enabled) "Mouse & keyboard" else "Set up access") else "Both directions",
                 style = type.bodySmall,color = accent)
         }
     }
@@ -139,10 +139,16 @@ internal fun Network(s: HubState, a: Actions) {
 }
 
 @Composable
-internal fun Mirror(a: Actions) {
+internal fun Mirror(s: HubState, a: Actions) {
+    var desktop by remember { mutableStateOf(true) }
     var wireless by remember { mutableStateOf(true) }
     ScrollPage {
         Header("Mirror screen",a::back)
+        Sections(listOf("Desktop to phone","Phone to desktop"),if (desktop) 0 else 1) { desktop = it == 0 }
+        if (desktop) {
+            ShareDesktop(s,a)
+            return@ScrollPage
+        }
         PairIllustration()
         Sections(listOf("Wi-Fi","USB"),if (wireless) 0 else 1) { wireless = it == 0 }
         Text("Use this phone on Ryoku",style = type.headlineSmall)

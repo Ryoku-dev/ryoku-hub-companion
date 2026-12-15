@@ -70,6 +70,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val actions = object : Actions, HubActions by model {
+            @Composable
+            override fun Video(quality: String, modifier: androidx.compose.ui.Modifier,
+                               size: (Int,Int) -> Unit, frame: () -> Unit, error: (String) -> Unit) {
+                val peer = model.peer ?: return
+                dev.ryoku.hub.stream.DesktopVideo(model.client,peer,quality,modifier,size,frame,error)
+            }
+
             override fun clock(): String = android.text.format.DateFormat.getTimeFormat(this@MainActivity).format(java.util.Date())
             override fun openTailscale() = launch(packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
                 ?: Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.tailscale.ipn")))
@@ -137,10 +144,27 @@ class MainActivity : ComponentActivity() {
             }
             val state = model.state
             BackHandler(state.page != Page.Home && state.page != Page.Welcome) { model.back() }
-            DisposableEffect(state.page == Page.Desk && state.desktop != null) {
+            val viewer = state.page == Page.Viewer
+            val awake = state.page == Page.Desk && state.desktop != null
+            DisposableEffect(awake,viewer) {
                 val view = window.decorView
-                view.keepScreenOn = state.page == Page.Desk && state.desktop != null
-                onDispose { view.keepScreenOn = false }
+                val bars = androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                val controller = WindowCompat.getInsetsController(window,view)
+                val behavior = controller.systemBarsBehavior
+                view.keepScreenOn = awake
+                if (viewer) {
+                    controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(bars)
+                    if (!BuildConfig.DEBUG) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                onDispose {
+                    view.keepScreenOn = false
+                    if (viewer) {
+                        controller.systemBarsBehavior = behavior
+                        controller.show(bars)
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
             }
             SideEffect {
                 WindowCompat.getInsetsController(window,window.decorView).apply {

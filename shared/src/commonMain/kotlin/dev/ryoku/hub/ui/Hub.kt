@@ -2,7 +2,7 @@ package dev.ryoku.hub.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, Kit, Settings, About, Network, Trackpad, Mirror, Desk }
+enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, Kit, Settings, About, Network, Trackpad, Mirror, Desk, Viewer }
 enum class Design { Material, Lithic, Adwaita, Fluent }
 data class CaptureRequest(val id: String, val folder: String)
 data class PhotoPreview(val folder: String, val image: ImageBitmap)
@@ -28,7 +28,8 @@ data class Desktop(
     val route: String, val vitals: Vitals?,
     val wallpaper: ImageBitmap?, val revision: String, val music: Boolean = false,
     val input: Boolean = false, val downloads: Boolean = false, val bots: Boolean = false,
-    val updates: Boolean = false, val tailscale: Boolean = false
+    val updates: Boolean = false, val tailscale: Boolean = false,
+    val screen: Boolean = false, val directTouch: Boolean = false
 )
 
 data class HubState(
@@ -54,6 +55,7 @@ data class HubState(
     val kit: KitState = KitState(),
     val pad: PadState = PadState(),
     val release: Release = Release(),
+    val sharp: Boolean = false,
     val switching: Boolean = false,
     val music: MusicState = MusicState(),
     val playback: LocalPlayback? = null,
@@ -73,6 +75,9 @@ data class HubState(
 interface Actions : HubActions {
     fun connection(enable: Boolean)
     fun enhanced(enable: Boolean)
+    @androidx.compose.runtime.Composable
+    fun Video(quality: String, modifier: androidx.compose.ui.Modifier, size: (Int, Int) -> Unit,
+              frame: () -> Unit, error: (String) -> Unit)
     fun clock(): String
     fun openTailscale()
     fun installUpdate()
@@ -86,6 +91,7 @@ interface Actions : HubActions {
 }
 
 interface HubActions {
+    fun quality(sharp: Boolean)
     fun open(page: Page)
     fun back()
     fun pair(uri: String)

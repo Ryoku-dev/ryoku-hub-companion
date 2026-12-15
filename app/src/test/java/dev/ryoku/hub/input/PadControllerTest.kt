@@ -2,6 +2,7 @@ package dev.ryoku.hub.input
 
 import dev.ryoku.hub.ui.PadEvent
 import dev.ryoku.hub.ui.PadEvent.Gesture
+import dev.ryoku.hub.ui.PointGesture
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -33,6 +34,28 @@ class PadControllerTest {
         assertTrue(queue.add(PadEvent.Release))
         repeat(12) { queue.remove() }
         assertEquals(PadEvent.Release,queue.remove())
+    }
+
+    @Test fun directMotionKeepsLatestPositionAndEveryClick() {
+        val queue = PadQueue()
+        for (gesture in listOf(PointGesture.Move,PointGesture.Drag)) {
+            repeat(1000) { queue.add(PadEvent.Point(it,2*it,gesture)) }
+        }
+        queue.add(PadEvent.Release)
+        val click = PadEvent.Point(1,2,PointGesture.Click)
+        repeat(2) { queue.add(click) }
+        assertEquals(PadEvent.Point(999,1998,PointGesture.Move),queue.remove())
+        assertEquals(PadEvent.Point(999,1998,PointGesture.Drag),queue.remove())
+        assertEquals(PadEvent.Release,queue.remove())
+        repeat(2) { assertEquals(click,queue.remove()) }
+        assertNull(queue.remove())
+    }
+
+    @Test fun directCoordinatesCoverTheWholeScreen() {
+        val data = PadEvent.Point(-10,66000,PointGesture.Right).body()
+        assertEquals("point-right",data.getString("action"))
+        assertEquals(0,data.getInt("x"))
+        assertEquals(65535,data.getInt("y"))
     }
 
     @Test fun encodeOnlyExpectedFields() {
