@@ -2,12 +2,14 @@ package dev.ryoku.hub.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.sp
 import kotlin.math.*
 
 internal fun ryoTime(ms: Long): String {
@@ -58,7 +60,40 @@ internal fun RyoCover(track: RyoTrack, actions: RyoActions, modifier: Modifier, 
     bitmap: ImageBitmap? = rememberRyoArt(track,actions,large)) {
     Box(modifier) {
         if (bitmap != null) Image(bitmap,null,Modifier.matchParentSize(),contentScale = ContentScale.Crop)
+        else if (track.radio) StationCover(track, Modifier.matchParentSize())
         else RyoPrint(track.albumId.ifBlank { track.id }.hashCode(),Modifier.matchParentSize())
+    }
+}
+
+@Composable
+private fun StationCover(station: RyoTrack, modifier: Modifier) {
+    val seed = station.id.hashCode()
+    val hue = (seed and 0xffff) % 360f
+    val accent = Color.hsv(hue, .58f, .98f)
+    val dark = Color.hsv((hue + 30) % 360, .7f, .16f)
+    val mark = remember(station.title) {
+        val words = station.title.split(' ').mapNotNull { it.firstOrNull(Char::isLetterOrDigit) }
+        if (words.size > 1) words.take(2).joinToString("").uppercase()
+        else station.title.filter(Char::isLetterOrDigit).take(2).uppercase()
+    }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val side = size.minDimension
+            drawRect(Brush.linearGradient(listOf(dark,lerp(dark,accent,.36f))))
+            rotate((seed ushr 16) % 180f) {
+                repeat(16) { i ->
+                    val r = side * (.32f + i * .024f)
+                    drawArc(if (i % 6 == 0) Ivory else accent, 16f + i * 3f, 254f, false,
+                        topLeft = center - Offset(r,r), size = Size(2*r,2*r),
+                        style = Stroke(side * .011f, cap = StrokeCap.Round))
+                }
+                drawCircle(Ivory, side * .032f, center + Offset(0f,side * .409f))
+            }
+            drawCircle(accent, side * .276f)
+        }
+        val size = (maxWidth.value * .27f).sp
+        Text(mark,color = dark,style = type.headlineLarge.copy(fontSize = size,lineHeight = size,letterSpacing = 0.sp),
+            maxLines = 1)
     }
 }
 
