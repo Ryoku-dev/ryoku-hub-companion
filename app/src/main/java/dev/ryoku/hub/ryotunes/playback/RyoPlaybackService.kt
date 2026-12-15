@@ -9,6 +9,9 @@ import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
+import dev.ryoku.hub.ryotunes.youtube.SongDataSource
+import dev.ryoku.hub.ryotunes.youtube.SongUnavailable
+import dev.ryoku.hub.ui.youtubeId
 import androidx.media3.datasource.ContentDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -66,7 +69,13 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         })
     }
 
-    private fun RyoTrack.source() = if (online) remote.createMediaSource(item()) else local.createMediaSource(item())
+    private val youtube by lazy { ProgressiveMediaSource.Factory { SongDataSource() } }
+
+    private fun RyoTrack.source() = when {
+        youtubeId != null -> youtube.createMediaSource(item())
+        online -> remote.createMediaSource(item())
+        else -> local.createMediaSource(item())
+    }
 
     override fun onBind(intent: Intent?): IBinder? {
         val binder = super.onBind(intent)
@@ -263,7 +272,9 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        val message = when (error.errorCode) {
+        val message = if (generateSequence<Throwable>(error) { it.cause }.any { it is SongUnavailable })
+            "This track is unavailable here. Try opening it in YouTube Music."
+        else when (error.errorCode) {
             PlaybackException.ERROR_CODE_IO_NO_PERMISSION, PlaybackException.ERROR_CODE_PERMISSION_DENIED ->
                 "Allow music access or pick this file again."
             PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "This song moved or was removed. Refresh your library."

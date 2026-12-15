@@ -19,6 +19,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun RyoBar(a: RyoSession) {
@@ -80,6 +82,8 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
     val ui = a.sheets
     var info by remember { mutableStateOf(false) }
     val liked = track.id in data.likes
+    val scope = rememberCoroutineScope()
+    var makingRadio by remember(track) { mutableStateOf(false) }
     MusicSheet({ ui.menu = null }) {
         Row(Modifier.padding(start = 16.dp,end = 8.dp,bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             RyoCover(track,a,Modifier.size(64.dp).clip(form.panel))
@@ -93,6 +97,20 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
             }
         }
         HorizontalDivider(color = colors.outlineVariant)
+        track.youtubeId?.let { id ->
+            Item(icons.Radio,if (makingRadio) "Starting radio…" else "Start song radio",action = {
+                if (!makingRadio) scope.launch {
+                    makingRadio = true
+                    try {
+                        val mix = a.youtube(YouTubeSection.Radio,id).songs
+                        if (mix.size > 1) a.listen(mix) else ui.message = "No mix available for this song."
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { ui.message = "Couldn’t load song radio." }
+                    finally { makingRadio = false }
+                    ui.menu = null
+                }
+            }) {}
+        }
         Item(icons.QueuePlayNext,"Play next",action = {
             a.enqueue(listOf(track),true)
             ui.message = "Playing next"
@@ -132,6 +150,10 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
                     ui.menu = null
                 }) {}
         }
+        if (track.youtubeId != null) Item(icons.OpenInNew,"Open in YouTube Music",action = {
+            ui.menu = null
+            a.openYouTube(track)
+        }) {}
         if (!track.radio) Item(icons.Lyrics,"Import lyrics","LRC or plain text",{
             ui.menu = null
             a.importLyrics(track)
@@ -140,7 +162,7 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
             Icon(if (info) icons.ExpandLess else icons.ExpandMore,null)
         }
         AnimatedVisibility(info) {
-            val source = when { track.radio -> "Radio Browser"; track.online -> "Audius"; else -> "This phone" }
+            val source = when { track.radio -> "Radio Browser"; track.youtubeId != null -> "YouTube Music"; track.online -> "Audius"; else -> "This phone" }
             Text(listOf(source,track.album,track.genre,track.year.takeIf { it > 0 }?.toString().orEmpty(),
                 if (track.durationMs > 0) ryoTime(track.durationMs) else "",track.folder,
                 data.plays[track.id]?.let { "Played $it times" }.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  "),

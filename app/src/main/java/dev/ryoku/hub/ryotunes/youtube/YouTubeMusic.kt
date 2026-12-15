@@ -1,0 +1,92 @@
+package dev.ryoku.hub.ryotunes.youtube
+
+import dev.ryoku.hub.ui.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.json.JSONException
+import java.io.IOException
+import java.net.URI
+
+internal class YouTubeMusic {
+    private val cache = linkedMapOf<Pair<YouTubeSection,String>,Pair<Long,YouTubePage>>()
+
+    suspend fun load(section: YouTubeSection, value: String): YouTubePage {
+        val key = section to value
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(cache) { cache[key]?.let { if (now - it.first < 300_000) return it.second } }
+        val page = when (section) {
+            YouTubeSection.Home -> home()
+            YouTubeSection.Collection -> {
+                require(collectionId.matches(value))
+                browse(value)
+            }
+            YouTubeSection.Radio -> mix(value)
+            else -> when (val link = youtubeLink(value)) {
+                null -> search(section,value)
+                else -> if (link.startsWith("VL") && link.length > 11) browse(link) else mix(link)
+            }
+        }
+        if (!page.empty) synchronized(cache) {
+            if (cache.size >= 15) cache.remove(cache.keys.first())
+            cache[key] = now to page
+        }
+        return page
+    }
+
+    private suspend fun home() = coroutineScope {
+        val curated = async { optional { browse("FEmusic_home") } }
+        val charts = optional { browse("FEmusic_charts") }
+        val lists = charts.shelves.flatMap { it.cards }.filter { it.id.startsWith("VL") }
+        val trending = lists.firstOrNull { it.title.startsWith("Trending") }
+            ?: lists.firstOrNull { it.title.startsWith("Daily Top") } ?: lists.firstOrNull()
+        val picks = trending?.let { optional { browse(it.id) } } ?: YouTubePage()
+        val feed = curated.await()
+        val shelves = feed.shelves.take(1) + charts.shelves + feed.shelves.drop(1)
+        val page = YouTubePage(picks.songs.ifEmpty { feed.songs },shelves,
+            if (picks.songs.isEmpty()) "Quick picks" else trending?.title.orEmpty())
+        if (page.empty) throw IOException("No music feed")
+        page
+    }
+
+    private suspend fun optional(fetch: suspend () -> YouTubePage) = try { fetch() }
+        catch (_: IOException) { YouTubePage() }
+        catch (_: JSONException) { YouTubePage() }
+
+    private suspend fun browse(id: String) = request("browse",JSONObject().put("browseId",id))
+
+    private suspend fun mix(id: String): YouTubePage {
+        require(id.matches(Regex("[a-zA-Z0-9_-]{11}")))
+        val page = request("next",JSONObject().put("videoId",id).put("playlistId","RDAMVM$id"))
+        return if (page.songs.firstOrNull()?.youtubeId == id) page else YouTubePage()
+    }
+
+    private suspend fun search(section: YouTubeSection, value: String): YouTubePage {
+        val filter = when (section) {
+            YouTubeSection.Songs -> "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
+            YouTubeSection.Albums -> "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D"
+            YouTubeSection.Artists -> "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D"
+            YouTubeSection.Playlists -> "EgeKAQQoAEABagoQAxAEEAoQCRAF"
+            else -> error("Expected a search filter")
+        }
+        return request("search",JSONObject().put("query",value.trim().take(160)).put("params",filter))
+    }
+
+    private suspend fun request(path: String, body: JSONObject) = runInterruptible(Dispatchers.IO) {
+        parseCatalog(musicRequest(path,body))
+    }
+}
+
+internal fun youtubeLink(value: String): String? {
+    val url = runCatching { URI(value.trim()) }.getOrNull() ?: return null
+    if (url.scheme != "https" || url.host !in setOf("music.youtube.com","youtube.com","www.youtube.com",
+            "m.youtube.com","youtu.be") || url.host != url.rawAuthority) return null
+    fun parameter(key: String) = url.rawQuery?.split('&')?.firstOrNull { it.startsWith("$key=") }?.substringAfter('=')
+    if (url.path == "/playlist") return parameter("list")?.let { "VL$it" }?.takeIf(collectionId::matches)
+    val id = when {
+        url.host == "youtu.be" -> url.path.removePrefix("/")
+        url.path == "/watch" -> parameter("v")
+        url.path.startsWith("/shorts/") -> url.path.removePrefix("/shorts/")
+        else -> null
+    }
+    return id?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{11}")) }
+}

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import dev.ryoku.hub.externalContent
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.ui.youtubeUrl
 import java.net.URI
 
 private val privatePath = Regex("""(?i)://|(?:^|\s)(?:/[^/\s]+/|[a-z]:\\)""")
@@ -14,6 +15,7 @@ private fun String.label() = take(240).replace('\n',' ').replace('\r',' ').trim(
     .takeUnless(privatePath::containsMatchIn).orEmpty()
 
 private fun RyoTrack.publicLink(): String? {
+    youtubeUrl?.let { return it }
     val address = when {
         radio -> link.ifBlank { uri }
         id.startsWith("audius:") -> if (link.startsWith('/')) "https://audius.co$link" else link

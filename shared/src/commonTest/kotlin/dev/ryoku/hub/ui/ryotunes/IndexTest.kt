@@ -52,7 +52,7 @@ class IndexTest {
     @Test fun musicReplacesTheHubNavigation() {
         assertEquals(listOf(Page.Home,Page.Ryoni,Page.RyoTunes),workspaces)
         assertEquals(listOf(Page.Home,Page.Files,Page.DesktopMusic,Page.Remote,Page.Kit),Page.entries.filter { it.hubTab })
-        assertEquals(listOf("Listen","Explore","Library","Downloads"),MusicTab.entries.map { it.name })
+        assertEquals(listOf("Listen","Search","Library","Downloads"),MusicTab.entries.map { it.name })
         assertFalse(Page.RyoTunes.hubTab)
     }
 }

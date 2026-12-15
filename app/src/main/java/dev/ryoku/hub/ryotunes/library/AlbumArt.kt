@@ -31,14 +31,15 @@ internal class AlbumArt(private val context: Context) {
 
     suspend fun load(track: RyoTrack, size: Int): ImageBitmap? {
         val edge = size.coerceIn(64, 1024)
-        if (track.online && track.art.isBlank()) return null
-        val key = "${track.online}:$edge:${track.art.ifBlank { track.uri }}"
+        val remote = track.online || track.id.startsWith("cover:")
+        if (remote && track.art.isBlank()) return null
+        val key = "$remote:$edge:${track.art.ifBlank { track.uri }}"
         cache.get(key)?.let { return it.asImageBitmap() }
         return slots.withPermit {
             cache.get(key)?.let { return@withPermit it.asImageBitmap() }
             runInterruptible(Dispatchers.IO) {
                 val bitmap = try {
-                    if (track.online) audiusArt(track.art, edge) else localArt(Uri.parse(track.uri), edge)
+                    if (remote) remoteArt(track.art, edge) else localArt(Uri.parse(track.uri), edge)
                 } catch (_: Exception) { null }
                 bitmap?.also { cache.put(key, it) }?.asImageBitmap()
             }
@@ -79,12 +80,19 @@ private val artPath = Regex("""/content/[a-zA-Z0-9]{20,128}/(?:150x150|480x480|1
 internal fun coverAddress(art: String, edge: Int): URI? {
     val uri = runCatching { URI(art) }.getOrNull() ?: return null
     val host = uri.host ?: return null
+    if (uri.scheme == "https" && uri.rawAuthority == host && uri.rawFragment == null) {
+        if (host in setOf("yt3.googleusercontent.com","lh3.googleusercontent.com","yt3.ggpht.com") && uri.rawQuery == null) {
+            val size = if (edge <= 320) 320 else 544
+            return URI(art.replace(Regex("=w[0-9]+-h[0-9]+"),"=w$size-h$size"))
+        }
+        if (host in setOf("i.ytimg.com","i1.ytimg.com") && uri.path.startsWith("/vi")) return uri
+    }
     if (uri.scheme != "https" || uri.rawAuthority != host || '.' !in host || !host.last().isLetter() ||
         uri.rawQuery != null || uri.rawFragment != null || !artPath.matches(uri.rawPath)) return null
     return if (edge <= 480) uri.resolve("480x480.jpg") else uri
 }
 
-private fun audiusArt(art: String, edge: Int): Bitmap? {
+private fun remoteArt(art: String, edge: Int): Bitmap? {
     val address = coverAddress(art, edge) ?: return null
     if (InetAddress.getAllByName(address.host).any {
             it.isSiteLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress || it.isAnyLocalAddress ||

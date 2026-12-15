@@ -85,7 +85,7 @@ internal fun RyoNowPlaying(
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     val heading = when (panel) {
-                        RyoPanel.Cover -> if (track.radio) "Live radio" else "Now playing"
+                        RyoPanel.Cover -> if (track.radio) "Live radio" else if (track.youtubeId != null) "YouTube Music" else "Now playing"
                         RyoPanel.Queue -> "Queue  ·  ${player.index + 1} / ${player.queue.size}"
                         RyoPanel.Lyrics -> "Lyrics"
                     }
@@ -110,7 +110,9 @@ internal fun RyoNowPlaying(
             }
         }
         player.error?.let { message ->
-            Snackbar(Modifier.align(Alignment.TopCenter).padding(top = 54.dp), shape = form.panel, dismissAction = {
+            Snackbar(Modifier.align(Alignment.TopCenter).padding(top = 54.dp), shape = form.panel, action = {
+                if (track.youtubeId != null && actions is RyoSession) TextButton({ actions.openYouTube(track) }) { Text("Open YouTube") }
+            }, dismissAction = {
                 IconButton(actions::clearError) { Icon(icons.Close, "Dismiss") }
             }) { Text(message) }
         }

@@ -1,12 +1,14 @@
 package dev.ryoku.hub.ryotunes.playback
 
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.ui.youtubeUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 
 internal fun RyoTrack.playable(): Boolean = runCatching {
     val source = URI(uri)
+    if (id.startsWith("youtube:")) return@runCatching uri == youtubeUrl
     if (online) source.scheme.equals("https", true) && !source.host.isNullOrBlank() && source.userInfo == null
     else source.scheme == "content" && !source.authority.isNullOrBlank()
 }.getOrDefault(false)

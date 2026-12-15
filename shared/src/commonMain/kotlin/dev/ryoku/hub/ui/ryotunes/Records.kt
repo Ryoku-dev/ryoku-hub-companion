@@ -10,7 +10,7 @@ data class RyoTrack(
     val radio: Boolean = false, val original: String = "", val link: String = ""
 ) {
     val downloaded get() = id.startsWith("audius:") && uri.startsWith("content://")
-    val online get() = radio || id.startsWith("audius:") && !downloaded
+    val online get() = radio || id.startsWith("youtube:") || id.startsWith("audius:") && !downloaded
 }
 
 data class RyoPlaylist(val id: String, val name: String, val tracks: List<String>)

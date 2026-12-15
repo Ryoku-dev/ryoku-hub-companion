@@ -47,7 +47,7 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
             Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (song.id in data.likes) Icon(Icons.Filled.Favorite,"Liked",Modifier.size(13.dp),tint = colors.primary)
                 if (song.downloaded) Icon(icons.DownloadDone,"On this phone",Modifier.size(15.dp),tint = colors.primary)
-                if (song.online) Icon(if (song.radio) icons.Radio else icons.Cloud,"Streaming",Modifier.size(15.dp),
+                if (song.online) Icon(if (song.radio) icons.Radio else if (song.youtubeId != null) icons.PlayCircle else icons.Cloud,"Streaming",Modifier.size(15.dp),
                     tint = colors.onSurfaceVariant)
                 Text(song.byline(),style = type.bodyMedium,color = colors.onSurfaceVariant,
                     maxLines = 1,overflow = TextOverflow.Ellipsis)
@@ -125,7 +125,7 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                     query.isNotBlank() -> EmptySongs(a,true)
                     list != null -> Box(Modifier.padding(18.dp)) { Action("Add songs",icons.Add) { adding = true } }
                     shelf == RyoShelf.Downloads && data.pending.isNotEmpty() -> Unit
-                    shelf == RyoShelf.Downloads -> Text("In Explore, open an Audius song’s menu and choose Download original when the artist allows it.",
+                    shelf == RyoShelf.Downloads -> Text("Under Audius and radio, open a song’s menu and choose Download original when the artist allows it.",
                         Modifier.padding(20.dp),color = colors.onSurfaceVariant)
                     shelf == RyoShelf.Liked || shelf == RyoShelf.Top || shelf == RyoShelf.Recent -> {
                         Text(if (shelf == RyoShelf.Liked) "Tap the heart on a song to save it here."

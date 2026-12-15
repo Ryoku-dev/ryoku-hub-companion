@@ -28,6 +28,7 @@ internal class PhoneMusic(
     app: HubApp = activity.application as HubApp
 ) : RyoSession, RyoControls by app.player {
     private val catalog = app.collection
+    private val youtubeMusic = dev.ryoku.hub.ryotunes.youtube.YouTubeMusic()
     private val prefs = app.getSharedPreferences("ryotunes-access",0)
     private val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -95,6 +96,11 @@ internal class PhoneMusic(
     override fun importLyrics(track: RyoTrack) = launch {
         lyricTrack = track
         text.launch(arrayOf("*/*"))
+    }
+
+    override suspend fun youtube(section: YouTubeSection, value: String) = youtubeMusic.load(section,value)
+    override fun openYouTube(track: RyoTrack) = launch {
+        track.youtubeUrl?.let { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(it))) }
     }
 
     override suspend fun browse(source: RyoSource, query: String) = discover(source,query)

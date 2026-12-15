@@ -47,6 +47,8 @@ interface RyoSession : RyoActions {
     fun add(id: String, tracks: List<RyoTrack>)
     fun remove(id: String, trackId: String)
     fun dismissError()
+    suspend fun youtube(section: YouTubeSection, value: String = ""): YouTubePage
+    fun openYouTube(track: RyoTrack)
     suspend fun browse(source: RyoSource, query: String): List<RyoTrack>
     override fun showPlayer() { sheets.expanded = true }
     override fun closePlayer() { sheets.expanded = false }

@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-internal enum class MusicTab { Listen, Explore, Library, Downloads }
+internal enum class MusicTab { Listen, Search, Library, Downloads }
 
 internal typealias OpenShelf = (RyoShelf,String?) -> Unit
 
@@ -52,7 +52,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
     }
     val target = shelf
     Column(Modifier.fillMaxSize()) {
-        BrowserHeader(a,openPage,offers) { open(RyoShelf.Search,null) }
+        BrowserHeader(a,openPage,offers,{ open(RyoShelf.Explore,null) }) { open(RyoShelf.Search,null) }
         Box(Modifier.weight(1f)) {
             if (target == null) {
                 AnimatedContent(tab,Modifier.fillMaxSize(),transitionSpec = {
@@ -61,9 +61,9 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
                 }) { page ->
                     state.SaveableStateProvider("root$page") {
                         when (page) {
-                            MusicTab.Listen -> Listen(index,data,a,active,open) { tab = MusicTab.Explore }
+                            MusicTab.Listen, MusicTab.Search -> YouTubeBrowser(a,data,index,active,
+                                page == MusicTab.Search,open) { tab = MusicTab.Search }
                             MusicTab.Library -> Library(index,a,open)
-                            MusicTab.Explore -> Explore(data,a,active)
                             MusicTab.Downloads -> SongList(RyoShelf.Downloads,null,null,index.songs(RyoShelf.Downloads),
                                 data,a,active,null)
                         }
@@ -72,7 +72,12 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
             } else {
                 state.SaveableStateProvider("shelf-${target.name}/${key.orEmpty()}") {
                     val groups = index.groups(target)
-                    if (groups != null && key == null)
+                    if (target == RyoShelf.Explore) {
+                        Column {
+                            Box(Modifier.padding(horizontal = 16.dp)) { Header("More music",::back) }
+                            Explore(data,a,active)
+                        }
+                    } else if (groups != null && key == null)
                         Collections(target,groups,a,::back) { key = it }
                     else {
                         val group = groups?.firstOrNull { it.id == key }
@@ -86,7 +91,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
         if (handoff != null) handoff() else RyoBar(a)
         BottomNavigation(tab,listOf(
             Destination(MusicTab.Listen,"Listen",icons.Headphones),
-            Destination(MusicTab.Explore,"Explore",icons.Explore),
+            Destination(MusicTab.Search,"Search",icons.Search),
             Destination(MusicTab.Library,"Library",icons.LibraryMusic),
             Destination(MusicTab.Downloads,"Downloads",icons.Download,data.pending.size)
         )) { destination ->
@@ -98,7 +103,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
 }
 
 @Composable
-private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, search: () -> Unit) {
+private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, more: () -> Unit, search: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 380.dp
@@ -110,12 +115,14 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
                     Icon(icons.SpeakerGroup,"Connect devices")
                 }
             }
-            if (!compact) IconButton(search) { Icon(icons.Search,"Search library",Modifier.size(25.dp)) }
+            if (!compact) IconButton(more) { Icon(icons.Radio,"Audius and radio",Modifier.size(25.dp)) }
             Box {
                 Glyph(if (compact) icons.MoreVert else icons.Add,if (compact) "Music options" else "Add music") { menu = true }
                 DropdownMenu(menu,{ menu = false },shape = form.panel) {
                     fun pick(action: () -> Unit) { menu = false; action() }
-                    if (compact) DropdownMenuItem({ Text("Search library") },{ pick(search) },
+                    if (compact) DropdownMenuItem({ Text("Audius and radio") },{ pick(more) },
+                        leadingIcon = { Icon(icons.Radio,null) })
+                    DropdownMenuItem({ Text("Search library") },{ pick(search) },
                         leadingIcon = { Icon(icons.Search,null) })
                     DropdownMenuItem({ Text("Pick audio files") },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
                     if (!a.access) DropdownMenuItem({ Text("Scan this phone") },{ pick(a::allowMusic) },
@@ -141,6 +148,7 @@ private fun Library(index: RyoIndex,a: RyoSession,open: OpenShelf) {
                 }
             }
             Panel {
+                Item(icons.Search,"Search library",action = { open(RyoShelf.Search,null) }) {}
                 Entry(RyoShelf.Liked,Icons.Filled.Favorite)
                 Entry(RyoShelf.Lists,icons.LibraryMusic)
                 Entry(RyoShelf.Recent,icons.History)
@@ -166,7 +174,7 @@ internal fun MusicSearch(query: String, hint: String, set: (String) -> Unit, foc
                          submit: (() -> Unit)? = null) {
     val requester = remember { FocusRequester() }
     val manager = LocalFocusManager.current
-    OutlinedTextField(query,{ set(it.take(128)) },singleLine = true,shape = form.action,
+    OutlinedTextField(query,{ set(it.take(256)) },singleLine = true,shape = form.action,
         modifier = Modifier.fillMaxWidth().focusRequester(requester),placeholder = { Text(hint,maxLines = 1) },
         leadingIcon = { Icon(icons.Search,null) },
         trailingIcon = {
