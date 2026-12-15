@@ -2,9 +2,13 @@ package dev.ryoku.hub.ryoni
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import dev.ryoku.hub.ui.WorkTab
 
 internal class ConversationMemory {
     private var desktop=""
+    val tab=mutableStateOf(WorkTab.Threads)
+    val project=mutableStateOf("")
     val drafts=mutableStateMapOf<String,String>()
     val media=mutableStateMapOf<String,List<Attachment>>()
     private val positions=mutableMapOf<String,LazyListState>()
@@ -17,6 +21,8 @@ internal class ConversationMemory {
         return this
     }
     fun clear() {
+        tab.value=WorkTab.Threads
+        project.value=""
         drafts.clear()
         media.clear()
         positions.clear()

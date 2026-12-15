@@ -16,6 +16,20 @@ class ThreadsApiTest {
         assertEquals("Writing",response.transcript(id).stream)
     }
 
+    @Test fun returningToRyoniKeepsTheProjectOnlyOnTheSameDesktop() {
+        val memory=ConversationMemory().select("first")
+        memory.tab.value=WorkTab.Issues
+        memory.project.value=id
+        memory.drafts[id]="Unsent"
+        memory.select("first")
+        assertEquals(WorkTab.Issues,memory.tab.value)
+        assertEquals(id,memory.project.value)
+        memory.select("second")
+        assertEquals(WorkTab.Threads,memory.tab.value)
+        assertEquals("",memory.project.value)
+        assertTrue(memory.drafts.isEmpty())
+    }
+
     @Test fun paginationPreservesEarlierTurnsWithoutHidingLiveEdits() {
         val before=Transcript(emptyList(),false,"","",false,emptyList(),false)
         val all=List(5) { Turn(it.toString(),false,it.toString(),"") }

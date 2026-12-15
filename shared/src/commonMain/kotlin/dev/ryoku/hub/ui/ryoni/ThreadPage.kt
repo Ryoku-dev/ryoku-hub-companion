@@ -12,7 +12,9 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEditor,list:LazyListState,
                back:()->Unit,sidebar:()->Unit,older:()->Unit,retry:()->Unit,error:String?,
@@ -54,8 +57,18 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
         query=""
         focus.requestFocus()
     }
-    Column(Modifier.fillMaxSize()) {
-        ThreadBar(entry,project,editor,back,sidebar,refresh=retry,search={
+    fun closeSearch() { searching=false;query="" }
+    BackHandler(searching,::closeSearch)
+    val design=form
+    val arrival=remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        arrival.animateTo(1f,tween(design.duration,easing=design.curve))
+    }
+    Column(Modifier.fillMaxSize().graphicsLayer {
+        alpha=arrival.value
+        translationX=(1f-arrival.value)*(if (design.style==Design.Material) 30.dp else 14.dp).toPx()
+    }) {
+        ThreadBar(entry,project,editor,if (searching) ::closeSearch else back,sidebar,refresh=retry,search={
             searching=!searching; query=""; match=0
         },info=progress)
         if (searching) {
@@ -69,27 +82,33 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
                             IconButton({match=(match+1)%matches.size}) {Icon(icons.ExpandLess,"Earlier match")}
                             IconButton({match=(match+matches.lastIndex)%matches.size}) {Icon(icons.ExpandMore,"Later match")}
                         }
-                        IconButton({searching=false;query=""}) {Icon(icons.Close,"Close search")}
+                        IconButton(::closeSearch) {Icon(icons.Close,"Close search")}
                     }
                 })
             LaunchedEffect(highlight,extra) {
+                if (matches.isNotEmpty() && match>matches.lastIndex) match=matches.lastIndex
                 if (highlight!=null) list.animateScrollToItem(extra+messages.lastIndex-messages.indexOfFirst { it.id==highlight })
             }
         }
         if (error!=null) WorkFailure(error,retry)
         if (pending || (chat==null && error==null)) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (chat!=null && messages.isEmpty() && !hasWork && requests.isEmpty()) {
-                Column(Modifier.align(Alignment.Center).padding(horizontal=24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RyoniMark(colors.primary,Modifier.size(52.dp))
-                    Text("What are we working on?",style=type.titleLarge)
-                    if (editor.draft.isBlank() && editor.media.count==0) listOf("Review the latest changes","Help me trace a bug","Plan a new feature").forEach { title ->
-                        OutlinedButton({insert(title+" ")},shape=form.action) { Text(title) }
-                    }
+            if (chat!=null && messages.isEmpty() && extra==0 && !searching) {
+                RyoniIntro("What are we working on?") {
+                    if (editor.draft.isBlank() && editor.media.count==0 && !editor.pending)
+                        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            for ((title,prompt,icon) in listOf(
+                                Triple("Review","Review the latest changes",icons.RateReview),
+                                Triple("Debug","Help me trace a bug",icons.BugReport),
+                                Triple("Plan","Plan a new feature",icons.Checklist)
+                            )) OutlinedButton({ insert("$prompt ") },shape=form.action,
+                                contentPadding=PaddingValues(horizontal=12.dp)) {
+                                Icon(icon,null,Modifier.size(18.dp))
+                                Text(title,Modifier.padding(start=5.dp))
+                            }
+                        }
                 }
-            }
-            LazyColumn(Modifier.fillMaxSize(),state=list,reverseLayout=true,contentPadding=PaddingValues(16.dp),
+            } else LazyColumn(Modifier.fillMaxSize(),state=list,reverseLayout=true,contentPadding=PaddingValues(16.dp),
                 verticalArrangement=Arrangement.spacedBy(18.dp,Alignment.Top)) {
                 if (requests.isNotEmpty()) item("requests") {
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -98,7 +117,10 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
                 }
                 if (hasWork) item("work") { ProgressLine(progress,chat?.status.orEmpty(),busy) }
                 if (chat?.stream?.isNotBlank()==true) item("stream") {
-                    SelectionContainer { RyoniText(chat.stream) }
+                    Column {
+                        Author("")
+                        SelectionContainer { RyoniText(chat.stream) }
+                    }
                 }
                 items(messages.asReversed(),key={it.id}) { turn ->
                     TurnRow(turn,highlight==turn.id,editor,::insert)
@@ -138,7 +160,7 @@ private fun ThreadBar(entry:ThreadItem,project:String,editor:ThreadEditor,back:(
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         IconButton(back) {Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back to workspace")}
         Column(Modifier.weight(1f).clip(form.panel).clickable { sidebar() }.padding(vertical=4.dp)) {
-            Text(entry.title,style=type.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(entry.title,style=type.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 Icon(icons.FolderOpen,null,Modifier.size(14.dp),tint=colors.primary)
                 Text(listOf(project,permission).filter(String::isNotBlank).joinToString("  ·  "),style=type.labelMedium,
@@ -151,7 +173,7 @@ private fun ThreadBar(entry:ThreadItem,project:String,editor:ThreadEditor,back:(
             Box(Modifier.size(42.dp).clip(form.action).clickable {menu=true},contentAlignment=Alignment.Center) {
                 CircularProgressIndicator(progress={used},modifier=Modifier.size(34.dp),strokeWidth=2.dp,
                     trackColor=colors.outlineVariant)
-                Text(((used*100).toInt()).toString()+"%",style=type.labelSmall)
+                Text(((used*100).toInt()).toString()+"%",style=type.labelMedium)
             }
         }
         Box {
@@ -184,12 +206,23 @@ private fun ThreadBar(entry:ThreadItem,project:String,editor:ThreadEditor,back:(
 }
 
 @Composable
+private fun Author(time:String) {
+    Row(Modifier.padding(bottom=8.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        RyoniMark(colors.primary,Modifier.size(18.dp))
+        Text("Ryoni",style=type.labelLarge)
+        if (time.isNotBlank()) Text(time,style=type.labelMedium,color=colors.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun TurnRow(turn:Turn,highlight:Boolean,editor:ThreadEditor,insert:(String)->Unit) {
     val mine=turn.mine
     var expanded by remember(turn.id) { mutableStateOf(false) }
     val long=mine && (turn.text.length>540 || turn.text.count {it=='\n'}>8)
-    val shade=if (highlight) colors.primaryContainer else if (mine) colors.surfaceContainerHighest else Color.Transparent
+    val shade=if (highlight) colors.secondaryContainer else if (mine) colors.primaryContainer else Color.Transparent
     Column(Modifier.fillMaxWidth(),horizontalAlignment=if (mine) Alignment.End else Alignment.Start) {
+        if (!mine && turn.text.isNotBlank()) Author(turn.time)
         if (turn.tools.isNotEmpty()) ActivitySteps(turn.tools,false)
         if (turn.text.isNotEmpty()) {
             if (mine) BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopEnd) {
@@ -207,16 +240,22 @@ private fun TurnRow(turn:Turn,highlight:Boolean,editor:ThreadEditor,insert:(Stri
             }
             Row(Modifier.padding(top=2.dp),verticalAlignment=Alignment.CenterVertically) {
                 CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) {
-                    if (mine) Text(turn.time,style=type.labelSmall)
-                    IconButton({editor.copy(turn.text)},Modifier.size(38.dp)) {Icon(icons.ContentCopy,"Copy message",Modifier.size(17.dp))}
-                    if (mine) IconButton({insert(turn.text)},Modifier.size(38.dp),enabled=editor.draft.isEmpty() && !editor.pending) {
+                    if (mine) Text(turn.time,style=type.labelMedium)
+                    var copied by remember(turn.text) { mutableStateOf(false) }
+                    if (copied) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1600); copied=false }
+                    IconButton({editor.copy(turn.text); copied=true},Modifier.size(42.dp)) {
+                        Crossfade(copied,animationSpec=tween(form.press)) {
+                            if (it) Icon(icons.Check,"Copied",Modifier.size(18.dp),tint=colors.primary)
+                            else Icon(icons.ContentCopy,"Copy message",Modifier.size(18.dp))
+                        }
+                    }
+                    if (mine) IconButton({insert(turn.text)},Modifier.size(42.dp),enabled=editor.draft.isEmpty() && !editor.pending) {
                         Icon(icons.Edit,"Reuse message",Modifier.size(17.dp))
                     } else {
-                        IconButton({insert(editor.draft.quoteInDraft(turn.text))},Modifier.size(38.dp),enabled=!editor.pending) {
+                        IconButton({insert(editor.draft.quoteInDraft(turn.text))},Modifier.size(42.dp),enabled=!editor.pending) {
                             Icon(Icons.AutoMirrored.Outlined.Reply,"Quote reply",Modifier.size(19.dp))
                         }
-                        IconButton({editor.share(turn.text)},Modifier.size(38.dp)) { Icon(icons.Share,"Share reply",Modifier.size(17.dp)) }
-                        Text(turn.time,style=type.labelSmall)
+                        IconButton({editor.share(turn.text)},Modifier.size(42.dp)) { Icon(icons.Share,"Share reply",Modifier.size(17.dp)) }
                     }
                 }
             }

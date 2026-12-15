@@ -32,8 +32,9 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     var drawer by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf<Job?>(null) }
     var models by remember { mutableStateOf<List<ModelOption>?>(null) }
-    var project by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(WorkTab.Threads) }
+    var project by memory.project
+    var tab by memory.tab
+    var refreshing by remember { mutableStateOf(false) }
     var index by remember { mutableStateOf<WorkIndex?>(null) }
     var current by remember { mutableStateOf<ThreadItem?>(null) }
     var chat by remember { mutableStateOf<Transcript?>(null) }
@@ -53,6 +54,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         poll?.cancel()
         command?.cancel()
         pending=false
+        refreshing=false
         dialogs=emptyList()
         current=item
         chat=null
@@ -64,7 +66,13 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         tab=next
     }
     fun again() { error=null; refresh++ }
+    fun reload() {
+        if (pending || refreshing) return
+        refreshing=true
+        again()
+    }
     fun fail(e:Exception) {
+        refreshing=false
         error = (e as? LinkException)?.message ?: "Couldn’t reach Ryoni. Check your connection."
         if (e is LinkException && e.code in listOf(401,403)) {
             chat=null
@@ -138,6 +146,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                         current=data.getJSONObject("thread").threadEntry()
                     }
                     error=null
+                    refreshing=false
                 } catch(e:CancellationException) { throw e }
                 catch(e:Exception) { ensureActive(); fail(e); return@repeatOnLifecycle }
                 delay(if (thread!=null && chat?.busy==true) 1150L else if (thread!=null) 3100L else 6000L)
@@ -223,11 +232,12 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     }
     val data=index
     val attention=data?.threads.orEmpty().filter { it.state=="attention" }
-    Workspace(desktop.name,tab,::select,actions::open,reviews.size+attention.size,pending || (data==null && error==null),error,::again) { selected ->
+    Workspace(desktop.name,tab,::select,actions::open,reviews.size+attention.size,data!=null,
+        pending || (refreshing && tab!=WorkTab.Threads),error,::reload) { selected ->
         if (data!=null && selected==tab) when(selected) {
             WorkTab.Threads -> threadState.SaveableStateProvider("threads") {
                 ThreadList(data,list,project,{ project=it; scope.launch { list.scrollToItem(0) } },
-                    ::change,::create,pending,drafts.keys+memory.media.keys) { target,op -> action {
+                    ::change,::create,pending,refreshing,::reload,drafts.keys+memory.media.keys) { target,op -> action {
                         link.onDesktop(peer) { json("ryoni/threads/"+target.id.ticket(),ThreadAction(op).body()) }
                     } }
             }

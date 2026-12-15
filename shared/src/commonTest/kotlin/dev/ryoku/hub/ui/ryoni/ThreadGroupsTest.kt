@@ -30,6 +30,15 @@ class ThreadGroupsTest {
         assertEquals(listOf("3"),rows(ThreadFilter.History,query="topic 3"))
     }
 
+    @Test fun workingThreadsAndDraftsStayVisiblePastTheOverviewLimit() {
+        val focused=(1..5).map { thread(it.toString(),hub,"attention") }+
+            thread("6",hub,"working")+thread("7",hub)+thread("8",hub)
+        val threads=index.copy(threads=focused).threadGroups("","",ThreadFilter.Recent,setOf("7")).getValue(hub)
+        assertEquals(7,threads.previewLimit(0,setOf("7")))
+        assertEquals(7,threads.previewLimit(4,setOf("7")))
+        assertEquals(0,threads.takeLast(1).previewLimit(4,emptySet()))
+    }
+
     @Test fun menusFollowRyoniRestrictions() {
         assertEquals(listOf("settle","snooze"),thread("1",hub).organizeActions())
         assertEquals(listOf("snooze"),thread("2",hub,"working").organizeActions())

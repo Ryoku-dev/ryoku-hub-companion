@@ -14,12 +14,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focus:FocusRequester,
                       attachments:@Composable ()->Unit) {
@@ -38,6 +41,12 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
     val ink by animateColorAsState(if (selected) colors.primary.copy(.56f) else colors.outlineVariant.copy(.55f),tween(form.press))
     val suggestions=remember(info.commands,text) { info.suggestions(text) }
     val shape=form.shape(form.dialog)
+    val verb=if (!busy) "send" else if (steering) "steer" else "queue"
+    fun send() {
+        if (!ready) return
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        editor.action(ThreadAction(verb,text))
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (chat!=null && chat.queue.isNotEmpty()) QueuePanel(chat.queue,editor)
@@ -54,7 +63,8 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                 }
             }
         }
-        Surface(shape = shape,color = colors.surfaceContainerHigh,border = BorderStroke(1.dp,ink)) {
+        Surface(shape=shape,color=colors.surfaceContainerHigh,border=BorderStroke(1.dp,ink),
+            shadowElevation=if (form.style==Design.Adwaita) 2.dp else 0.dp) {
             Column(Modifier.fillMaxWidth().padding(6.dp)) {
                 if (media.count>0) attachments()
                 var field by remember { mutableStateOf(TextFieldValue(text,TextRange(text.length))) }
@@ -63,12 +73,18 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                 BasicTextField(current,{ next ->
                     if (next.text.length<=24000) { field=next;editor.edit(next.text) }
                 },Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 10.dp).focusRequester(focus)
-                    .onFocusChanged { selected=it.hasFocus },enabled = !editor.pending,maxLines = 6,
+                    .onFocusChanged { selected=it.hasFocus }.onPreviewKeyEvent {
+                        if (it.isCtrlPressed && it.key==Key.Enter) {
+                            if (it.type==KeyEventType.KeyUp) send()
+                            true
+                        } else false
+                    }.semantics { contentDescription="Message Ryoni" },
+                    readOnly=editor.pending,maxLines=5,
                     cursorBrush = SolidColor(colors.primary),textStyle = type.bodyLarge.copy(color=colors.onSurface),
                     decorationBox = { inner ->
                         Box(Modifier.heightIn(min = 28.dp)) {
                             if (text.isEmpty()) Text(when {
-                                !busy -> "Ask Ryoni…"
+                                !busy -> "Message Ryoni…"
                                 steering -> "Guide the current reply…"
                                 else -> "Queue a follow-up…"
                             },style = type.bodyLarge,color = colors.onSurfaceVariant)
@@ -76,28 +92,21 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                         }
                     })
                 Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                    Box {
-                        IconButton({menu="add"},enabled = !waiting) { Icon(icons.Add,"Add context") }
-                        DropdownMenu(menu=="add",{menu=""},shape = form.panel) {
-                            DropdownMenuItem({Text("Photo")},{menu="";media.photo()},leadingIcon={Icon(icons.Photo,null)},enabled=media.count<2)
-                            DropdownMenuItem({Text("Text or code file")},{menu="";media.file()},leadingIcon={Icon(icons.AttachFile,null)},enabled=media.count<2)
-                            if (info.commands.isNotEmpty()) DropdownMenuItem({Text("Commands")},{
-                                menu="";editor.edit("/");focus.requestFocus()
-                            },leadingIcon={Icon(icons.Terminal,null)},enabled=text.isEmpty())
-                        }
-                    }
-                    Row(Modifier.weight(1f).clip(form.action).clickable(enabled=!waiting && !busy) {
+                    IconButton({menu="add"},enabled=!waiting) { Icon(icons.Add,"Add context") }
+                    Row(Modifier.weight(1f).clip(form.action).clickable(enabled=!waiting && !busy,role=Role.Button) {
                         menu="models";editor.loadModels()
-                    }.heightIn(min = 44.dp),verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f,fill = false)) {
-                            Text(model,style = type.labelLarge,maxLines = 1,overflow = TextOverflow.Ellipsis)
+                    }.heightIn(min=48.dp).padding(horizontal=6.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Column(Modifier.weight(1f,fill=false)) {
+                            Text(model,style=type.labelLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
                             val label=if (info.effort=="xhigh") "Extra high" else info.effort.replaceFirstChar { it.uppercase() }
-                            if (label.isNotEmpty()) Text(label,style = type.labelSmall,color = colors.onSurfaceVariant)
+                            if (label.isNotEmpty()) Text(label,style=type.labelMedium,color=colors.onSurfaceVariant,
+                                maxLines=1,overflow=TextOverflow.Ellipsis)
                         }
                         if (!busy) Icon(icons.ExpandMore,"Choose model or effort",Modifier.size(18.dp))
                     }
                     if (busy) {
-                        if (content) TextButton({steering=!steering},contentPadding = PaddingValues(horizontal=6.dp)) {
+                        if (content) TextButton({steering=!steering},shape=form.action,contentPadding=PaddingValues(horizontal=6.dp)) {
                             Text(if (steering) "Steer" else "Queue")
                             Icon(icons.SwapVert,"Switch between steering and queuing",Modifier.size(16.dp))
                         }
@@ -107,15 +116,29 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                     } else if (media.dictate!=null && !content) {
                         IconButton(media.dictate,enabled = !waiting) { Icon(icons.MicNone,"Dictate") }
                     }
-                    if (!busy || content) FilledIconButton({
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        editor.action(ThreadAction(if (!busy) "send" else if (steering) "steer" else "queue",text))
-                    },enabled=ready,shape = form.action) {
-                        Icon(if (busy && !steering) icons.Schedule else icons.ArrowUpward,
-                            if (!busy) "Send" else if (steering) "Steer this turn" else "Queue follow-up")
+                    if (!busy || content) FilledIconButton(::send,enabled=ready,shape=form.action) {
+                        Crossfade(verb,animationSpec=tween(form.press)) { mode ->
+                            when(mode) {
+                                "queue" -> Icon(icons.Schedule,"Queue follow-up")
+                                "steer" -> Icon(icons.Directions,"Steer this turn")
+                                else -> Icon(icons.ArrowUpward,"Send")
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+    if (menu=="add") ModalBottomSheet({menu=""},shape=form.shape(form.dialog)) {
+        Column(Modifier.padding(horizontal=12.dp).padding(bottom=14.dp)) {
+            Text("Add context",Modifier.padding(horizontal=16.dp),style=type.titleLarge)
+            if (media.count<2) {
+                Item(icons.Photo,"Photo","Choose an image from your phone",{menu="";media.photo()})
+                Item(icons.AttachFile,"File","Attach text or code",{menu="";media.file()})
+            } else Item(icons.AttachFile,"Two files attached","Remove one to add another.")
+            if (info.commands.isNotEmpty() && text.isEmpty()) Item(icons.Terminal,"Commands","Browse slash commands",{
+                menu="";editor.edit("/");focus.requestFocus()
+            })
         }
     }
     if (menu=="models") ModelChooser(model,info,editor,{menu=""})
@@ -172,8 +195,10 @@ private fun ModelChooser(model:String,info:ProgressInfo,editor:ThreadEditor,dism
                 else -> {
                     if (rows.size>6) OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),
                         placeholder={Text("Find a model or provider")},singleLine=true,shape=form.panel)
+                    val matches=rows.filter { (it.provider+" "+it.name).contains(query.trim(),true) }
                     LazyColumn(Modifier.heightIn(max=420.dp)) {
-                        items(rows.filter { (it.provider+" "+it.name).contains(query.trim(),true) },key={it.id}) { row ->
+                        if (matches.isEmpty()) item { Text("No models match your search.",style=type.bodyMedium) }
+                        items(matches,key={it.id}) { row ->
                             Row(Modifier.fillMaxWidth().clickable(enabled=!editor.pending) {
                                 dismiss();editor.action(ThreadAction("model",row.id))
                             }.padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
