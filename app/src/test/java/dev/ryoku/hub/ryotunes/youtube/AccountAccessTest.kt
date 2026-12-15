@@ -83,6 +83,26 @@ class AccountAccessTest {
         assertFalse(signInFailure(9999,"private details").second.contains("private details"))
     }
 
+    @Test fun pickerFailuresDistinguishReauthenticationFromConfigurationAndDismissal() {
+        val reauth = signInFailure(16,"[16] Account reauth failed.")
+        assertEquals(GoogleAccess.Available,reauth.first)
+        assertTrue(reauth.second.contains("verify"))
+        assertTrue(reauth.second.contains("16"))
+        assertNotEquals(reauth,signInFailure(16,null))
+        assertEquals(GoogleAccess.Unregistered,signInFailure(28444,null).first)
+        assertEquals(GoogleAccess.Unregistered,signInFailure(16,"[28444]").first)
+        assertEquals(GoogleAccess.Available,signInFailure(16,"User canceled").first)
+    }
+
+    @Test fun optionalChannelLookupCannotFailTheSignIn() {
+        val result = JSONObject("""{"items":[{"snippet":{"title":"  Night Drive  "}}]}""")
+        assertEquals("Night Drive",channelName { result })
+        assertNull(channelName { JSONObject() })
+        assertNull(channelName { throw java.io.IOException("offline") })
+        assertNull(channelName { throw YouTubeAccessExpired() })
+        assertNull(channelName { throw libraryDenied("disabled") })
+    }
+
     @Test fun validEmptyLibraryAndAccessErrorsAreDistinct() {
         assertEquals(YouTubeLibrary(),parseLibrary(JSONObject(),false))
         fun reason(value: String) = libraryDenied("""{"error":{"errors":[{"reason":"$value"}]}}""").reason

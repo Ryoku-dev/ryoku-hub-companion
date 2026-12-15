@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
@@ -66,6 +68,14 @@ internal fun AccountPage(a: RyoSession,data: RyoLibrary,active: String?,close: (
             }
             return@Column
         }
+        if (computer == null && playlist == null) {
+            Row(Modifier.padding(horizontal = 18.dp,vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(7.dp),verticalAlignment = Alignment.CenterVertically) {
+                Icon(icons.CheckCircle,null,Modifier.size(18.dp),tint = colors.primary)
+                Text(account.channelTitle?.let { "Signed in as $it" } ?: "Signed in to YouTube",
+                    style = type.labelLarge,color = colors.primary,maxLines = 1,overflow = TextOverflow.Ellipsis)
+            }
+        }
         if (computer == null) account.message?.let {
             Text(it,Modifier.padding(horizontal = 18.dp,vertical = 6.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
@@ -107,7 +117,7 @@ private fun LibraryRows(a: RyoSession,data: RyoLibrary,active: String?,computer:
         } catch (e: CancellationException) { throw e }
         catch (e: YouTubeLibraryDenied) { error = e.reason }
         catch (_: Exception) { error = if (computer != null) "Open RyoTunes on ${computer.name}, select YouTube Music and sign in there. Then retry."
-            else "Couldn’t load your YouTube library." }
+            else "Couldn’t load your library. Check your connection and retry." }
         loading = false
     }
     val state = key(key) { rememberLazyListState() }

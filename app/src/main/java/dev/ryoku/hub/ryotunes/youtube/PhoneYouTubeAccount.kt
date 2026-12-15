@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.runtime.*
+import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.auth.api.identity.*
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -25,9 +26,15 @@ internal fun libraryToken(token: String?,granted: List<String>) =
 
 internal fun signInFailure(status: Int?,detail: String?): Pair<GoogleAccess,String> {
     val reason = detail.orEmpty().lowercase()
-    if (status == CommonStatusCodes.DEVELOPER_ERROR || "developer console is not set up" in reason ||
+    val setupCode = status == 28444 || "[28444]" in reason
+    if (status == CommonStatusCodes.DEVELOPER_ERROR || setupCode || "developer console is not set up" in reason ||
         "not registered to use oauth" in reason) {
-        return GoogleAccess.Unregistered to "Google rejected this build’s OAuth setup. Ryoku needs to register the app and signing certificate."
+        val code = if (setupCode) 28444 else status
+        return GoogleAccess.Unregistered to "Google rejected this build’s OAuth setup. Ryoku needs to check the app and signing certificate." +
+            (code?.let { " (Google error $it)" } ?: "")
+    }
+    if (status == CommonStatusCodes.CANCELED && "reauth failed" in reason) {
+        return GoogleAccess.Available to "Google couldn’t verify the selected account (error 16). Try another account. If all fail, Ryoku needs to check this build’s registration."
     }
     return GoogleAccess.Available to when (status) {
         CommonStatusCodes.CANCELED -> "Google sign-in didn’t finish. Choose an account and allow read access."
@@ -44,6 +51,8 @@ internal class PhoneYouTubeAccount(
     private val play by lazy { GoogleApiAvailability.getInstance() }
     private val prefs by lazy { activity.getSharedPreferences("youtube-access",0) }
     private var access: String? = null
+    override var channelTitle by mutableStateOf<String?>(null)
+        private set
     override var session by mutableIntStateOf(0)
         private set
     override var authorizing by mutableStateOf(false)
@@ -139,8 +148,13 @@ internal class PhoneYouTubeAccount(
         } else {
             access = token
             session++
+            channelTitle = null
             message = null
             prefs.edit().putBoolean("linked",true).apply()
+            activity.lifecycleScope.launch {
+                val name = runInterruptible(Dispatchers.IO) { youtubeChannel(token) }
+                if (access == token) channelTitle = name
+            }
         }
         authorizing = false
     }
@@ -159,6 +173,7 @@ internal class PhoneYouTubeAccount(
         val previous = access
         access = null
         session = 0
+        channelTitle = null
         message = null
         prefs.edit().remove("linked").apply()
         if (previous != null) clear(previous)

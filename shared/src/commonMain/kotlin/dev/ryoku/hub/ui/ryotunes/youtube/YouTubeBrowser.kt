@@ -132,8 +132,10 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("YouTube Music",Modifier.weight(1f),style = type.titleLarge,maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
-                        if (a.youtubeAccount.signedIn) {
-                            IconButton({ account = true }) { Icon(icons.AccountCircle,"YouTube account") }
+                        if (a.youtubeAccount.authorizing) {
+                            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp),strokeWidth = 2.dp)
+                        } else if (a.youtubeAccount.signedIn) {
+                            FilledTonalButton({ account = true },shape = form.action) { Text("Account") }
                         } else FilledTonalButton({ account = true },shape = form.action) { Text("Sign in") }
                         IconButton(search) { Icon(icons.Search,"Search YouTube Music") }
                     }
@@ -154,7 +156,8 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                     error != null -> item("retry") {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp,vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text("Can’t reach YouTube Music.", Modifier.weight(1f),color = colors.onSurfaceVariant)
+                            Text(if (home) "Couldn’t load recommendations." else "Can’t reach YouTube Music.",
+                                Modifier.weight(1f),color = colors.onSurfaceVariant)
                             TextButton({ retry++ }) { Text("Retry") }
                         }
                     }

@@ -33,20 +33,33 @@ internal fun libraryUrl(shelf: Shelf, playlist: String?, cursor: String?): URL {
     return URL("https://youtube.googleapis.com/youtube/v3/$path&maxResults=50$page")
 }
 
-internal fun youtubeLibrary(token: String,shelf: Shelf,playlist: String?,cursor: String?): YouTubeLibrary {
-    val connection = libraryUrl(shelf,playlist,cursor).openConnection() as HttpsURLConnection
+internal fun youtubeLibrary(token: String,shelf: Shelf,playlist: String?,cursor: String?) =
+    parseLibrary(authorizedJson(token,libraryUrl(shelf,playlist,cursor)),shelf == Shelf.Playlists && playlist == null)
+
+internal fun youtubeChannel(token: String) = channelName {
+    authorizedJson(token,URL("https://youtube.googleapis.com/youtube/v3/channels?mine=true&part=snippet&maxResults=1&fields=items(snippet(title))"))
+}
+
+internal fun channelName(read: () -> JSONObject): String? = try {
+    read().optJSONArray("items")?.optJSONObject(0)?.optJSONObject("snippet")
+        ?.optString("title")?.trim()?.takeIf { it.isNotEmpty() }?.take(120)
+} catch (_: IOException) { null }
+  catch (_: YouTubeLibraryDenied) { null }
+  catch (_: org.json.JSONException) { null }
+
+private fun authorizedJson(token: String,url: URL): JSONObject {
+    val connection = url.openConnection() as HttpsURLConnection
     try {
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 5000
         connection.readTimeout = 10000
         connection.useCaches = false
         connection.setRequestProperty("Authorization","Bearer $token")
-        when (connection.responseCode) {
-            200 -> return parseLibrary(connection.inputStream.bufferedReader().use { JSONObject(it.readText()) },
-                shelf == Shelf.Playlists && playlist == null)
+        when (val status = connection.responseCode) {
+            200 -> return connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
             401,403 -> {
                 val body = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw libraryFailure(connection.responseCode,body)
+                throw libraryFailure(status,body)
             }
             else -> throw IOException("YouTube library unavailable")
         }
