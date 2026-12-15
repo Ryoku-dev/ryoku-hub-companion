@@ -2,9 +2,9 @@
 
 [Download the Android preview](https://github.com/Ryoku-dev/ryoku-hub/releases) · Android 10 or later
 
-On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the pairing code in Hub. New pairings start with sharing, desktop control and Ryoni approvals enabled. Turn features off in **Access**.
+On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the pairing code in Hub. New pairings start with sharing, desktop control and Ryoni approvals enabled. Use **Access** to turn features off. You can also turn off clipboard sync and background alerts before scanning.
 
-- Switch between **Hub**, **Ryoni** and **RyoTunes** at the top. RyoTunes plays on this phone without pairing. Search YouTube Music for songs, artists, albums or playlists. Start song radio or paste a YouTube link. Likes and playlists stay on the phone. Local files, Audius and live radio are also available.
+- Switch between **Hub**, **Ryoni** and **RyoTunes** at the top. RyoTunes plays on this phone without pairing. Search YouTube Music for songs, artists, albums or playlists. Start song radio, paste a YouTube link or share one from Android to Hub. Likes and playlists stay on the phone. Local files, Audius and live radio are also available.
 - **Hub → Music** browses and controls RyoTunes on the computer. **Desk mode** keeps the clock, music and system stats in view.
 - **Control → Mirror screen** works in both directions. For desktop to phone, turn on **Share desktop** in Super+K, then approve a display for each session. **Trackpad & keyboard** adds control. For phone to desktop, authorize Android wireless debugging once. **Mirror phone** lets this phone start the mirror.
 - **Binder** shows your system card and shares it as a PNG or GIF. Turn on **Card Binder** in Super+K → Phone → Share to scan a friend’s card into the desktop collection.

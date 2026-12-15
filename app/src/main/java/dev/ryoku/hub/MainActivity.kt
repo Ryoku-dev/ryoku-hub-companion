@@ -183,6 +183,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) readShare(intent)
         setContent {
             LaunchedEffect(model) {
+                for (id in model.connectionRequest) {
+                    if (model.peer?.id == id) actions.connection(true)
+                }
+            }
+            LaunchedEffect(model) {
                 for (file in model.installDownload) installDownload(file)
             }
             LaunchedEffect(model) {

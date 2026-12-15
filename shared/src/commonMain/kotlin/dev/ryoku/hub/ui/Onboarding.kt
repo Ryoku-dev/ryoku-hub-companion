@@ -135,15 +135,24 @@ internal fun Pairing(s: HubState, a: Actions) {
             Text("Connecting…", style = type.headlineSmall)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
-            Text("Get a pairing code", Modifier.semantics { heading() }, style = type.headlineLarge)
-            Text("On Ryoku, press Super + K → Phone → Pair phone and choose your network.",
-                style = type.bodyLarge, color = colors.onSurfaceVariant)
-            Text("Pair only with a computer you trust. Sharing, remote control and Ryoni approvals start enabled. Change them in Phone → Access.",
+            Text("Super + K → Phone → Pair phone", Modifier.semantics { heading() }, style = type.titleLarge)
+            Text("Only pair with a computer you trust. Sharing, remote control and Ryoni approvals start on. Manage them in Phone → Access.",
                 style = type.bodyMedium, color = colors.onSurfaceVariant)
-            Panel { Item(icons.Hub,"Use Tailscale","Pair across different networks.",{ a.open(Page.Network) }) }
-            Spacer(Modifier.height(4.dp))
+            val options = s.phoneOptions
+            Panel {
+                Toggle(icons.ContentPaste,"Sync clipboard","Share new text while Hub is open.",options.clipboard) {
+                    a.phoneOptions(options.copy(clipboard = it))
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                Toggle(icons.Devices,"Stay connected","Get files and Ryoni alerts in the background.",options.alerts) {
+                    a.phoneOptions(options.copy(alerts = it))
+                }
+            }
+            if (s.computers.isNotEmpty()) Text("Saved computers keep their settings.",
+                style = type.bodyMedium,color = colors.onSurfaceVariant)
             Action("Scan QR code",icons.QrCodeScanner) { a.scan() }
             Action("Open a QR image",icons.Image,filled = false) { a.chooseCode() }
+            Panel { Item(icons.Hub,"Use Tailscale","Pair across different networks.",{ a.open(Page.Network) }) }
             if (manual) {
                 OutlinedTextField(link,{ link = it.take(1024) },Modifier.fillMaxWidth(),
                     label = { Text("Pairing link") },singleLine = true,

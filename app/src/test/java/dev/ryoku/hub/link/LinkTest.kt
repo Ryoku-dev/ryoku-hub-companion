@@ -1,5 +1,7 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.firstPairOptions
+import dev.ryoku.hub.ui.PhoneOptions
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -11,6 +13,17 @@ class LinkTest {
     private val pin = "ab".repeat(32)
     private val code = "_-" + "c".repeat(41)
     private val qr = "ryokuhub://pair?port=47618&code=$code&host=10.0.2.2&pin=$pin"
+
+    @Test fun freshPairingUsesVisibleOptionsAndKnownComputersKeepTheirSettings() {
+        val desktop = Peer("pc","Desk","10.0.2.2",47618,pin)
+        val defaults = PhoneOptions()
+        assertEquals(PhoneOptions(clipboard = true, alerts = true),desktop.firstPairOptions(emptyList(),defaults))
+        val disabled = PhoneOptions(clipboard = false, alerts = false)
+        assertEquals(disabled,desktop.firstPairOptions(emptyList(),disabled))
+        val saved = listOf(desktop)
+        assertEquals(null,desktop.copy(id = "renewed",host = "10.0.2.3").firstPairOptions(saved,defaults))
+        assertEquals(null,desktop.firstPairOptions(saved,defaults))
+    }
 
     @Test fun invitationPreservesIdentityAndAcceptsPastedWhitespace() {
         val invite = invitation("  $qr\n")

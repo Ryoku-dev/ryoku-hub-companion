@@ -15,6 +15,9 @@ import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 
+internal fun Peer.firstPairOptions(saved: List<Peer>, options: PhoneOptions) =
+    options.takeUnless { saved.any { it.pin == pin || it.id == id } }
+
 class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app), HubActions {
     private val photo = CameraHandoff(app,saved)
     private var target: String? = null
@@ -35,6 +38,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var pendingText: String? = null
     private var externalShare = false
     private var preparingShare: Job? = null
+    internal val connectionRequest = Channel<String>(Channel.CONFLATED)
     internal val shareResult = Channel<String?>(Channel.CONFLATED)
     internal val installDownload = Channel<Exchange>(Channel.CONFLATED)
     var state by mutableStateOf(HubState(
@@ -180,11 +184,13 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun open(page: Page) {
         if (page!=Page.Ryoni) reviewTarget=null
-        if (page == Page.Pair && state.page !in listOf(Page.Scan,Page.Pair,Page.Network))
+        if (page == Page.Pair && state.page !in listOf(Page.Scan,Page.Pair,Page.Network)) {
+            phoneOptions(PhoneOptions())
             pairOrigin = when (state.page) {
                 Page.RyoTunes, Page.Ryoni -> state.page
                 else -> Page.Home
             }
+        }
         if (page == Page.Binder && state.page != Page.Binder) binderOrigin = state.page
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.RyoTunes && state.selected == null) prefs.edit().putBoolean("listen",true).apply()
@@ -332,18 +338,25 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         }
     }
 
+    override fun phoneOptions(options: PhoneOptions) {
+        if (!state.pairing) state = state.copy(phoneOptions = options)
+    }
+
     override fun pair(uri: String) {
         if (state.pairing) return
         state = state.copy(pairing = true)
         run {
             try {
                 val linked = client.pair(uri)
+                val options = linked.firstPairOptions(peers,state.phoneOptions)
+                if (options != null) prefs.edit().putBoolean("sync-${linked.id}",options.clipboard).apply()
                 peers = client.peers()
                 launchShortcuts()
                 state = state.copy(computers = peers.map { it.entry() })
                 choose(linked)
                 open(if (state.onboarding) Page.Home else pairOrigin)
                 notice("Paired with ${linked.name}")
+                if (options?.alerts == true) connectionRequest.trySend(linked.id)
             } finally { state = state.copy(pairing = false) }
         }
     }

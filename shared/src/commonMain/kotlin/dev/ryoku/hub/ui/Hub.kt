@@ -34,6 +34,8 @@ data class Desktop(
     val sharing: ScreenPhase = ScreenPhase.Idle
 )
 
+data class PhoneOptions(val clipboard: Boolean = true, val alerts: Boolean = true)
+
 data class HubState(
     val ready: Boolean = false,
     val page: Page = Page.Welcome,
@@ -62,6 +64,7 @@ data class HubState(
     val music: MusicState = MusicState(),
     val playback: LocalPlayback? = null,
     val pairing: Boolean = false,
+    val phoneOptions: PhoneOptions = PhoneOptions(),
     val share: String? = null,
     val shareText: Boolean = false,
     val sharedMusic: String? = null,
@@ -107,6 +110,7 @@ interface HubActions {
     fun quality(sharp: Boolean)
     fun open(page: Page)
     fun back()
+    fun phoneOptions(options: PhoneOptions)
     fun pair(uri: String)
     fun select(id: String)
     fun forget(id: String)
