@@ -3,6 +3,8 @@ package dev.ryoku.hub.desk
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
+import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.ui.graphics.asImageBitmap
@@ -15,6 +17,7 @@ import org.json.JSONObject
 
 internal class AndroidDesk(private val host: ComponentActivity, private val hub: HubModel) : DeskActions {
     private val prefs = host.getSharedPreferences("desk", 0)
+    @Volatile private var desktopIcons = emptyMap<String,String>()
     private var pending: CompletableDeferred<Uri?>? = null
     private val read = host.registerForActivityResult(OpenDocument()) { pending?.complete(it) }
     private val write = host.registerForActivityResult(CreateDocument("application/json")) { pending?.complete(it) }
@@ -35,7 +38,9 @@ internal class AndroidDesk(private val host: ComponentActivity, private val hub:
 
     override suspend fun apps(pc: String) = hub.client.onDesktop(peer(pc)) {
         val apps = json("desk").getJSONArray("items")
-        List(apps.length()) { apps.getJSONObject(it).entry() }.distinctBy { it.key }
+        val rows = List(apps.length()) { apps.getJSONObject(it) }
+        desktopIcons = rows.filter { it.has("icon") }.associate { it.getString("id") to it.getString("icon") }
+        rows.map { it.entry() }.distinctBy { it.key }
     }
 
     private fun launchers() = host.packageManager
@@ -48,6 +53,15 @@ internal class AndroidDesk(private val host: ComponentActivity, private val hub:
     }
 
     override suspend fun icon(item: DeskItem) = withContext(Dispatchers.IO) {
+        if (item.kind == "app") return@withContext desktopIcons[item.id]?.let { encoded ->
+            runCatching {
+                val bytes = Base64.decode(encoded,Base64.DEFAULT)
+                val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes,0,bytes.size,size)
+                if (size.outWidth in 1..128 && size.outHeight in 1..128)
+                    BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.asImageBitmap() else null
+            }.getOrNull()
+        }
         if (item.kind != "phone") return@withContext null
         runCatching { host.packageManager.getActivityIcon(ComponentName.unflattenFromString(item.id)!!)
             .toBitmap(112,112).asImageBitmap() }.getOrNull()

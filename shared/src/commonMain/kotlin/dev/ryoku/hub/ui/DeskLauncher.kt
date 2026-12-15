@@ -213,7 +213,7 @@ private val DeskItem.origin get() = when (kind) {
 
 @Composable
 private fun DeskIcon(desk: DeskActions, item: DeskItem, size: Int) {
-    val image by produceState<ImageBitmap?>(null,item.key) { if (item.kind == "phone") value = desk.icon(item) }
+    val image by produceState<ImageBitmap?>(null,item.key) { if (item.kind == "phone" || item.kind == "app") value = desk.icon(item) }
     val graphic: ImageVector = when (item.page) {
         Page.Trackpad -> icons.TouchApp
         Page.Mirror -> icons.ScreenShare
