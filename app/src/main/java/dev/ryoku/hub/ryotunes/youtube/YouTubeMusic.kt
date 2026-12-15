@@ -10,11 +10,16 @@ import java.net.URI
 internal class YouTubeMusic {
     private val cache = linkedMapOf<Pair<YouTubeSection,String>,Pair<Long,YouTubePage>>()
 
+    fun cached(section: YouTubeSection, value: String): YouTubePage? {
+        val key = try { youtubeRequest(section,value) } catch (_: InvalidYouTubeLink) { return null }
+        val now = android.os.SystemClock.elapsedRealtime()
+        return synchronized(cache) { cache[key]?.takeIf { now - it.first < 300_000 }?.second }
+    }
+
     suspend fun load(section: YouTubeSection, value: String): YouTubePage {
         val key = youtubeRequest(section,value)
         val (target,query) = key
-        val now = android.os.SystemClock.elapsedRealtime()
-        synchronized(cache) { cache[key]?.let { if (now - it.first < 300_000) return it.second } }
+        cached(target,query)?.let { return it }
         val page = when (target) {
             YouTubeSection.Home -> home()
             YouTubeSection.Collection -> {
@@ -26,7 +31,7 @@ internal class YouTubeMusic {
         }
         if (!page.empty) synchronized(cache) {
             if (cache.size >= 15) cache.remove(cache.keys.first())
-            cache[key] = now to page
+            cache[key] = android.os.SystemClock.elapsedRealtime() to page
         }
         return page
     }
@@ -60,6 +65,7 @@ internal class YouTubeMusic {
 
     private suspend fun search(section: YouTubeSection, value: String): YouTubePage {
         val filter = when (section) {
+            YouTubeSection.All -> null
             YouTubeSection.Songs -> "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"
             YouTubeSection.Albums -> "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D"
             YouTubeSection.Artists -> "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D"

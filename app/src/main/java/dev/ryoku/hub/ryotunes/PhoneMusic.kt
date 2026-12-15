@@ -87,6 +87,8 @@ internal class PhoneMusic(
     override fun pickMusic() = launch { audio.launch(arrayOf("audio/*")) }
     override fun download(track: RyoTrack) = catalog.download(track)
     override fun cancelDownload(track: RyoTrack) = catalog.cancelDownload(track)
+    override val youtubeAccount = dev.ryoku.hub.ryotunes.youtube.PhoneYouTubeAccount(activity,hub)
+    override fun cachedYouTube(section: YouTubeSection, value: String) = youtubeMusic.cached(section,value)
     override suspend fun youtube(section: YouTubeSection, value: String) = youtubeMusic.load(section,value)
     override fun openYouTube(track: RyoTrack) = launch {
         track.youtubeUrl?.let { activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(it))) }

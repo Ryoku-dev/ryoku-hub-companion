@@ -4,11 +4,12 @@ import dev.ryoku.hub.ui.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val video = Regex("[a-zA-Z0-9_-]{11}")
+internal val video = Regex("[a-zA-Z0-9_-]{11}")
 internal val collectionId = Regex("(?:UC|MPRE|VL)[a-zA-Z0-9_-]{3,150}")
 
 private fun JSONArray?.rows() = (0 until (this?.length() ?: 0)).mapNotNull { this?.optJSONObject(it) }
-private fun JSONObject?.text() = this?.optJSONArray("runs").rows().joinToString("") { it.optString("text") }.trim().take(256)
+private fun JSONObject?.text() = this?.optJSONArray("runs").rows().joinToString("") { it.optString("text") }
+    .ifBlank { this?.optString("simpleText").orEmpty() }.trim().take(256)
 private fun JSONObject.cover() = (optJSONObject("thumbnail") ?: optJSONObject("thumbnailRenderer"))
     ?.let { it.optJSONObject("musicThumbnailRenderer")?.optJSONObject("thumbnail") ?: it }
     ?.optJSONArray("thumbnails").rows().maxByOrNull { it.optInt("width") }?.optString("url").orEmpty()
@@ -20,9 +21,12 @@ private fun JSONObject.browseId() = optJSONObject("navigationEndpoint")?.optJSON
     ?.optString("browseId").orEmpty()
 
 private fun JSONObject.card(): YouTubeCard? {
-    val id = browseId().takeIf(collectionId::matches) ?: return null
+    if (has("playlistItemData") || has("videoId")) return null
     val columns = columns()
-    val title = (optJSONObject("title") ?: columns.firstOrNull()).text()
+    val label = optJSONObject("title") ?: columns.firstOrNull()
+    val id = browseId().ifBlank { label?.optJSONArray("runs")?.optJSONObject(0)?.browseId().orEmpty() }
+        .takeIf(collectionId::matches) ?: return null
+    val title = label.text()
     if (title.isBlank()) return null
     val subtitle = (optJSONObject("subtitle") ?: columns.getOrNull(1)).text()
         .removePrefix("Album • ").removePrefix("Single • ").removePrefix("Artist • ")
@@ -33,12 +37,13 @@ private fun JSONObject.song(header: JSONObject?): RyoTrack? {
     val id = optJSONObject("playlistItemData")?.optString("videoId")?.takeIf(video::matches)
         ?: optString("videoId").takeIf(video::matches)
         ?: optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId")?.takeIf(video::matches)
+        ?: optJSONObject("onTap")?.optJSONObject("watchEndpoint")?.optString("videoId")?.takeIf(video::matches)
         ?: return null
     if (optString("musicItemRendererDisplayPolicy").endsWith("GREY_OUT")) return null
     val columns = columns()
     val name = (optJSONObject("title") ?: columns.firstOrNull()).text()
     if (name.isBlank()) return null
-    val runs = (optJSONObject("longBylineText") ?: columns.getOrNull(1))?.optJSONArray("runs").rows()
+    val runs = (optJSONObject("longBylineText") ?: optJSONObject("subtitle") ?: columns.getOrNull(1))?.optJSONArray("runs").rows()
     val by = runs.firstOrNull { it.browseId().startsWith("UC") }?.optString("text")
         ?: runs.firstOrNull()?.optString("text").orEmpty().takeUnless { it.endsWith(" plays") }.orEmpty()
     val time = optJSONObject("lengthText").text().ifBlank {
@@ -56,6 +61,7 @@ private fun JSONObject.song(header: JSONObject?): RyoTrack? {
 }
 
 internal fun parseCatalog(root: JSONObject): YouTubePage {
+    var top: YouTubeCard? = null
     val tracks = mutableListOf<RyoTrack>()
     val shelves = mutableListOf<YouTubeShelf>()
     val cards = mutableListOf<YouTubeCard>()
@@ -78,6 +84,12 @@ internal fun parseCatalog(root: JSONObject): YouTubePage {
                         if (card != null) into.add(card)
                         else row.song(header)?.let { tracks.add(it) }
                     }
+                    "musicCardShelfRenderer" -> {
+                        val row = value.optJSONObject(name) ?: continue
+                        top = row.card()
+                        if (top == null) row.song(header)?.let { tracks.add(it) }
+                        read(row.optJSONArray("contents"),into,depth+1)
+                    }
                     "musicCarouselShelfRenderer" -> {
                         val shelf = value.optJSONObject(name) ?: continue
                         val title = shelf.optJSONObject("header")?.optJSONObject("musicCarouselShelfBasicHeaderRenderer")
@@ -86,7 +98,7 @@ internal fun parseCatalog(root: JSONObject): YouTubePage {
                         read(shelf.optJSONArray("contents"),items,depth+1)
                         if (items.isNotEmpty()) shelves.add(YouTubeShelf(title,items.distinctBy { it.id }))
                     }
-                    "contents", "content", "tabs", "tabRenderer", "sectionListRenderer", "musicShelfRenderer",
+                    "contents", "content", "tabs", "tabRenderer", "sectionListRenderer", "musicShelfRenderer", "itemSectionRenderer",
                     "musicPlaylistShelfRenderer", "gridRenderer", "items", "singleColumnBrowseResultsRenderer",
                     "twoColumnBrowseResultsRenderer", "secondaryContents", "tabbedSearchResultsRenderer",
                     "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer", "watchNextTabbedResultsRenderer",
@@ -97,6 +109,7 @@ internal fun parseCatalog(root: JSONObject): YouTubePage {
         }
     }
     read(root,cards,0)
-    if (cards.isNotEmpty()) shelves.add(YouTubeShelf("",cards.distinctBy { it.id }))
-    return YouTubePage(tracks.distinctBy { it.id },shelves)
+    val related = cards.distinctBy { it.id }.filterNot { it.id == top?.id }
+    if (related.isNotEmpty()) shelves.add(YouTubeShelf("",related))
+    return YouTubePage(tracks.distinctBy { it.id },shelves,top = top)
 }

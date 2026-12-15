@@ -49,6 +49,8 @@ interface RyoSession : RyoActions {
     fun add(id: String, tracks: List<RyoTrack>)
     fun remove(id: String, trackId: String)
     fun dismissError()
+    val youtubeAccount: YouTubeAccount
+    fun cachedYouTube(section: YouTubeSection, value: String): YouTubePage?
     suspend fun youtube(section: YouTubeSection, value: String = ""): YouTubePage
     fun openYouTube(track: RyoTrack)
     suspend fun browse(source: RyoSource, query: String): List<RyoTrack>
