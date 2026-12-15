@@ -25,6 +25,7 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                             searching: Boolean,open: OpenShelf,search: () -> Unit) {
     var history by rememberSaveable(stateSaver = historySaver) { mutableStateOf(emptyList()) }
     var text by rememberSaveable { mutableStateOf("") }
+    var shared by rememberSaveable { mutableStateOf<String?>(null) }
     var category by rememberSaveable { mutableStateOf(YouTubeSection.Songs) }
     var retry by remember { mutableIntStateOf(0) }
     val collection = history.lastOrNull()
@@ -34,11 +35,17 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
         collection != null -> YouTubeSection.Collection
         else -> category
     }
-    val query = collection?.id ?: text.trim()
+    val query = collection?.id ?: shared ?: text.trim()
     val needsQuery = searching && collection == null && query.isBlank()
     var page by remember(section,query,retry) { mutableStateOf<YouTubePage?>(null) }
     var error by remember(section,query,retry) { mutableStateOf<Exception?>(null) }
     val focus = LocalFocusManager.current
+    if (searching) LaunchedEffect(a.sheets.sharedLink) {
+        val link = a.sheets.sharedLink ?: return@LaunchedEffect
+        focus.clearFocus()
+        shared = link
+        a.sheets.sharedLink = null
+    }
     val scroll = rememberSaveableStateHolder()
     fun back() {
         scroll.removeState("collection-${history.size}")
@@ -48,10 +55,12 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
         focus.clearFocus()
         if (history.size < 12) history = history + card
     }
-    BackHandler(collection != null && !a.sheets.expanded,::back)
+    BackHandler((collection != null || shared != null) && !a.sheets.expanded) {
+        if (collection != null) back() else shared = null
+    }
     LaunchedEffect(section,query,retry) {
         if (needsQuery) return@LaunchedEffect
-        if (collection == null && searching) delay(340)
+        if (collection == null && searching && shared == null) delay(340)
         try {
             val result = a.youtube(section,query)
             ensureActive()
@@ -64,10 +73,14 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
             Box(Modifier.padding(horizontal = 14.dp)) {
                 Header(if (collection.artist) "Artist" else if (collection.album) "Album" else "Playlist",::back)
             }
+        } else if (shared != null) {
+            Box(Modifier.padding(horizontal = 14.dp)) {
+                Header("From YouTube",{ shared = null })
+            }
         } else if (searching) {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 Box(Modifier.padding(horizontal = 18.dp)) {
-                    MusicSearch(text,"Search YouTube Music or paste a link",{ text = it },focus = text.isEmpty())
+                    MusicSearch(text,"Search YouTube Music or paste a link",{ text = it },focus = text.isEmpty() && a.sheets.sharedLink == null)
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp,vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,8 +144,16 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                     Covers(index.recent,a) { i -> a.listen(index.recent,i) }
                 }
                 if (current != null) {
-                    if (!home) itemsIndexed(current.songs,key = { _,song -> song.id }) { i,song ->
-                        SongRow(song,data,a,active) { a.listen(current.songs,i) }
+                    val featured = shared != null && collection == null && current.songs.isNotEmpty()
+                    if (featured) item("shared") {
+                        ChartPager(current,a,active,featured = true)
+                        if (current.songs.size > 1) MusicHeading(if (query.contains("/playlist?")) "Playlist" else "Song radio")
+                    }
+                    if (!home) {
+                        val start = if (featured) 1 else 0
+                        items(current.songs.size - start,key = { i -> current.songs[i + start].id }) { i ->
+                            SongRow(current.songs[i + start],data,a,active) { a.listen(current.songs,i + start) }
+                        }
                     }
                     current.shelves.forEachIndexed { i,shelf ->
                         if (shelf.title.isBlank() && !home) {

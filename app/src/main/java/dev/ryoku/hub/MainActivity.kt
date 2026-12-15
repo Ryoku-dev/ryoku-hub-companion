@@ -94,6 +94,12 @@ class MainActivity : ComponentActivity() {
         music = dev.ryoku.hub.ryotunes.PhoneMusic(this,model)
         val actions = object : Actions, HubActions by model {
             override val tunes: RyoSession get() = music
+            override fun openSharedMusic() {
+                val link = model.takeSharedMusic() ?: return
+                music.sheets.reset()
+                music.sheets.sharedLink = link
+                setIntent(Intent(this@MainActivity,MainActivity::class.java))
+            }
             @Composable
             override fun Ryoni(desktop: Desktop) {
                 val peer = model.peer ?: return

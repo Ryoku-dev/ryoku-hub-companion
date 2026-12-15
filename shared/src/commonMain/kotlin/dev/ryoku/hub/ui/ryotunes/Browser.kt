@@ -41,6 +41,13 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
     var tab by rememberSaveable { mutableStateOf(MusicTab.Listen) }
     var shelf by rememberSaveable { mutableStateOf<RyoShelf?>(null) }
     var key by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(a.sheets.sharedLink) {
+        if (a.sheets.sharedLink != null) {
+            shelf = null
+            key = null
+            tab = MusicTab.Search
+        }
+    }
     val state = rememberSaveableStateHolder()
     val open: OpenShelf = { section, item -> key = item; shelf = section }
     fun back() {

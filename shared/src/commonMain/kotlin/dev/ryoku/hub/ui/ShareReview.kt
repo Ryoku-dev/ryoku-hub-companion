@@ -26,7 +26,15 @@ val HubState.shareReady get() = share != null && progress == null && selected !=
 
 @Composable
 internal fun ShareReview(s: HubState, a: Actions) {
-    val peer = s.selected ?: return
+    val peer = s.selected
+    if (peer == null) {
+        val link = s.sharedMusic ?: return
+        AlertDialog(onDismissRequest = a::dismissShare,shape = form.shape(form.dialog),
+            title = { Text("Open in RyoTunes?") },text = { Text(link) },
+            confirmButton = { TextButton(a::openSharedMusic) { Text("Open") } },
+            dismissButton = { TextButton(a::dismissShare) { Text("Cancel") } })
+        return
+    }
     val share = s.share ?: return
     val busy = s.progress != null
     val desktop = s.desktop
@@ -65,6 +73,8 @@ internal fun ShareReview(s: HubState, a: Actions) {
                         }
                         Action(label,if (s.shareText) icons.ContentCopy else icons.UploadFile,
                             enabled = s.shareReady && !choosing,onClick = a::confirmShare)
+                        if (!choosing && s.sharedMusic != null)
+                            Action("Open in RyoTunes",icons.Headphones,filled = false,onClick = a::openSharedMusic)
                         if (!choosing && desktop?.downloads == true && s.shareText && share.trim().startsWith("https://",true))
                             Action("Download on ${peer.name}",icons.Download,filled = false,onClick = a::downloadLink)
                         TextButton(a::dismissShare,Modifier.align(Alignment.CenterHorizontally),shape = form.action) { Text("Cancel") }

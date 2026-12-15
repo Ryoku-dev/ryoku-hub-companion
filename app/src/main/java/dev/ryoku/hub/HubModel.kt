@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.*
 import dev.ryoku.hub.link.*
 import dev.ryoku.hub.music.TunePlayer
+import dev.ryoku.hub.ryotunes.youtube.sharedYouTubeLink
 import dev.ryoku.hub.library.*
 import dev.ryoku.hub.kit.KitController
 import dev.ryoku.hub.input.PadController
@@ -85,7 +86,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         val link = pendingText?.trim() ?: return
         if (state.desktop?.downloads != true || state.progress != null) return
         pendingText = null
-        state = state.copy(share = null, shareText = false)
+        state = state.copy(share = null, shareText = false, sharedMusic = null)
         open(Page.Kit)
         kit(KitEvent.Link(link))
     }
@@ -553,7 +554,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             else -> return notice("No text or files to send.")
         }
         externalShare = external
-        state = state.copy(share = description,shareText = pendingText != null,notice = null)
+        state = state.copy(share = description,shareText = pendingText != null,notice = null,
+            sharedMusic = if (external) pendingText?.let(::sharedYouTubeLink) else null)
         if (files.isNotEmpty()) preparingShare = viewModelScope.launch {
             val previews = getApplication<Application>().previewFiles(files)
             if (pending === files) {
@@ -578,13 +580,22 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         }
     }
 
+    fun takeSharedMusic(): String? {
+        if (state.progress != null) return null
+        val link = state.sharedMusic ?: return null
+        externalShare = false
+        finishShare(null)
+        open(Page.RyoTunes)
+        return link
+    }
+
     override fun dismissShare() { if (state.progress == null) finishShare(null) }
 
     private fun finishShare(message: String?) {
         preparingShare?.cancel()
         pending = emptyList()
         pendingText = null
-        state = state.copy(share = null,shareText = false,outgoing = emptyList())
+        state = state.copy(share = null,shareText = false,sharedMusic = null,outgoing = emptyList())
         if (externalShare) shareResult.trySend(message)
     }
 

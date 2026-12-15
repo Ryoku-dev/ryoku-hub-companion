@@ -75,6 +75,15 @@ class YouTubeTest {
             youtubeRequest(songs,"https://www.youtube.com/playlist?list=PLabc"))
     }
 
+    @Test fun phoneShareUsesOnlyTheYouTubeId() {
+        assertEquals(url,sharedYouTubeLink("https://youtu.be/$id?si=ignored"))
+        assertEquals("https://music.youtube.com/playlist?list=PLabc",
+            sharedYouTubeLink("https://www.youtube.com/playlist?list=PLabc&feature=share"))
+        assertNull(sharedYouTubeLink("https://example.org/watch?v=$id"))
+        assertNull(sharedYouTubeLink("$url second link"))
+        assertNull(sharedYouTubeLink("title only"))
+    }
+
     @Test fun unavailableOrProtectedSongsNeverProduceStreams() {
         val audio = "https://r1.googlevideo.com/videoplayback?x=1"
         val response = """{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[

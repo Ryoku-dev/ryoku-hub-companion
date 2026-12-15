@@ -101,7 +101,8 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
         }
         if (s.markup != null) Markup(s.markup,s,a)
         else if (s.photo != null) PhotoReview(s.photo,s,a)
-        else if (s.share != null && s.page >= Page.Home && s.page != Page.Network && s.selected != null) ShareReview(s,a)
+        else if (s.share != null && (s.sharedMusic != null ||
+            (s.page >= Page.Home && s.page != Page.Network && s.selected != null))) ShareReview(s,a)
     }
 }
 

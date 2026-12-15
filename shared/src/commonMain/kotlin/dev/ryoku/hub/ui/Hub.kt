@@ -64,6 +64,7 @@ data class HubState(
     val pairing: Boolean = false,
     val share: String? = null,
     val shareText: Boolean = false,
+    val sharedMusic: String? = null,
     val outgoing: List<Outgoing> = emptyList(),
     val recent: List<Exchange> = emptyList(),
     val transferLabel: String? = null,
@@ -77,6 +78,7 @@ data class HubState(
 
 interface Actions : HubActions {
     val tunes: RyoSession
+    fun openSharedMusic()
     fun connection(enable: Boolean)
     fun enhanced(enable: Boolean)
     fun openShizuku()

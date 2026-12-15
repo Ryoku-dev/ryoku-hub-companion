@@ -100,3 +100,10 @@ internal fun youtubeLink(value: String): Pair<YouTubeSection,String>? {
     }
     return id?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{11}")) }?.let { YouTubeSection.Radio to it }
 }
+
+internal fun sharedYouTubeLink(text: String): String? {
+    if (text.length > 2048) return null
+    val (section,id) = youtubeLink(text) ?: return null
+    return if (section == YouTubeSection.Collection) "https://music.youtube.com/playlist?list=${id.removePrefix("VL")}"
+        else "https://music.youtube.com/watch?v=$id"
+}

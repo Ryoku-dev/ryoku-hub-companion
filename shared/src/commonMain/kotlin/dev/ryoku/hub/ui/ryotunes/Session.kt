@@ -6,9 +6,11 @@ import kotlinx.coroutines.flow.StateFlow
 enum class RyoSource { Audius, Radio }
 class RyoSheets {
     var expanded by mutableStateOf(false)
+    var sharedLink by mutableStateOf<String?>(null)
     internal var connecting by mutableStateOf(false)
     fun reset() {
         expanded = false
+        sharedLink = null
         connecting = false
         menu = null
         playlist = null

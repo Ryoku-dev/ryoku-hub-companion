@@ -16,10 +16,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun ChartPager(page: YouTubePage,a: RyoSession,active: String?) {
+internal fun ChartPager(page: YouTubePage,a: RyoSession,active: String?,featured: Boolean = false) {
     val songs = page.songs
-    val pager = rememberPagerState { songs.size }
-    HorizontalPager(pager,contentPadding = PaddingValues(start = 18.dp,end = 30.dp),pageSpacing = 10.dp) { i ->
+    val pager = rememberPagerState { if (featured) 1 else songs.size }
+    HorizontalPager(pager,contentPadding = PaddingValues(start = 18.dp,end = if (featured) 18.dp else 30.dp),pageSpacing = 10.dp) { i ->
         val song = songs[i]
         val art = rememberRyoArt(song,a,true)
         val tint by animateColorAsState(ryoAccent(art))
@@ -31,7 +31,7 @@ internal fun ChartPager(page: YouTubePage,a: RyoSession,active: String?) {
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 listOf(Ink.copy(.50f),Color.Transparent,Ink.copy(.64f),Ink.copy(.94f)))))
             Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("#${i+1}   ${page.heading}",color = Ivory,style = type.labelLarge,maxLines = 1,overflow = TextOverflow.Ellipsis)
+                Text(if (featured) "YouTube Music" else "#${i+1}   ${page.heading}",color = Ivory,style = type.labelLarge,maxLines = 1,overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(49.dp))
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
