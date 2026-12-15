@@ -130,6 +130,13 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
         val compact = maxWidth < 380.dp
         Row(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp,vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
+            IconButton(a::connectDevices) {
+                BadgedBox(badge = { if (offers > 0) Badge { Text(offers.toString()) } }) {
+                    Icon(icons.SpeakerGroup,"Connect devices")
+                }
+            }
+            if (!compact) IconButton(more) { Icon(icons.Radio,"Live radio",Modifier.size(25.dp)) }
             Box {
                 Glyph(icons.Add,"Add music") { menu = true }
                 DropdownMenu(menu,{ menu = false },shape = form.panel) {
@@ -147,13 +154,6 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
                     DropdownMenuItem({ Text("Refresh library") },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
                 }
             }
-            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
-            IconButton(a::connectDevices) {
-                BadgedBox(badge = { if (offers > 0) Badge { Text(offers.toString()) } }) {
-                    Icon(icons.SpeakerGroup,"Connect devices")
-                }
-            }
-            if (!compact) IconButton(more) { Icon(icons.Radio,"Live radio",Modifier.size(25.dp)) }
         }
     }
 }
