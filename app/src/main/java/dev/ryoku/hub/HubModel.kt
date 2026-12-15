@@ -180,7 +180,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun open(page: Page) {
         if (page!=Page.Ryoni) reviewTarget=null
         if (page == Page.Pair && state.page !in listOf(Page.Scan,Page.Pair,Page.Network))
-            pairOrigin = if (state.page == Page.RyoTunes) Page.RyoTunes else Page.Home
+            pairOrigin = when (state.page) {
+                Page.RyoTunes, Page.Ryoni -> state.page
+                else -> Page.Home
+            }
         if (page == Page.Binder && state.page != Page.Binder) binderOrigin = state.page
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.RyoTunes && state.selected == null) prefs.edit().putBoolean("listen",true).apply()

@@ -136,8 +136,10 @@ internal fun Pairing(s: HubState, a: Actions) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             Text("Get a pairing code", Modifier.semantics { heading() }, style = type.headlineLarge)
-            Text("Press Super + K on Ryoku and open Phone. Choose Pair phone and select your local network.",
+            Text("On Ryoku, press Super + K → Phone → Pair phone and choose your network.",
                 style = type.bodyLarge, color = colors.onSurfaceVariant)
+            Text("Pair only with a computer you trust. Sharing, remote control and Ryoni approvals start enabled. Change them in Phone → Access.",
+                style = type.bodyMedium, color = colors.onSurfaceVariant)
             Panel { Item(icons.Hub,"Use Tailscale","Pair across different networks.",{ a.open(Page.Network) }) }
             Spacer(Modifier.height(4.dp))
             Action("Scan QR code",icons.QrCodeScanner) { a.scan() }
