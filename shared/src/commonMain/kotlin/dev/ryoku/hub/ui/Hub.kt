@@ -6,7 +6,7 @@ enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, K
 enum class Design { Material, Lithic, Adwaita, Fluent }
 data class CaptureRequest(val id: String, val folder: String)
 data class PhotoPreview(val folder: String, val image: ImageBitmap)
-enum class AutoCopy { Off, Starting, Active, Unavailable, PermissionRequired, Unsupported }
+enum class AutoCopy { Off, Starting, Active, Missing, Unavailable, PermissionRequired, Unsupported, Failed }
 
 data class Computer(val id: String, val name: String)
 data class Exchange(val name: String, val uri: String? = null, val downloadId: String? = null)
@@ -78,6 +78,7 @@ data class HubState(
 interface Actions : HubActions {
     fun connection(enable: Boolean)
     fun enhanced(enable: Boolean)
+    fun openShizuku()
     @androidx.compose.runtime.Composable
     fun Ryoni(desktop: Desktop)
     @androidx.compose.runtime.Composable

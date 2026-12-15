@@ -4,30 +4,48 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import androidx.annotation.MainThread
+import dev.ryoku.hub.ui.AutoCopy
 import rikka.shizuku.Shizuku
-
-internal enum class EnhancedState { Unavailable, PermissionRequired, Ready, Active, Unsupported }
 
 @MainThread
 internal class EnhancedClipboard(
-    context: Context,
+    private val context: Context,
+    private val unlocked: () -> Boolean,
     private val onText: (String) -> Unit,
-    private val onState: (EnhancedState) -> Unit,
+    private val onState: (AutoCopy) -> Unit,
     private val onUnsafe: () -> Unit = {}
 ) : AutoCloseable {
     private val component = ComponentName(context, ClipboardWorker::class.java)
-    private var current: Session? = null
+    @Volatile private var current: Session? = null
+
+    private var pending: PermissionRequest? = null
 
     fun start() {
-        if (current != null) return
-        val state = access()
-        if (state != EnhancedState.Ready) return onState(state)
+        if (current != null || pending != null) return
+        val issue = accessIssue()
+        if (issue != AutoCopy.PermissionRequired) return bind(issue)
+        val request = PermissionRequest(nextRequest++)
+        pending = request
+        Shizuku.addRequestPermissionResultListener(request, main)
+        Shizuku.addBinderDeadListener(request, main)
+        main.postDelayed(request.timeout, 60_000)
+        try {
+            if (Shizuku.shouldShowRequestPermissionRationale()) request.finish(issue)
+            else Shizuku.requestPermission(request.code)
+        } catch (_: RuntimeException) {
+            request.finish(AutoCopy.Unavailable)
+        }
+    }
+
+    private fun bind(issue: AutoCopy?) {
+        if (issue != null) return onState(issue)
         val session = Session()
         current = session
         Shizuku.addBinderDeadListener(session, main)
@@ -40,6 +58,7 @@ internal class EnhancedClipboard(
     }
 
     override fun close() {
+        pending?.cancel()
         val session = current ?: return
         current = null
         main.removeCallbacks(session.timeout)
@@ -57,11 +76,18 @@ internal class EnhancedClipboard(
         var watcher: IClipWatcher? = null
         val timeout = Runnable { fail() }
         private val events = object : IClipEvents.Stub() {
+            override fun unlocked(): Boolean {
+                if (Binder.getCallingUid() != Process.SHELL_UID || current !== this@Session) return false
+                val token = Binder.clearCallingIdentity()
+                return try { this@EnhancedClipboard.unlocked() }
+                finally { Binder.restoreCallingIdentity(token) }
+            }
+
             override fun ready(protectedClip: Boolean) {
                 dispatch {
                     main.removeCallbacks(timeout)
                     if (protectedClip) onUnsafe()
-                    if (current === this@Session) onState(EnhancedState.Active)
+                    if (current === this@Session) onState(AutoCopy.Active)
                 }
             }
 
@@ -75,8 +101,8 @@ internal class EnhancedClipboard(
         private fun dispatch(action: () -> Unit) {
             main.post {
                 if (current !== this) return@post
-                val state = access()
-                if (state == EnhancedState.Ready) action() else fail(state)
+                val issue = accessIssue()
+                if (issue == null) action() else fail(issue)
             }
         }
 
@@ -91,71 +117,60 @@ internal class EnhancedClipboard(
         }
 
         override fun onServiceDisconnected(name: ComponentName) { main.post { fail() } }
-        override fun onBinderDead() = fail(EnhancedState.Unavailable)
+        override fun onBinderDead() = fail(AutoCopy.Unavailable)
 
-        fun fail(state: EnhancedState = access()) {
+        fun fail(state: AutoCopy = accessIssue() ?: AutoCopy.Failed) {
             if (current !== this) return
             close()
-            onState(if (state == EnhancedState.Ready) EnhancedState.Unsupported else state)
+            onState(state)
+        }
+    }
+
+    private fun accessIssue(): AutoCopy? = try {
+        when {
+            !Shizuku.pingBinder() -> if (context.packageManager.getLaunchIntentForPackage(MANAGER) == null)
+                AutoCopy.Missing else AutoCopy.Unavailable
+            Shizuku.isPreV11() || Shizuku.getVersion() < 13 ||
+                Process.myUserHandle() != UserHandle.getUserHandleForUid(Process.SHELL_UID) ||
+                Shizuku.getUid() != Process.SHELL_UID -> AutoCopy.Unsupported
+            Shizuku.checkSelfPermission() != PERMISSION_GRANTED -> AutoCopy.PermissionRequired
+            Shizuku.checkRemotePermission(BACKGROUND_READ) != PERMISSION_GRANTED -> AutoCopy.Unsupported
+            else -> null
+        }
+    } catch (_: SecurityException) {
+        AutoCopy.PermissionRequired
+    } catch (_: RuntimeException) {
+        AutoCopy.Unavailable
+    }
+
+    private inner class PermissionRequest(val code: Int) :
+        Shizuku.OnRequestPermissionResultListener, Shizuku.OnBinderDeadListener {
+        val timeout = Runnable { finish(accessIssue()) }
+        override fun onBinderDead() = finish(AutoCopy.Unavailable)
+        override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+            if (requestCode == code) finish(
+                if (grantResult == PERMISSION_GRANTED) accessIssue() else AutoCopy.PermissionRequired
+            )
+        }
+
+        fun finish(issue: AutoCopy?) {
+            if (pending !== this) return
+            cancel()
+            bind(issue)
+        }
+
+        fun cancel() {
+            pending = null
+            main.removeCallbacks(timeout)
+            Shizuku.removeRequestPermissionResultListener(this)
+            Shizuku.removeBinderDeadListener(this)
         }
     }
 
     companion object {
+        const val MANAGER = "moe.shizuku.privileged.api"
         private val main by lazy { Handler(Looper.getMainLooper()) }
         private const val BACKGROUND_READ = "android.permission.READ_CLIPBOARD_IN_BACKGROUND"
-        private const val REQUEST = 8301
-        private var pending: PermissionRequest? = null
-
-        fun access(): EnhancedState = try {
-            when {
-                !Shizuku.pingBinder() -> EnhancedState.Unavailable
-                Shizuku.isPreV11() || Shizuku.getVersion() < 13 ||
-                    Process.myUserHandle() != UserHandle.getUserHandleForUid(Process.SHELL_UID) ||
-                    Shizuku.getUid() != Process.SHELL_UID -> EnhancedState.Unsupported
-                Shizuku.checkSelfPermission() != PERMISSION_GRANTED -> EnhancedState.PermissionRequired
-                Shizuku.checkRemotePermission(BACKGROUND_READ) != PERMISSION_GRANTED -> EnhancedState.Unsupported
-                else -> EnhancedState.Ready
-            }
-        } catch (_: SecurityException) {
-            EnhancedState.PermissionRequired
-        } catch (_: RuntimeException) {
-            EnhancedState.Unavailable
-        }
-
-        fun requestAccess(result: (EnhancedState) -> Unit) {
-            val state = access()
-            if (state != EnhancedState.PermissionRequired) return result(state)
-            if (pending != null) return
-            val request = PermissionRequest(result)
-            pending = request
-            Shizuku.addRequestPermissionResultListener(request, main)
-            Shizuku.addBinderDeadListener(request, main)
-            main.postDelayed(request.timeout, 60_000)
-            try {
-                Shizuku.requestPermission(REQUEST)
-            } catch (_: Exception) {
-                request.finish(EnhancedState.Unavailable)
-            }
-        }
-
-        private class PermissionRequest(val result: (EnhancedState) -> Unit) :
-            Shizuku.OnRequestPermissionResultListener, Shizuku.OnBinderDeadListener {
-            val timeout = Runnable { finish(access()) }
-            override fun onBinderDead() = finish(EnhancedState.Unavailable)
-            override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
-                if (requestCode == REQUEST) finish(
-                    if (grantResult == PERMISSION_GRANTED) access() else EnhancedState.PermissionRequired
-                )
-            }
-
-            fun finish(state: EnhancedState) {
-                if (pending !== this) return
-                pending = null
-                main.removeCallbacks(timeout)
-                Shizuku.removeRequestPermissionResultListener(this)
-                Shizuku.removeBinderDeadListener(this)
-                result(state)
-            }
-        }
+        private var nextRequest = 8301
     }
 }

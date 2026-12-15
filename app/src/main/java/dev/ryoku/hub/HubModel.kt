@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.lifecycle.*
 import dev.ryoku.hub.link.*
-import dev.ryoku.hub.enhanced.EnhancedState
 import dev.ryoku.hub.music.TunePlayer
 import dev.ryoku.hub.library.*
 import dev.ryoku.hub.kit.KitController
@@ -401,16 +400,6 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         } catch (_: SecurityException) {
             notice("Check notification access and try again.")
         }
-    }
-
-    internal fun access(result: EnhancedState) {
-        if (!state.connected || !state.syncing) return
-        if (result == EnhancedState.Ready || result == EnhancedState.Active) startSession(true)
-        else state = state.copy(autoCopy = when (result) {
-            EnhancedState.PermissionRequired -> AutoCopy.PermissionRequired
-            EnhancedState.Unsupported -> AutoCopy.Unsupported
-            else -> AutoCopy.Unavailable
-        })
     }
 
     fun newPhoto(): Uri? {

@@ -162,13 +162,10 @@ class MainActivity : ComponentActivity() {
                 else model.connectionAllowed(getSystemService(NotificationManager::class.java).areNotificationsEnabled())
             }
 
-            override fun enhanced(enable: Boolean) {
-                val computer = model.state.selected ?: return
-                if (!enable) model.startSession(false)
-                else EnhancedClipboard.requestAccess { result ->
-                    if (model.state.selected == computer) model.access(result)
-                }
-            }
+            override fun enhanced(enable: Boolean) = model.startSession(enable)
+
+            override fun openShizuku() = launch(packageManager.getLaunchIntentForPackage(EnhancedClipboard.MANAGER)
+                ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
 
             override fun scan() = camera.launch(Manifest.permission.CAMERA)
             override fun chooseCode() = image.launch(arrayOf("image/*"))

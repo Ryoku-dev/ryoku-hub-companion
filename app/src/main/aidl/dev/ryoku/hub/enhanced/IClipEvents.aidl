@@ -1,7 +1,8 @@
 package dev.ryoku.hub.enhanced;
 
-oneway interface IClipEvents {
-    void ready(boolean protectedClip);
-    void changed(@nullable String text);
-    void failed();
+interface IClipEvents {
+    oneway void ready(boolean protectedClip);
+    oneway void changed(@nullable String text);
+    oneway void failed();
+    boolean unlocked();
 }

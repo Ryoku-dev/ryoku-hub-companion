@@ -4,6 +4,7 @@
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
         <package android:name="com.tailscale.ipn"/>
+        <package android:name="moe.shizuku.privileged.api"/>
     </queries>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

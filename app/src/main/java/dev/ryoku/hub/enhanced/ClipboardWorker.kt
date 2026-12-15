@@ -1,6 +1,5 @@
 package dev.ryoku.hub.enhanced
 
-import android.app.KeyguardManager
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,7 +7,6 @@ import android.content.ContextWrapper
 import android.os.Binder
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.Process
 import android.os.UserHandle
 import kotlin.system.exitProcess
@@ -29,18 +27,16 @@ internal class ClipboardWorker(private val context: Context) : IClipWatcher.Stub
                 check(Process.myUserHandle() == UserHandle.getUserHandleForUid(owner))
                 events.asBinder().linkToDeath({ destroy() }, 0)
                 val manager = shellClipboard()
-                val lock = context.getSystemService(KeyguardManager::class.java)
-                val power = context.getSystemService(PowerManager::class.java)
-                fun locked() = !power.isInteractive || lock.isKeyguardLocked || lock.isDeviceLocked
-                val filter = ClipFilter(manager.primaryClipDescription?.timestamp)
+                // Android 17 requires a real application process for KeyguardManager.
+                val filter = ClipFilter(manager.primaryClipDescription?.timestamp, events::unlocked)
                 val changes = ClipboardManager.OnPrimaryClipChangedListener {
                     guard(events) {
                         val meta = manager.primaryClipDescription
-                        val change = filter.change(meta?.timestamp, locked() || meta?.restricted() == true,
+                        val change = filter.change(meta?.timestamp, meta?.restricted() == true,
                             meta?.label?.toString() == "Ryoku Hub") {
                             manager.primaryClip?.takeIf {
                                 it.itemCount == 1 && it.description.timestamp == meta?.timestamp &&
-                                    !it.description.restricted() && !locked()
+                                    !it.description.restricted()
                             }?.getItemAt(0)?.text?.toString()
                         }
                         when (change) {
@@ -53,7 +49,7 @@ internal class ClipboardWorker(private val context: Context) : IClipWatcher.Stub
                 clipboard = manager
                 listener = changes
                 manager.addPrimaryClipChangedListener(changes)
-                events.ready(locked() || manager.primaryClipDescription?.restricted() == true)
+                events.ready(!events.unlocked() || manager.primaryClipDescription?.restricted() == true)
             }
         }
     }

@@ -6,7 +6,6 @@ import android.content.pm.ServiceInfo
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import dev.ryoku.hub.enhanced.EnhancedClipboard
-import dev.ryoku.hub.enhanced.EnhancedState
 import dev.ryoku.hub.link.*
 import dev.ryoku.hub.ui.AutoCopy
 import kotlinx.coroutines.*
@@ -109,6 +108,7 @@ class StayConnected : Service() {
             relay.suspendSync()
         }
         val service = if (!enhanced) null else EnhancedClipboard(this@StayConnected,
+            unlocked = { isActive && unlocked() },
             onText = { text ->
                 if (canCopy()) {
                     val ticket = relay.local(text)
@@ -128,14 +128,8 @@ class StayConnected : Service() {
             },
             onState = { state ->
                 if (isActive) {
-                    if (state != EnhancedState.Active) pause()
-                    publish(session.value.copy(auto = when (state) {
-                        EnhancedState.Active -> AutoCopy.Active
-                        EnhancedState.PermissionRequired -> AutoCopy.PermissionRequired
-                        EnhancedState.Unavailable -> AutoCopy.Unavailable
-                        EnhancedState.Unsupported -> AutoCopy.Unsupported
-                        EnhancedState.Ready -> AutoCopy.Starting
-                    }))
+                    if (state != AutoCopy.Active) pause()
+                    publish(session.value.copy(auto = state))
                     initialized.complete(Unit)
                 }
             },
