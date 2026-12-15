@@ -23,22 +23,28 @@ import kotlinx.coroutines.delay
 fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
     HubTheme(s) {
         if (!s.ready) return@HubTheme
-        val tabs = s.page >= Page.Home
+        val tabs = s.page in Page.Home..Page.Kit
+        val material = form.style == Design.Material
         val lithic = form.style == Design.Lithic
         val duration = if (lithic) 240 else form.duration
         val shift = with(LocalDensity.current) { 14.dp.roundToPx() }
         val easing = form.curve
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
             Box(Modifier.fillMaxSize(),contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 600.dp).fillMaxSize().imePadding()) {
+                Column(Modifier.widthIn(max = if (s.page == Page.Desk) 1200.dp else 600.dp).fillMaxSize().imePadding()) {
                     AnimatedContent(s.page, Modifier.weight(1f), transitionSpec = {
                         val direction = if (targetState > initialState) 1 else -1
-                        (fadeIn(tween(duration,easing = easing)) + slideInHorizontally(tween(duration,easing = easing)) {
-                            direction * (if (lithic) shift else it / 9)
-                        }) togetherWith fadeOut(tween(duration/2))
+                        if (material) {
+                            val enter = fadeIn(spring(1f,800f)) + scaleIn(spring(.8f,380f),initialScale = .935f) +
+                                slideInHorizontally(spring(.8f,380f)) { direction * it / 10 }
+                            enter togetherWith (fadeOut(tween(115)) + scaleOut(tween(165),targetScale = 1.028f))
+                        } else (fadeIn(tween(duration,easing = easing)) +
+                            slideInHorizontally(tween(duration,easing = easing)) {
+                                direction * (if (lithic) shift else it / 9)
+                            }) togetherWith fadeOut(tween(duration/2))
                     }) { page ->
-                        val inset = if (page == Page.Welcome || page == Page.Home) Modifier else Modifier.statusBarsPadding()
-                            .then(if (page < Page.Home) Modifier.navigationBarsPadding() else Modifier)
+                        val inset = if (page == Page.Welcome || page == Page.Home || page == Page.Desk) Modifier else Modifier.statusBarsPadding()
+                            .then(if (page !in Page.Home..Page.Kit) Modifier.navigationBarsPadding() else Modifier)
                         Box(inset.fillMaxSize()) {
                             when (page) {
                                 Page.Welcome -> Welcome(a)
@@ -49,6 +55,12 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 Page.Files -> Files(s,a)
                                 Page.Music -> Music(s,a)
                                 Page.Remote -> Remote(s,a)
+                                Page.Kit -> Kit(s,a)
+                                Page.Trackpad -> Trackpad(s,a)
+                                Page.Desk -> Desk(s,a)
+                                Page.Mirror -> Mirror(a)
+                                Page.About -> About(s,a)
+                                Page.Network -> Network(s,a)
                                 Page.Settings -> Settings(s,a)
                             }
                         }
@@ -67,7 +79,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
         }
         if (s.markup != null) Markup(s.markup,s,a)
         else if (s.photo != null) PhotoReview(s.photo,s,a)
-        else if (s.share != null && tabs && s.selected != null) ShareReview(s,a)
+        else if (s.share != null && s.page >= Page.Home && s.page != Page.Network && s.selected != null) ShareReview(s,a)
     }
 }
 
@@ -82,7 +94,7 @@ internal fun Confirm(title: String, body: String, button: String, dismiss: () ->
 @Composable
 private fun Navigation(s: HubState,a: Actions) {
     val items = listOf(Page.Home to icons.Home, Page.Files to icons.Folder, Page.Music to icons.GraphicEq,
-        Page.Remote to icons.Tune, Page.Settings to icons.Settings)
+        Page.Remote to icons.Tune, Page.Kit to icons.Widgets)
     val count = s.desktop?.inbox?.size ?: 0
     val haptic = LocalHapticFeedback.current
     fun choose(page: Page) {
@@ -117,7 +129,8 @@ private fun Navigation(s: HubState,a: Actions) {
         Row(Modifier.fillMaxWidth().selectableGroup().padding(4.dp),verticalAlignment = Alignment.CenterVertically) {
             for ((page, _) in items) {
                 val active = s.page == page
-                val lithic = s.look == Design.Lithic
+                val material = form.style == Design.Material
+        val lithic = s.look == Design.Lithic
                 val fg by animateColorAsState(if (!active) colors.onSurfaceVariant
                     else if (lithic) colors.onSurface else colors.primary,tween(form.press))
                 val bg by animateColorAsState(if (active && s.look != Design.Fluent)

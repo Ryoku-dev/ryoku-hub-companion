@@ -2,7 +2,7 @@ package dev.ryoku.hub.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, Settings }
+enum class Page { Welcome, Appearance, Pair, Scan, Home, Files, Music, Remote, Kit, Settings, About, Network, Trackpad, Mirror, Desk }
 enum class Design { Material, Lithic, Adwaita, Fluent }
 data class CaptureRequest(val id: String, val folder: String)
 data class PhotoPreview(val folder: String, val image: ImageBitmap)
@@ -26,7 +26,9 @@ data class Desktop(
     val artist: String, val playing: Boolean, val inbox: List<Incoming>,
     val hasPlayer: Boolean, val canLaunchTunes: Boolean,
     val route: String, val vitals: Vitals?,
-    val wallpaper: ImageBitmap?, val revision: String, val music: Boolean = false
+    val wallpaper: ImageBitmap?, val revision: String, val music: Boolean = false,
+    val input: Boolean = false, val downloads: Boolean = false, val bots: Boolean = false,
+    val updates: Boolean = false, val tailscale: Boolean = false
 )
 
 data class HubState(
@@ -49,6 +51,10 @@ data class HubState(
     val markup: MarkupDocument? = null,
     val cover: ImageBitmap? = null,
     val copiedToDesktop: Boolean? = null,
+    val kit: KitState = KitState(),
+    val pad: PadState = PadState(),
+    val release: Release = Release(),
+    val switching: Boolean = false,
     val music: MusicState = MusicState(),
     val playback: LocalPlayback? = null,
     val pairing: Boolean = false,
@@ -67,6 +73,11 @@ data class HubState(
 interface Actions : HubActions {
     fun connection(enable: Boolean)
     fun enhanced(enable: Boolean)
+    fun clock(): String
+    fun openTailscale()
+    fun installUpdate()
+    fun animationSettings()
+    fun wirelessSettings()
     fun takePhoto()
     fun scan()
     fun chooseCode()
@@ -90,6 +101,12 @@ interface HubActions {
     fun markup(file: Exchange)
     fun discardMarkup()
     fun sendMarkup()
+    fun kit(event: KitEvent)
+    fun pad(event: PadEvent)
+    fun downloadLink()
+    fun tryNetwork(tailscale: Boolean)
+    fun updateSource(github: Boolean)
+    fun checkUpdate()
     fun music(event: MusicEvent)
     fun playHere(id: String)
     fun toggleSong()

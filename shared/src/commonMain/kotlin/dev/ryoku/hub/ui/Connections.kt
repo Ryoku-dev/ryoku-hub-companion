@@ -19,23 +19,24 @@ internal fun Connections(s: HubState, a: Actions) {
             else "Get file and camera requests when Hub is closed.",s.connected,a::connection)
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         Toggle(icons.ContentPaste,"Sync clipboard",
-            when {
-                s.autoCopy == AutoCopy.Active -> "Share new text while both devices are unlocked."
-                s.syncing && !s.connected -> "Sync while Hub is open. Turn on Stay connected for Shizuku options."
-                else -> "Share new text while Hub is open or on a quick return."
-            },s.syncing,a::sync)
+            if (s.autoCopy == AutoCopy.Active) "Share new text while both devices are unlocked."
+            else "Share new text while Hub is open.",s.syncing,a::sync)
+    }
+    if (!s.connected || !s.syncing) {
+        Text("Shizuku lets you copy in any app and paste on ${computer.name} without switching to Hub. Turn on both switches above to set it up.",
+            style = type.bodyMedium, color = colors.onSurfaceVariant)
     }
     AnimatedVisibility(s.connected && s.syncing) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val enabled = s.autoCopy == AutoCopy.Active || s.autoCopy == AutoCopy.Starting
             Panel {
-                Toggle(icons.ContentCopy,"Background clipboard", when (s.autoCopy) {
+                Toggle(icons.ContentCopy,"Sync with Shizuku", when (s.autoCopy) {
                     AutoCopy.Starting -> "Connecting to Shizuku…"
-                    AutoCopy.Active -> "Shizuku is active for this connection."
+                    AutoCopy.Active -> "Copy and paste across devices while Hub is in the background."
                     AutoCopy.Unavailable -> "Start Shizuku on your phone, then try again."
                     AutoCopy.PermissionRequired -> "Allow Ryoku Hub in Shizuku to continue."
                     AutoCopy.Unsupported -> "This device can sync while Hub is open."
-                    AutoCopy.Off -> "Optional · Requires Shizuku on this phone."
+                    AutoCopy.Off -> "Copy in any app and paste on your computer, or the other way around. Hub can stay in the background."
                 },enabled) { if (it) consent = true else a.enhanced(false) }
             }
             if (s.autoCopy == AutoCopy.Unavailable) {

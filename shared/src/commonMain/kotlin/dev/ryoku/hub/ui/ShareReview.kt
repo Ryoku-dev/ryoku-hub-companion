@@ -60,6 +60,8 @@ internal fun ShareReview(s: HubState, a: Actions) {
                         Action(if (s.shareText) "Copy to desktop" else "Send files",
                             if (s.shareText) icons.ContentCopy else icons.UploadFile,enabled = allowed == true,
                             onClick = a::confirmShare)
+                        if (desktop?.downloads == true && s.shareText && share.trim().startsWith("https://",true))
+                            Action("Download on ${peer.name}",icons.Download,filled = false,onClick = a::downloadLink)
                         TextButton(a::dismissShare,Modifier.align(Alignment.CenterHorizontally)) { Text("Cancel") }
                     }
                 }

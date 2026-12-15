@@ -1,9 +1,11 @@
 # Ryoku Hub
 
-On Ryoku, open **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the QR code within two minutes. Turn on **RyoTunes library** there to browse your music.
+[Download the Android preview](https://github.com/Ryoku-dev/ryoku-hub/releases) · Android 10 or later
 
-Use **Stay connected** for incoming files and camera requests. For optional background text sync, start Shizuku in ADB mode and turn on **Sync clipboard → Background clipboard** in Hub settings.
+On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the pairing code in Hub. Use **Access** to pick what your phones can do.
 
-Run `bin/run-android` with JDK 21 and the Android SDK. It starts the Ryoku_Hub emulator or uses `ANDROID_SERIAL`. For camera pairing, close the emulator and run `bin/run-android --desktop`. It uses the active LAN service or starts a loopback preview with real desktop controls.
+- **Remote** controls your desktop. **Desk mode** keeps the clock, music and system stats in view.
+- **Kit** opens Ryoget downloads and Ryoni chats. **Music** opens your RyoTunes library.
+- **Settings → About** checks for signed updates from GitHub or a paired computer.
 
-`bin/check` runs tests and lint. The integration test uses the neighbouring desktop checkout.
+For development, run `bin/run-android` with JDK 21 and the Android SDK. `bin/check` runs tests and lint. The pairing test uses a neighbouring Ryoku checkout or `RYOKU_SRC`.

@@ -8,6 +8,8 @@ import dev.ryoku.hub.link.*
 import dev.ryoku.hub.enhanced.EnhancedState
 import dev.ryoku.hub.music.TunePlayer
 import dev.ryoku.hub.library.*
+import dev.ryoku.hub.kit.KitController
+import dev.ryoku.hub.input.PadController
 import androidx.core.content.FileProvider
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
@@ -40,14 +42,59 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         state = state.copy(music = music)
     }
 
+    private val tools = KitController(viewModelScope,client) { state = state.copy(kit = it) }
+    private val pointer = PadController(viewModelScope,client) { state = state.copy(pad = it) }
+    internal val updater = HubUpdater(app,viewModelScope,client) { state = state.copy(release = it) }
+    private var networkJob: Job? = null
+    private var networkOrigin = Page.Settings
+
+    override fun kit(event: KitEvent) = tools.dispatch(event)
+    override fun pad(event: PadEvent) = pointer.dispatch(event)
+    override fun updateSource(github: Boolean) = updater.source(github)
+    override fun checkUpdate() {
+        if (state.release.github || state.release.offer != null) updater.check()
+        else {
+            notice("Checking ${state.selected?.name ?: "desktop"} for updates…")
+            refresh()
+        }
+    }
+    fun systemUnavailable() = notice("This action isn’t available on this phone.")
+
+    override fun tryNetwork(tailscale: Boolean) {
+        val p = peer ?: return
+        if (networkJob?.isActive == true || state.progress != null) return
+        networkJob = run {
+            state = state.copy(switching = true)
+            try {
+                val connected = client.status(p, if (tailscale) "tailscale" else "lan")
+                if (p == peer) {
+                    notice("Connected via ${connected.route}")
+                    refresh()
+                }
+            } finally { state = state.copy(switching = false) }
+        }
+    }
+
+    override fun downloadLink() {
+        val link = pendingText?.trim() ?: return
+        if (state.desktop?.downloads != true || state.progress != null) return
+        pendingText = null
+        state = state.copy(share = null, shareText = false)
+        open(Page.Kit)
+        kit(KitEvent.Link(link))
+    }
+
     private var sleeve: Job? = null
     private var track: Triple<String,String,String>? = null
 
-    private fun updateMusic() {
+    private fun updateSections() {
+        val d = state.desktop
+        tools.update(peer,foreground && state.page == Page.Kit && d != null,d?.downloads == true,d?.bots == true)
+        pointer.update(peer,foreground && state.page == Page.Trackpad && d?.input == true)
+        if (d == null) updater.update(null,null)
         library.update(peer,foreground && state.page == Page.Music && state.desktop != null,
             state.desktop?.music == true)
         val p = peer
-        val d = state.desktop
         val current = if (p != null && d != null && d.music && d.track.isNotEmpty())
             Triple(p.id,d.track,d.artist) else null
         if (current == track) return
@@ -57,7 +104,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (p == null || current == null) return
         sleeve = viewModelScope.launch {
             try {
-                val song = client.music(p) { json("music/now").nowPlaying() } ?: return@launch
+                val song = client.onDesktop(p) { json("music/now").nowPlaying() } ?: return@launch
                 if (song.title == current.second && song.artist == current.third && song.art.isNotEmpty()) {
                     val cover = DesktopMedia(client,p).artwork(song.art)
                     if (current == track) state = state.copy(cover = cover)
@@ -121,16 +168,21 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     }
 
     override fun open(page: Page) {
+        if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.Home) prefs.edit().putBoolean("started",true).apply()
-        state = state.copy(page = page,onboarding = state.onboarding && page < Page.Home, notice = null)
-        updateMusic()
+        state = state.copy(page = page,onboarding = state.onboarding && (page < Page.Home || page == Page.Network), notice = null)
+        updateSections()
     }
 
     override fun back() {
         if (state.pairing) return
+        if (state.page == Page.Kit && state.kit.bot != null) return kit(KitEvent.Back)
         if (state.page == Page.Music && state.music.playlist != null) return music(MusicEvent.Back)
         open(when (state.page) {
             Page.Appearance -> if (state.onboarding) Page.Welcome else Page.Settings
+            Page.Network -> networkOrigin
+            Page.About -> Page.Settings
+            Page.Mirror, Page.Trackpad, Page.Desk -> Page.Remote
             Page.Scan -> Page.Pair
             Page.Pair -> if (state.onboarding) Page.Welcome else Page.Home
             else -> Page.Home
@@ -157,7 +209,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun refresh() {
         poll?.cancel()
-        updateMusic()
+        updateSections()
         if (!foreground) return
         val p = peer ?: return
         poll = viewModelScope.launch {
@@ -165,13 +217,14 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 try {
                     val data = client.status(p)
                     val screen = data.view(state.desktop)
+                    updater.update(p, data.build.takeIf { data.updates })
                     val capture = data.capture?.let { CaptureRequest(it.id,it.folder) }
                     if (photo.ready && data.files && photo.request != capture?.id && state.progress == null) {
                         discardPhoto()
                         notice("That camera request ended.")
                     }
                     state = state.copy(desktop = screen, capture = capture, offlineReason = null)
-                    updateMusic()
+                    updateSections()
                     if (screen.wallpaper == null && data.preview && data.wallpaper.isNotEmpty()) {
                         try {
                             val image = client.wallpaper(p)
@@ -184,7 +237,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 } catch (e: LinkException) {
                     clip.reset()
                     state = state.copy(desktop = null,capture = null,offlineReason = e.message)
-                    updateMusic()
+                    updateSections()
                     if (e.code == 401) {
                         if (TunePlayer.state.value.peerId == p.id) stopSong()
                         break
@@ -196,6 +249,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     }
 
     private fun choose(p: Peer?) {
+        networkJob?.cancel()
         clip.reset()
         val session = StayConnected.session.value
         val connected = p != null && session.id == p.id
@@ -571,7 +625,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun cancelTransfer() { transfer?.cancel(); notice("Transfer cancelled") }
     fun cameraAllowed(granted: Boolean) {
-        if (state.page != Page.Pair && state.page != Page.Welcome) return
+        if (state.page != Page.Pair && state.page != Page.Welcome && state.page != Page.Network) return
         if (!granted) open(Page.Pair)
         if (granted) open(Page.Scan)
         else notice("Allow camera access to scan, or open a saved QR image.")

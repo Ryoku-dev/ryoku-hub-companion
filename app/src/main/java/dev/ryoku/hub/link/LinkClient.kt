@@ -21,7 +21,7 @@ class LinkClient(context: Context) {
     private val app = context.applicationContext
     private val store by lazy { PeerStore.get(app) }
 
-    internal suspend fun <T> music(peer: Peer, block: suspend Bridge.() -> T): T =
+    internal suspend fun <T> onDesktop(peer: Peer, block: suspend Bridge.() -> T): T =
         io { store.bridge(peer).block() }
 
     suspend fun peers(): List<Peer> = io { store.peers() }
@@ -47,9 +47,11 @@ class LinkClient(context: Context) {
         peer
     }
 
-    suspend fun status(peer: Peer): Status = io {
+    suspend fun status(peer: Peer, route: String? = null): Status = io {
         var last: IOException? = null
-        for (host in store.addresses(peer)) {
+        val hosts = store.addresses(peer).filter { route == null || networkKind(it) == route }
+        if (hosts.isEmpty()) throw LinkException("No matching address. Scan a new code in Super + K → Phone.")
+        for (host in hosts) {
             try {
                 val data = store.bridge(peer, host).json("status")
                 val routes = data.optJSONArray("networks")
@@ -89,6 +91,16 @@ class LinkClient(context: Context) {
             clipboard = data.optBoolean("clipboard"),
             files = data.optBoolean("files"),
             music = data.optBoolean("music"),
+            input = data.optBoolean("input"),
+            downloads = data.optBoolean("downloads"),
+            bots = data.optBoolean("bots"),
+            updates = data.optBoolean("updates"),
+            build = data.optJSONObject("build")?.let { build ->
+                OfferedBuild(safeName(build.getString("name")),build.getString("sha256"),build.getLong("bytes"))
+            },
+            tailscale = networkKind(host) == "tailscale" || data.optJSONArray("networks")?.let { routes ->
+                (0 until routes.length()).any { networkKind(routes.getJSONObject(it).optString("host")) == "tailscale" }
+            } == true,
             controls = data.optBoolean("controls"),
             volume = data.optInt("volume").coerceIn(0, 100),
             muted = data.optBoolean("muted"),

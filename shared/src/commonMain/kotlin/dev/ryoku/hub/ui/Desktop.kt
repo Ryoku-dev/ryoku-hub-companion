@@ -67,6 +67,7 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
     BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds().background(Ink)) {
         val largeText = LocalDensity.current.fontScale > 1.18f || maxWidth < 354.dp
         val gap = (maxWidth * if (largeText) .17f else .33f).coerceIn(42.dp, 176.dp)
+        val spaceForBattery = maxWidth >= 390.dp
         val inline = !largeText && maxWidth >= 385.dp && (d?.name?.length ?: 0) <= 8
         val shade = Shadow(Ink.copy(.82f), Offset(0f, 2f), 8f)
         Crossfade(image, Modifier.matchParentSize().graphicsLayer {
@@ -87,14 +88,19 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Mark(27)
                 Text("Ryoku Hub", Modifier.weight(1f), style = type.titleLarge.copy(shadow = shade), color = Ivory)
-                if (d != null && d.battery >= 0 && !largeText) {
+                if (d != null && d.battery >= 0 && !largeText && spaceForBattery) {
                     Icon(icons.BatteryStd, "Computer battery", Modifier.size(17.dp),
                         tint = if (d.battery <= 15) Sun else Ivory)
                     Text("${d.battery}%", color = Ivory, style = type.labelLarge.copy(shadow = shade))
                 }
-                if (image != null) IconButton({ expand = true },
+                if (image != null && !largeText) IconButton({ expand = true },
                     Modifier.size(48.dp).background(Ink.copy(.55f), form.action)) {
                     Icon(icons.OpenInFull, "View wallpaper", tint = Ivory, modifier = Modifier.size(21.dp))
+                }
+                IconButton({ a.open(Page.Settings) },Modifier.size(48.dp).background(Ink.copy(.55f),form.action)) {
+                    BadgedBox(badge = { if (s.release.offer != null) Badge(containerColor = colors.primary) }) {
+                        Icon(icons.Settings, "Settings", tint = Ivory, modifier = Modifier.size(23.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(gap))
@@ -150,6 +156,7 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
                     }) {}
                 HorizontalDivider(color = colors.outlineVariant)
                 Item(icons.Add, "Pair a computer", action = { choose = false; a.open(Page.Pair) })
+                Item(icons.Hub, "LAN and Tailscale", action = { choose = false; a.open(Page.Network) })
                 Item(icons.Settings, "Connection settings", action = { choose = false; a.open(Page.Settings) })
             }
         }

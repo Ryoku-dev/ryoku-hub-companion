@@ -29,6 +29,7 @@ internal fun ConnectionHint(s: HubState, a: Actions) {
         Panel {
             Item(icons.Wifi, "Check your connection",s.offlineReason ?: "Looking for your computer…")
         }
+        Action("Connect with Tailscale", icons.Hub, filled = false) { a.open(Page.Network) }
         if (s.offlineReason != null) {
             Action("Try again", icons.Refresh) { a.refresh() }
             Action("Scan a new code",icons.QrCodeScanner,filled = false) { a.open(Page.Pair) }
@@ -80,8 +81,14 @@ internal fun Player(d: Desktop, cover: ImageBitmap?, a: Actions, full: Boolean =
 internal fun Remote(s: HubState, a: Actions) {
     var locking by remember { mutableStateOf(false) }
     ScrollPage {
-        Header("Remote")
         val d = s.desktop
+        Header("Remote") {
+            if (d != null) FilledTonalButton({ a.open(Page.Desk) }, shape = form.action) {
+                Icon(icons.Dock,null,Modifier.size(19.dp))
+                Text("Desk mode",Modifier.padding(start = 8.dp))
+            }
+        }
+        RemoteTools(d,a)
         if (d == null) ConnectionHint(s,a)
         else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "Unlock the computer and enable controls in Super + K → Phone.") }
         else {
@@ -122,7 +129,14 @@ internal fun Remote(s: HubState, a: Actions) {
 internal fun Settings(s: HubState, a: Actions) {
     var removing by remember { mutableStateOf<Computer?>(null) }
     ScrollPage {
-        Header("Settings")
+        Header("Settings",a::back)
+        Panel {
+            Item(icons.Info,"About Ryoku Hub",
+                if (s.release.offer != null) "Android build available" else "Version ${s.release.version} · Updates",
+                { a.open(Page.About) })
+            Item(icons.Hub,"LAN and Tailscale",s.desktop?.let { "Using ${it.route}" } ?: "Connect away from home",
+                { a.open(Page.Network) })
+        }
         Section("Computers")
         Panel {
             for (peer in s.computers) {

@@ -13,4 +13,9 @@ build_desktop_bridge() {
     mkdir -p build
     export RYOKU_HUB_BINARY="$PWD/build/ryoku-hub"
     (cd "$backend" && go build -trimpath -mod=vendor -o "$RYOKU_HUB_BINARY" .)
+    if [[ -x "$backend/../input/build.sh" ]] && command -v wayland-scanner >/dev/null &&
+        pkg-config --exists wayland-client xkbcommon; then
+        "$backend/../input/build.sh" "$PWD/build/input-tools/ryoku-hub-input"
+        export PATH="$PWD/build/input-tools:$PATH"
+    fi
 }

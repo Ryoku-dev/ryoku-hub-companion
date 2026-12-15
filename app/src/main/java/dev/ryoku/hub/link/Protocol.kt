@@ -6,6 +6,7 @@ import java.net.URI
 data class Peer(val id: String, val name: String, val host: String, val port: Int, val pin: String, val alternatives: List<String> = emptyList())
 data class Track(val title: String, val artist: String, val positionMs: Long)
 data class RemoteFile(val id: String, val name: String, val size: Long, val tune: Track? = null)
+data class OfferedBuild(val name: String, val digest: String, val bytes: Long)
 data class Status(
     val name: String = "",
     val style: String = "material",
@@ -14,6 +15,12 @@ data class Status(
     val clipboard: Boolean = false,
     val files: Boolean = false,
     val music: Boolean = false,
+    val input: Boolean = false,
+    val downloads: Boolean = false,
+    val bots: Boolean = false,
+    val updates: Boolean = false,
+    val tailscale: Boolean = false,
+    val build: OfferedBuild? = null,
     val controls: Boolean = false,
     val volume: Int = 0,
     val muted: Boolean = false,

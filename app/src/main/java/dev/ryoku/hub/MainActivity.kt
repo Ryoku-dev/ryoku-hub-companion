@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import android.os.Bundle
 import android.os.Build
 import android.app.NotificationManager
@@ -35,6 +38,23 @@ class MainActivity : ComponentActivity() {
         if (selection.isNotEmpty()) model.send(selection)
     }
 
+    private val installPermission = registerForActivityResult(StartActivityForResult()) {
+        if (packageManager.canRequestPackageInstalls() && model.state.page == Page.About) launchInstaller()
+    }
+
+    private fun launch(intent: Intent) {
+        try { startActivity(intent) }
+        catch (_: ActivityNotFoundException) { model.systemUnavailable() }
+        catch (_: SecurityException) { model.systemUnavailable() }
+    }
+
+    private fun launchInstaller() {
+        val apk = model.updater.installerFile() ?: return model.systemUnavailable()
+        val content = FileProvider.getUriForFile(this,"$packageName.photos",apk)
+        launch(Intent(Intent.ACTION_VIEW).setDataAndType(content,"application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
     private fun openCamera() {
         val uri = model.newPhoto() ?: return
         try {
@@ -50,6 +70,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val actions = object : Actions, HubActions by model {
+            override fun clock(): String = android.text.format.DateFormat.getTimeFormat(this@MainActivity).format(java.util.Date())
+            override fun openTailscale() = launch(packageManager.getLaunchIntentForPackage("com.tailscale.ipn")
+                ?: Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id=com.tailscale.ipn")))
+
+            override fun animationSettings() = launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            override fun wirelessSettings() = launch(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+
+            override fun installUpdate() {
+                if (packageManager.canRequestPackageInstalls()) launchInstaller()
+                else try {
+                    installPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
+                } catch (_: ActivityNotFoundException) { model.systemUnavailable() }
+                  catch (_: SecurityException) { model.systemUnavailable() }
+            }
+
             override fun openFile(uri: String) {
                 val file = Uri.parse(uri)
                 try {
@@ -102,10 +137,15 @@ class MainActivity : ComponentActivity() {
             }
             val state = model.state
             BackHandler(state.page != Page.Home && state.page != Page.Welcome) { model.back() }
+            DisposableEffect(state.page == Page.Desk && state.desktop != null) {
+                val view = window.decorView
+                view.keepScreenOn = state.page == Page.Desk && state.desktop != null
+                onDispose { view.keepScreenOn = false }
+            }
             SideEffect {
                 WindowCompat.getInsetsController(window,window.decorView).apply {
-                    isAppearanceLightStatusBars = !state.night && state.page != Page.Home
-                    isAppearanceLightNavigationBars = !state.night
+                    isAppearanceLightStatusBars = !state.night && state.page != Page.Home && state.page != Page.Desk
+                    isAppearanceLightNavigationBars = !state.night && state.page != Page.Desk
                 }
             }
             Hub(state, actions) { Camera(it, model::scanned) }

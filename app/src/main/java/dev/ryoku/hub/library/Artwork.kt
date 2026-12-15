@@ -25,7 +25,7 @@ internal class DesktopMedia(private val client: LinkClient, private val peer: Pe
 
     override suspend fun levels() = try {
         if (closed) throw CancellationException()
-        client.music(peer) { json("music/levels").bands() }
+        client.onDesktop(peer) { json("music/levels").bands() }
     } catch (_: LinkException) {
         floatArrayOf()
     }
@@ -34,7 +34,7 @@ internal class DesktopMedia(private val client: LinkClient, private val peer: Pe
         if (closed || !musicId.matches(id)) return@withPermit null
         if (cache.containsKey(id)) return@withPermit cache[id]
         val cover = try {
-            client.music(peer) {
+            client.onDesktop(peer) {
                 request("music/art/$id", "GET") { input, check ->
                     val out = ByteArrayOutputStream()
                     val buffer = ByteArray(16384)

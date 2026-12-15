@@ -65,7 +65,7 @@ internal fun Welcome(a: Actions) {
             Column(Modifier.padding(horizontal = inset).padding(bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Action("Scan desktop code", icons.QrCodeScanner, onClick = a::scan)
-                TextButton({ a.open(Page.Pair) }) { Text("More pairing options", color = Ivory) }
+                TextButton({ a.open(Page.Pair) }) { Text("Tailscale and more ways to pair", color = Ivory) }
             }
         }
     }
@@ -132,8 +132,9 @@ internal fun Pairing(s: HubState, a: Actions) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
             Text("Get a pairing code", Modifier.semantics { heading() }, style = type.headlineLarge)
-            Text("Connect both devices to the same network or Tailscale. On your computer, press Super + K and open Phone.",
+            Text("Press Super + K on Ryoku and open Phone. Choose Pair phone and select your local network.",
                 style = type.bodyLarge, color = colors.onSurfaceVariant)
+            Panel { Item(icons.Hub,"Use Tailscale","Pair across different networks.",{ a.open(Page.Network) }) }
             Spacer(Modifier.height(4.dp))
             Action("Scan QR code",icons.QrCodeScanner) { a.scan() }
             Action("Open a QR image",icons.Image,filled = false) { a.chooseCode() }

@@ -64,7 +64,7 @@ internal class MusicController(
             error = null, more = append)
         library = scope.launch {
             try {
-                val (items, more) = client.music(peer) {
+                val (items, more) = client.onDesktop(peer) {
                     val response = json(musicPath(shelf, playlist?.id, retained.size))
                     response.library() to response.optBoolean("more")
                 }
@@ -80,7 +80,7 @@ internal class MusicController(
         player = scope.launch {
             while (isActive) {
                 try {
-                    val current = client.music(peer) { json("music/now").nowPlaying() }
+                    val current = client.onDesktop(peer) { json("music/now").nowPlaying() }
                     val recovered = state.playerError != null && state.error != null && state.items.isEmpty()
                     if (current != state.now || state.playerError != null)
                         state = state.copy(now = current, playerError = null)
@@ -98,7 +98,7 @@ internal class MusicController(
         state = state.copy(pending = event, controlError = null)
         control = scope.launch {
             try {
-                client.music(peer) { playback(event) }
+                client.onDesktop(peer) { playback(event) }
                 val updated = if (event is MusicEvent.Seek) state.now?.copy(positionMs = event.positionMs) else state.now
                 state = state.copy(pending = null, now = updated)
                 watch(peer)
