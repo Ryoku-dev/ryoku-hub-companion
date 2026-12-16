@@ -68,7 +68,7 @@ internal fun About(s: HubState,a: Actions) {
                 release.checked && release.github -> "You have the latest Android preview."
                 release.checked -> "The APK on $source is the same version or older."
                 release.offer != null -> "${fileSize(release.bytes)} on $source. Hub checks the app ID, signing key and version."
-                release.github -> "Check Ryoku-dev/ryoku-hub for a newer APK. Hub only contacts GitHub when you ask."
+                release.github -> "Check Ryoku-dev/ryoku-hub-companion for a newer APK. Hub only contacts GitHub when you ask."
                 source == null -> "Hub checks the paired desktop for new builds."
                 connected == null -> "Reconnect to check for a new version."
                 else -> "In Super + K → Phone → Tools, enable App updates and select a Ryoku Hub APK. Hub checks automatically while connected."

@@ -124,6 +124,6 @@ internal class AndroidDesk(private val host: ComponentActivity, private val hub:
     }
 
     override fun submit() {
-        host.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Ryoku-dev/ryoku-hub/issues/new?template=desk-pack.yml")))
+        host.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Ryoku-dev/ryoku-hub-companion/issues/new?template=desk-pack.yml")))
     }
 }

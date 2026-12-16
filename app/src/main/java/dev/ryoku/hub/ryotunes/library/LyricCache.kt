@@ -66,7 +66,7 @@ private fun lrclib(query: String): String {
         request.connectTimeout = 4000
         request.readTimeout = 6500
         request.instanceFollowRedirects = false
-        request.setRequestProperty("User-Agent","RyokuHub/${BuildConfig.VERSION_NAME} (https://github.com/Ryoku-dev/ryoku-hub)")
+        request.setRequestProperty("User-Agent","RyokuHub/${BuildConfig.VERSION_NAME} (https://github.com/Ryoku-dev/ryoku-hub-companion)")
         if (request.responseCode != 200) throw IOException("Lyrics unavailable")
         return request.inputStream.use { it.lyricText(1024 * 1024) }
     } finally { request.disconnect() }

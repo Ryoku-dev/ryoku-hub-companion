@@ -1,6 +1,6 @@
-# Ryoku Hub
+# Ryoku Hub Companion
 
-[Download the Android preview](https://github.com/Ryoku-dev/ryoku-hub/releases) · Android 10 or later
+[Download the Android preview](https://github.com/Ryoku-dev/ryoku-hub-companion/releases) · Android 10 or later
 
 On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing, choose LAN or Tailscale and scan the pairing code in Hub. New pairings start with sharing, desktop control and Ryoni approvals enabled. Use **Access** to turn features off. You can also turn off clipboard sync and background alerts before scanning.
 

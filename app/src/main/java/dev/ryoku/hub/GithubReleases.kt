@@ -15,7 +15,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 internal object GithubReleases {
-    private const val repo = "Ryoku-dev/ryoku-hub"
+    private const val repo = "Ryoku-dev/ryoku-hub-companion"
     private const val index = "https://api.github.com/repos/$repo/releases?per_page=30"
     private const val number = "(0|[1-9][0-9]{0,8})"
     private val version = Regex("$number\\.$number\\.$number")

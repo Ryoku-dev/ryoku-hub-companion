@@ -56,7 +56,7 @@ class GithubReleasesTest {
 
     @Test fun onlyTheOfficialRepoSuppliesTheApk() {
         val offer = choose(release("0.6.0") { put("browser_download_url", "https://example.invalid/app.apk") })!!
-        assertEquals("https://github.com/Ryoku-dev/ryoku-hub/releases/download/v0.6.0/Ryoku-Hub-0.6.0.apk",
+        assertEquals("https://github.com/Ryoku-dev/ryoku-hub-companion/releases/download/v0.6.0/Ryoku-Hub-0.6.0.apk",
             GithubReleases.assetUrl(offer).toString())
         listOf("../other.apk", "Ryoku-Hub-0.6.0.apk?x", "Ryoku-Hub-0.6.0.apk/../../other").forEach {
             assertThrows(IOException::class.java) { GithubReleases.assetUrl(offer.copy(name = it)) }
