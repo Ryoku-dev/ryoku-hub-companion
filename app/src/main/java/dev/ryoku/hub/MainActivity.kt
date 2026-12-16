@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The floating nav bar draws the page colour under 3-button navigation; no grey scrim strip.
+        window.isNavigationBarContrastEnforced = false
         music = dev.ryoku.hub.ryotunes.PhoneMusic(this,model)
         val actions = object : Actions, HubActions by model {
             override val desk = dev.ryoku.hub.desk.AndroidDesk(this@MainActivity,model)

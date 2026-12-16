@@ -78,38 +78,14 @@ fun Workspace(
                 sign * it/9
             }) togetherWith fadeOut(tween(design.press))
         }) { current -> page(current) }
-        val haptic=LocalHapticFeedback.current
-        val destinations=listOf(
+        BottomNavigation(tab,listOf(
             Destination(WorkTab.Dashboard,"Home",icons.Insights),
             Destination(WorkTab.Threads,"Threads",icons.Forum),
             Destination(WorkTab.Bots,"Bots",icons.SmartToy),
             Destination(WorkTab.Tasks,"Tasks",icons.Checklist),
             Destination(WorkTab.Review,"Review",icons.PendingActions,reviewCount),
             Destination(WorkTab.Issues,"GitHub",icons.Code)
-        )
-        Surface(color=colors.surfaceContainer) {
-            Row(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
-                for (item in destinations) {
-                    val active=item.id==tab
-                    val fill by animateColorAsState(if (active) colors.secondaryContainer else Color.Transparent,
-                        tween(form.press,easing=form.curve))
-                    val tint=if (active) colors.onSecondaryContainer else colors.onSurfaceVariant
-                    Column(Modifier.weight(1f).heightIn(min=48.dp).clip(form.action)
-                        .selectable(active,role=Role.Tab) {
-                            if (!active) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            choose(item.id)
-                        },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                        Box(Modifier.width(46.dp).height(28.dp).background(fill,form.action),contentAlignment=Alignment.Center) {
-                            BadgedBox(badge={ if (item.badge>0) Badge { Text(item.badge.toString()) } }) {
-                                Icon(item.icon,null,Modifier.size(20.dp),tint=tint)
-                            }
-                        }
-                        Text(item.label,style=type.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis,
-                            color=if (active) colors.primary else colors.onSurfaceVariant)
-                    }
-                }
-            }
-        }
+        ),choose)
     }
 }
 

@@ -118,51 +118,44 @@ internal val Page.hubTab get() = this in Page.Home..Page.Kit
 
 internal data class Destination<T>(val id: T, val label: String, val icon: ImageVector, val badge: Int = 0)
 
+// One floating bar for Hub, Ryoni and RyoTunes. The chosen tab grows into a labelled pill,
+// the rest stay icons, so six tabs fit a phone. It sits on the page colour: no slab, no seam.
 @Composable
 internal fun <T> BottomNavigation(current: T, items: List<Destination<T>>, open: (T) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val look = form.style
-    fun choose(item: Destination<T>) {
-        if (current != item.id) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        open(item.id)
-    }
-    @Composable fun Symbol(item: Destination<T>, tint: Color) {
-        val scale by animateFloatAsState(if (item.id == current) 1.09f else .94f,
-            if (look == Design.Material) spring(.6f,800f) else tween(form.press, easing = form.curve))
-        BadgedBox(badge = {
-            if (item.badge > 0) Badge(containerColor = colors.primary) { Text(item.badge.toString()) }
-        }) {
-            Icon(item.icon,null,Modifier.size(23.dp).scale(scale),tint = tint)
-        }
-    }
-    @Composable fun Label(item: Destination<T>) {
-        Text(item.label,style = type.labelMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
-    }
-    if (look == Design.Material) {
-        NavigationBar(containerColor = colors.surfaceContainer,tonalElevation = 0.dp) {
-            items.forEach { item ->
-                NavigationBarItem(selected = item.id == current,onClick = { choose(item) },
-                    icon = { Symbol(item,LocalContentColor.current) },label = { Label(item) })
-            }
-        }
-        return
-    }
-    Column(Modifier.background(colors.surface).navigationBarsPadding()) {
-        HorizontalDivider(color = colors.outlineVariant)
-        Row(Modifier.fillMaxWidth().selectableGroup().padding(4.dp),verticalAlignment = Alignment.CenterVertically) {
+    val material = look == Design.Material
+    val corner = when (look) { Design.Material -> 999; Design.Adwaita -> 15; else -> 8 }
+    val shape = form.shape(corner)
+    val page = colors.background
+    Box(Modifier.fillMaxWidth().drawBehind {
+        val fade = 24.dp.toPx()
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 1f to page,
+            startY = -fade, endY = 0f), topLeft = androidx.compose.ui.geometry.Offset(0f, -fade),
+            size = androidx.compose.ui.geometry.Size(size.width, fade))
+        drawRect(page)
+    }.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().height(64.dp).shadow(if (material) 6.dp else 2.dp, shape)
+            .background(colors.surfaceContainerHigh, shape).selectableGroup().padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             for (item in items) {
-                val active = current == item.id
-                val fg by animateColorAsState(if (!active) colors.onSurfaceVariant
-                    else if (look == Design.Lithic) colors.onSurface else colors.primary,tween(form.press))
-                val bg by animateColorAsState(if (active && look != Design.Fluent)
-                    colors.primaryContainer else Color.Transparent,tween(form.press))
-                Column(Modifier.weight(1f).clip(form.action).background(bg)
-                    .selectable(active, role = Role.Tab) { choose(item) }.padding(vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Symbol(item,fg)
-                    CompositionLocalProvider(LocalContentColor provides fg) { Label(item) }
-                    if (look == Design.Fluent) Box(Modifier.size(18.dp,2.dp)
-                        .background(if (active) fg else Color.Transparent,form.action))
+                val active = item.id == current
+                // ponytail: Material springs, the other three ease on their own curve
+                val grow by animateFloatAsState(if (active) 1f else 0f,
+                    if (material) spring(.8f, 380f) else tween(form.duration, easing = form.curve))
+                val fill by animateColorAsState(if (active) colors.primaryContainer else Color.Transparent, tween(form.press))
+                val tint by animateColorAsState(if (active) colors.onPrimaryContainer else colors.onSurfaceVariant, tween(form.press))
+                Row(Modifier.weight(1f + 1.4f * grow).fillMaxHeight().clip(shape).background(fill, shape)
+                    .selectable(active, role = Role.Tab) {
+                        if (!active) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        open(item.id)
+                    }.semantics { contentDescription = item.label },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    BadgedBox(badge = { if (item.badge > 0) Badge(containerColor = colors.primary) { Text(item.badge.toString()) } }) {
+                        Icon(item.icon, null, Modifier.size(22.dp), tint = tint)
+                    }
+                    if (grow > .01f) Text(item.label, Modifier.padding(start = 8.dp * grow).alpha(grow),
+                        color = tint, style = type.labelLarge, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }
         }
