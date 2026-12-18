@@ -3,7 +3,12 @@ package dev.ryoku.hub.ryotunes.youtube
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.net.URI
+import java.net.URL
 import java.net.URLDecoder
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -118,5 +123,37 @@ class BrowserGoogleAuthTest {
         assertFalse(grantExpired("not json"))
         assertEquals("invalid_grant",grantError("""{"error":"invalid_grant"}"""))
         assertNull(grantError("""{"access_token":"at"}"""))
+    }
+
+    @Test fun silentProbeConnectionDoesNotHangTheSignIn() {
+        val server = ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))
+        try {
+            server.soTimeout = 6000
+            var code: String? = null
+            var failure: Exception? = null
+            val worker = Thread {
+                try { code = acceptRedirect(server,"s1",250) } catch (e: Exception) { failure = e }
+            }
+            worker.start()
+            Socket().use { probe ->
+                probe.connect(InetSocketAddress(InetAddress.getByName("127.0.0.1"),server.localPort),1000)
+                Thread.sleep(600)
+                val response = URL("http://127.0.0.1:${server.localPort}/?state=s1&code=real").openConnection()
+                assertEquals(200,(response as java.net.HttpURLConnection).responseCode)
+                response.inputStream.use { it.readBytes() }
+            }
+            worker.join(8000)
+            assertNull(failure)
+            assertEquals("real",code)
+        } finally { server.close() }
+    }
+
+    @Test fun acceptTimesOutWhenNoRedirectArrives() {
+        val server = ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))
+        try {
+            server.soTimeout = 300
+            val error = assertThrows(IOException::class.java) { acceptRedirect(server,"s1",250) }
+            assertTrue(error.message!!.contains("timed out"))
+        } finally { server.close() }
     }
 }

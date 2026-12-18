@@ -80,6 +80,28 @@ internal fun redirectCode(query: Map<String,String>,expectedState: String): Stri
     return query["code"]?.takeIf { it.isNotBlank() } ?: throw IOException("Google sign-in didn’t finish.")
 }
 
+// A browser may open a probe connection and stay silent; a read timeout keeps that
+// from hanging the flow while the real redirect is still waiting in the backlog.
+internal fun acceptRedirect(server: ServerSocket,state: String,readTimeoutMs: Int = 15_000): String {
+    while (true) {
+        val socket = try { server.accept() }
+            catch (_: SocketTimeoutException) { throw IOException("Google sign-in timed out. Try again.") }
+        socket.use {
+            it.soTimeout = readTimeoutMs
+            val line = try { it.getInputStream().bufferedReader().readLine() }
+                catch (_: SocketTimeoutException) { return@use }
+            val query = line?.let(::redirectQuery) ?: return@use
+            val code = redirectCode(query,state)
+            val body = ("<!doctype html><html><body><p>Signed in to Ryoku Hub. " +
+                "You can close this tab and return to the app.</p></body></html>").toByteArray(Charsets.UTF_8)
+            val head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
+                "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+            it.getOutputStream().apply { write(head.toByteArray(Charsets.US_ASCII)); write(body); flush() }
+            return code
+        }
+    }
+}
+
 internal fun parseGrant(body: String): GoogleGrant? {
     val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
     val access = json.optString("access_token").takeIf { it.isNotBlank() } ?: return null
@@ -167,24 +189,6 @@ internal class BrowserGoogleAuth(private val activity: ComponentActivity) {
             val code = withContext(Dispatchers.IO) { acceptRedirect(server,state) }
             return withContext(Dispatchers.IO) { exchange(clientId,code,verifier,redirectUri) }
         } finally { server.close() }
-    }
-
-    private fun acceptRedirect(server: ServerSocket,state: String): String {
-        while (true) {
-            val socket = try { server.accept() }
-                catch (_: SocketTimeoutException) { throw IOException("Google sign-in timed out. Try again.") }
-            socket.use {
-                val line = it.getInputStream().bufferedReader().readLine()
-                val query = line?.let(::redirectQuery) ?: return@use
-                val code = redirectCode(query,state)
-                val body = ("<!doctype html><html><body><p>Signed in to Ryoku Hub. " +
-                    "You can close this tab and return to the app.</p></body></html>").toByteArray(Charsets.UTF_8)
-                val head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
-                    "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
-                it.getOutputStream().apply { write(head.toByteArray(Charsets.US_ASCII)); write(body); flush() }
-                return code
-            }
-        }
     }
 
     private fun exchange(clientId: String,code: String,verifier: String,redirectUri: String): GoogleGrant {
