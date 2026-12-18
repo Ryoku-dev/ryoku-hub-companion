@@ -30,7 +30,7 @@ internal fun signInFailure(status: Int?,detail: String?): Pair<GoogleAccess,Stri
     if (status == CommonStatusCodes.DEVELOPER_ERROR || setupCode || "developer console is not set up" in reason ||
         "not registered to use oauth" in reason) {
         val code = if (setupCode) 28444 else status
-        return GoogleAccess.Unregistered to "Google rejected this build’s OAuth setup. Ryoku needs to check the app and signing certificate." +
+        return GoogleAccess.Unregistered to "Google sign-in isn’t set up for this build. Install microG to sign in." +
             (code?.let { " (Google error $it)" } ?: "")
     }
     if (status == CommonStatusCodes.CANCELED && "reauth failed" in reason) {
@@ -40,6 +40,7 @@ internal fun signInFailure(status: Int?,detail: String?): Pair<GoogleAccess,Stri
         CommonStatusCodes.CANCELED -> "Google sign-in didn’t finish. Choose an account and allow read access."
         CommonStatusCodes.SIGN_IN_REQUIRED,CommonStatusCodes.INVALID_ACCOUNT -> "Add a Google account in Android Settings or choose another account."
         CommonStatusCodes.NETWORK_ERROR,CommonStatusCodes.TIMEOUT -> "Check your connection and try again."
+        CommonStatusCodes.INTERNAL_ERROR -> "Google sign-in isn’t available here. Install microG to sign in." + (status?.let { " (Google error $it)" } ?: "")
         else -> "Google couldn’t sign you in. Try again." + (status?.let { " (Google error $it)" } ?: "")
     }
 }
@@ -88,7 +89,7 @@ internal class PhoneYouTubeAccount(
             else -> GoogleAccess.Missing
         }
         message = when (google) {
-            GoogleAccess.Missing -> "Google sign-in needs Google Play services or microG on this phone."
+            GoogleAccess.Missing -> "Google sign-in needs Google Play services. Install microG to sign in instead."
             GoogleAccess.UpdateRequired -> "Enable or update Google Play services to sign in."
             else -> null
         }

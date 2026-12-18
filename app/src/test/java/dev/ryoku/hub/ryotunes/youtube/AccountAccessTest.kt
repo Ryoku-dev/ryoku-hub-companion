@@ -94,6 +94,13 @@ class AccountAccessTest {
         assertEquals(GoogleAccess.Available,signInFailure(16,"User canceled").first)
     }
 
+    @Test fun unavailableSignInPointsToMicroGAtTheUsersDiscretion() {
+        assertTrue(signInFailure(CommonStatusCodes.INTERNAL_ERROR,null).second.contains("microG"))
+        assertTrue(signInFailure(CommonStatusCodes.INTERNAL_ERROR,null).second.contains("8"))
+        assertTrue(signInFailure(CommonStatusCodes.DEVELOPER_ERROR,null).second.contains("microG"))
+        assertTrue(signInFailure(28444,null).second.contains("microG"))
+    }
+
     @Test fun optionalChannelLookupCannotFailTheSignIn() {
         val result = JSONObject("""{"items":[{"snippet":{"title":"  Night Drive  "}}]}""")
         assertEquals("Night Drive",channelName { result })
