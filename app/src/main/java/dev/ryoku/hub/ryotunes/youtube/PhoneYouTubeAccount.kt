@@ -12,6 +12,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
+import dev.ryoku.hub.BuildConfig
 import dev.ryoku.hub.HubModel
 import dev.ryoku.hub.library.musicPath
 import dev.ryoku.hub.ui.*
@@ -19,7 +20,7 @@ import kotlinx.coroutines.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-private const val readLibrary = "https://www.googleapis.com/auth/youtube.readonly"
+internal const val readLibrary = "https://www.googleapis.com/auth/youtube.readonly"
 
 internal fun libraryToken(token: String?,granted: List<String>) =
     token?.takeIf { it.isNotBlank() && readLibrary in granted }
@@ -50,6 +51,9 @@ internal class PhoneYouTubeAccount(
     private val client by lazy { Identity.getAuthorizationClient(activity) }
     private val play by lazy { GoogleApiAvailability.getInstance() }
     private val prefs by lazy { activity.getSharedPreferences("youtube-access",0) }
+    private val browser by lazy { BrowserGoogleAuth(activity) }
+    private val browserClientId = BuildConfig.GOOGLE_DESKTOP_CLIENT_ID
+    private var browserSession = false
     private var access: String? = null
     override var channelTitle by mutableStateOf<String?>(null)
         private set
@@ -88,7 +92,9 @@ internal class PhoneYouTubeAccount(
             else -> GoogleAccess.Missing
         }
         message = when (google) {
-            GoogleAccess.Missing -> "Google sign-in needs Google Play services on this phone."
+            GoogleAccess.Missing -> if (browserClientId.isNotEmpty())
+                "Google sign-in needs Play services or microG on this phone. You can sign in with your browser instead."
+                else "Google sign-in needs Google Play services on this phone."
             GoogleAccess.UpdateRequired -> "Enable or update Google Play services to sign in."
             else -> null
         }
@@ -96,12 +102,16 @@ internal class PhoneYouTubeAccount(
     }
 
     override fun restore() {
-        if (!authorizing && !signedIn && message == null && available() && prefs.getBoolean("linked",false)) authorize(false)
+        if (authorizing || signedIn || message != null) return
+        val linked = prefs.getBoolean("linked",false)
+        if (linked && browserClientId.isNotEmpty() && browser.storedRefresh() != null) { browserRestore(); return }
+        if (available() && linked) authorize(false)
     }
 
     override fun signIn() {
         if (authorizing) return
         if (available()) authorize(true)
+        else if (browserClientId.isNotEmpty()) browserSignIn()
         else if (google == GoogleAccess.UpdateRequired) {
             authorizing = true
             play.makeGooglePlayServicesAvailable(activity).addOnCompleteListener {
@@ -146,17 +156,68 @@ internal class PhoneYouTubeAccount(
         if (token == null) {
             message = "Allow read access to see your YouTube library."
         } else {
-            access = token
-            session++
-            channelTitle = null
-            message = null
-            prefs.edit().putBoolean("linked",true).apply()
-            activity.lifecycleScope.launch {
-                val name = runInterruptible(Dispatchers.IO) { youtubeChannel(token) }
-                if (access == token) channelTitle = name
-            }
+            browserSession = false
+            acceptToken(token)
         }
         authorizing = false
+    }
+
+    private fun acceptToken(token: String) {
+        access = token
+        session++
+        channelTitle = null
+        message = null
+        prefs.edit().putBoolean("linked",true).apply()
+        activity.lifecycleScope.launch {
+            val name = runInterruptible(Dispatchers.IO) { youtubeChannel(token) }
+            if (access == token) channelTitle = name
+        }
+    }
+
+    private fun browserSignIn() {
+        authorizing = true
+        message = "Opening your browser to sign in with Google."
+        activity.lifecycleScope.launch {
+            try {
+                acceptBrowser(browser.signIn(browserClientId))
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                authorizing = false
+                message = error.message ?: "Google couldn’t sign you in. Try again."
+            }
+        }
+    }
+
+    private fun browserRestore() {
+        authorizing = true
+        activity.lifecycleScope.launch {
+            try {
+                val refresh = browser.storedRefresh()
+                if (refresh == null) { authorizing = false; return@launch }
+                acceptBrowser(browser.refresh(browserClientId,refresh))
+            } catch (error: YouTubeAccessExpired) {
+                browser.clearRefresh()
+                prefs.edit().remove("linked").apply()
+                authorizing = false
+                message = "Sign in again to refresh your YouTube access."
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                authorizing = false
+                message = "Check your connection and try again."
+            }
+        }
+    }
+
+    private fun acceptBrowser(grant: GoogleGrant) {
+        val token = libraryToken(grant.access,grant.granted)
+        authorizing = false
+        if (token == null) {
+            message = "Allow read access to see your YouTube library."
+            return
+        }
+        grant.refresh?.let { browser.saveRefresh(it) }
+        browserSession = true
+        acceptToken(token)
     }
 
     private fun failed(error: Exception) {
@@ -165,18 +226,24 @@ internal class PhoneYouTubeAccount(
         val (availability,reason) = signInFailure(status?.statusCode,status?.statusMessage)
         google = availability
         message = reason
+        if (availability == GoogleAccess.Unregistered && browserClientId.isNotEmpty()) browserSignIn()
     }
 
     private fun clear(token: String) = client.clearToken(ClearTokenRequest.builder().setToken(token).build())
 
     override fun signOut() {
         val previous = access
+        val wasBrowser = browserSession
+        val refresh = if (wasBrowser) browser.storedRefresh() else null
         access = null
         session = 0
         channelTitle = null
         message = null
+        browserSession = false
         prefs.edit().remove("linked").apply()
-        if (previous != null) clear(previous)
+        browser.clearRefresh()
+        if (previous != null && !wasBrowser) clear(previous)
+        if (refresh != null) activity.lifecycleScope.launch { browser.revoke(refresh) }
     }
 
     override suspend fun library(computer: Computer?, shelf: Shelf, playlist: String?, cursor: String?): YouTubeLibrary {
@@ -205,6 +272,13 @@ internal class PhoneYouTubeAccount(
 
     private suspend fun renew(token: String): String? {
         if (token != access) return null
+        if (browserSession) {
+            val refresh = browser.storedRefresh() ?: throw YouTubeAccessExpired()
+            val grant = browser.refresh(browserClientId,refresh)
+            if (token != access) return null
+            grant.refresh?.let { browser.saveRefresh(it) }
+            return libraryToken(grant.access,grant.granted)?.also { access = it } ?: throw YouTubeAccessExpired()
+        }
         clear(token).resultOrThrow()
         if (token != access) return null
         val result = client.authorize(request(false)).resultOrThrow()
