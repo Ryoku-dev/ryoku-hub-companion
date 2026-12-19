@@ -1,8 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     kotlin("android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Desktop-app OAuth client for the browser sign-in fallback; empty disables it.
+val googleClientId = (findProperty("ryokuGoogleClientId") as? String)
+    ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use { load(it) } }.getProperty("ryokuGoogleClientId")
+    }.orEmpty()
 
 android {
     namespace = "dev.ryoku.hub"
@@ -11,8 +19,10 @@ android {
         applicationId = "dev.ryoku.hub"
         minSdk = 29
         targetSdk = 36
-        versionCode = 65
-        versionName = "0.34.6"
+        versionCode = 66
+        versionName = "0.34.7"
+        buildConfigField("String","GOOGLE_DESKTOP_CLIENT_ID",
+            "\"${googleClientId.replace("\\","\\\\").replace("\"","\\\"")}\"")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
