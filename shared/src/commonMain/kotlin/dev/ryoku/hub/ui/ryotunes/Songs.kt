@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 internal fun RyoSession.listen(songs: List<RyoTrack>, index: Int = 0, mixed: Boolean = false) {
     if (index !in songs.indices) return
@@ -79,6 +81,8 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
     val search = shelf == RyoShelf.Search
     val scroll = rememberLazyListState()
     val desktop = if (shelf == RyoShelf.Downloads) desktopDownloads(a,songs,query,order) else null
+    val scope = rememberCoroutineScope()
+    var finding by remember { mutableStateOf(false) }
     Column {
         Column(Modifier.padding(horizontal = 18.dp)) {
             Header(if (list == null) group?.title ?: shelf.label else "Playlist",back) {
@@ -90,6 +94,24 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                 Box {
                     IconButton({ options = true }) { Icon(icons.MoreVert,"List options") }
                     DropdownMenu(options,{ options = false },shape = form.panel) {
+                        if (shelf == RyoShelf.Downloads && songs.any { it.youtubeId != null && it.album.isBlank() }) {
+                            DropdownMenuItem({ Text(if (finding) "Finding albums…" else "Find missing albums") },{
+                                options = false
+                                finding = true
+                                scope.launch {
+                                    try {
+                                        val count = a.findAlbums()
+                                        a.sheets.message = when (count) {
+                                            0 -> "No albums found. Check your connection and try again."
+                                            1 -> "Updated one song."
+                                            else -> "Updated $count songs."
+                                        }
+                                    } catch (e: CancellationException) { throw e }
+                                    catch (_: Exception) { a.sheets.message = "Couldn’t update albums." }
+                                    finally { finding = false }
+                                }
+                            },enabled = !finding,leadingIcon = { Icon(icons.Album,null) })
+                        }
                         if (list != null) {
                             DropdownMenuItem({ Text("Add songs") },{ options = false; adding = true })
                             DropdownMenuItem({ Text("Rename playlist") },{

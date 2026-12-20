@@ -23,17 +23,29 @@ internal fun RyoTrack.withCredits(sources: List<RyoTrack>): RyoTrack {
         art = if (art.isBlank() || art.contains("ytimg.com/")) newArt ?: art else art)
 }
 
+private fun RyoTrack.searchTerms() = "${name()} ${channel()}".trim()
+
 internal suspend fun RyoSession.recordings(song: RyoTrack) =
-    youtube(YouTubeSection.Songs,"${song.name()} ${song.channel()}".trim()).songs
+    youtube(YouTubeSection.Songs,song.searchTerms()).songs
+
+suspend fun RyoTrack.downloadCredits(lookup: suspend (YouTubeSection,String) -> YouTubePage): RyoTrack =
+    if (album.isNotBlank()) this else resolveCredits(this,lookup)
 
 internal suspend fun RyoSession.refreshCredits(song: RyoTrack) {
-    val id = song.youtubeId ?: return
-    if (song.id in sheets.credits ||
+    if (song.youtubeId == null || song.id in sheets.credits ||
         (song.album.isNotBlank() && song.albumId.isNotBlank() && song.artistId.isNotBlank() && song.art.isNotBlank() && !song.art.contains("ytimg.com/"))) return
     delay(420)
-    val updated = try {
+    val updated = resolveCredits(song,::youtube)
+    if (updated == song) return
+    if (sheets.credits.size >= 50) sheets.credits.remove(sheets.credits.keys.first())
+    sheets.credits[song.id] = updated
+}
+
+private suspend fun resolveCredits(song: RyoTrack, youtube: suspend (YouTubeSection,String) -> YouTubePage): RyoTrack {
+    val id = song.youtubeId ?: return song
+    return try {
         val candidate = if (song.album.isBlank() && song.albumId.isNotBlank()) song
-            else song.withCredits(recordings(song))
+            else song.withCredits(youtube(YouTubeSection.Songs,song.searchTerms()).songs)
         if (candidate.album.isBlank() && candidate.albumId.isNotBlank()) {
             val release = youtube(YouTubeSection.Collection,candidate.albumId)
             candidate.withCredits(release.songs).let { it.copy(album = it.album.ifBlank { release.heading }) }
@@ -41,10 +53,7 @@ internal suspend fun RyoSession.refreshCredits(song: RyoTrack) {
             candidate.withCredits(youtube(YouTubeSection.Radio,id).songs.take(1))
         } else candidate
     } catch (e: CancellationException) { throw e }
-    catch (_: Exception) { return }
-    if (updated == song) return
-    if (sheets.credits.size >= 50) sheets.credits.remove(sheets.credits.keys.first())
-    sheets.credits[song.id] = updated
+    catch (_: Exception) { song }
 }
 
 fun RyoTrack.matchingVideo(candidates: List<RyoTrack>): RyoTrack? =

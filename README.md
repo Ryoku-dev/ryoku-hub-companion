@@ -10,6 +10,7 @@ On a Ryoku desktop with Hub support, press **Super+K → Phone**. Start sharing,
 - **Binder** shows your system card and shares it as a PNG or GIF. Turn on **Card Binder** in Super+K → Phone → Share to scan a friend’s card into the desktop collection.
 - **Ryoni** switches to project threads, bots, tasks and GitHub issues and pull requests. **Ryoni approvals** lets you answer requests in **Review**. Turn on **Stay connected** for alerts.
 - **Kit** runs downloads on the PC. With **Files** and **Downloads** enabled, save the result on this phone or open an APK in Android’s installer.
+- **RyoTunes → Downloads** shows music saved on this phone. Use the song’s ⋮ menu and choose **Remove download** to delete just that copy. For older YouTube playlists, choose **Find missing albums** from the Downloads list menu while online. Songs with no matching album stay playable.
 - **Settings → About** checks for signed updates from GitHub or a paired computer.
 
 For development, run `bin/run-android` with JDK 21 and the Android SDK. `bin/check` runs tests and lint. The pairing test uses a neighbouring Ryoku checkout or `RYOKU_SRC`.

@@ -50,6 +50,14 @@ internal class Originals(context: Context) {
         requests.edit().putString(track.id,record.toString()).apply()
     }
 
+    fun remove(track: RyoTrack) {
+        val stored = JSONObject(requests.getString(track.id,null) ?: error("Unknown download"))
+        val id = stored.getLong("request")
+        check(stored.getString("id") == track.id && manager.getUriForDownloadedFile(id)?.toString() == track.uri)
+        check(manager.remove(id) == 1)
+        requests.edit().remove(track.id).apply()
+    }
+
     fun cancel(track: RyoTrack) {
         val id = requests.getString(track.id,null)?.let { JSONObject(it).getLong("request") } ?: return
         val states = DownloadManager.STATUS_PAUSED or DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING

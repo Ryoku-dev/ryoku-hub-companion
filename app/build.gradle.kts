@@ -19,8 +19,8 @@ android {
         applicationId = "dev.ryoku.hub"
         minSdk = 29
         targetSdk = 36
-        versionCode = 66
-        versionName = "0.34.7"
+        versionCode = 67
+        versionName = "0.34.8"
         buildConfigField("String","GOOGLE_DESKTOP_CLIENT_ID",
             "\"${googleClientId.replace("\\","\\\\").replace("\"","\\\"")}\"")
     }

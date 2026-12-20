@@ -10,8 +10,10 @@ import dev.ryoku.hub.ryotunes.playback.playable
 import dev.ryoku.hub.ryotunes.playback.toRyoTrack
 import dev.ryoku.hub.ryotunes.playback.toTrackJson
 import dev.ryoku.hub.ryotunes.youtube.SongDataSource
+import dev.ryoku.hub.ryotunes.youtube.YouTubeMusic
 import dev.ryoku.hub.ryotunes.youtube.songs
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.ui.downloadCredits
 import dev.ryoku.hub.ui.youtubeId
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -27,6 +29,9 @@ internal fun downloadSelection(tracks: List<RyoTrack>, existing: Set<String>) = 
 internal class SongDownloads(context: Context) {
     private val queue = context.getSharedPreferences("ryotunes.queue",0)
     val files = MusicFiles(context,"ryotunes.youtube")
+    private val catalog = YouTubeMusic()
+    suspend fun credits(track: RyoTrack) =
+        withTimeoutOrNull(5000L) { track.downloadCredits(catalog::load) } ?: track
     private val pending = queue.all.values.filterIsInstance<String>().mapNotNull {
         runCatching { JSONObject(it) }.getOrNull()
     }.sortedBy { it.optLong("order") }.mapNotNull {
@@ -56,10 +61,11 @@ internal class SongDownloads(context: Context) {
 
     suspend fun save(track: RyoTrack, progress: (Int) -> Unit) = supervisorScope {
         val work = async(Dispatchers.IO) {
+            val credited = credits(track)
             val stream = runInterruptible { songs.resolve(track.uri) }
             require(stream.size in 1..128L*1024*1024)
             val format = if (stream.mime == "audio/mp4") "m4a" else "webm"
-            files.save(track.copy(original = format),stream.size) { output ->
+            files.save(credited.copy(original = format),stream.size) { output ->
                 runInterruptible {
                     val source = SongDataSource(stream)
                     try {

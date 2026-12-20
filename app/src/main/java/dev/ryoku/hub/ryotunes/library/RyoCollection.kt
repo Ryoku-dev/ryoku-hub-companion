@@ -11,6 +11,7 @@ import android.provider.OpenableColumns
 import dev.ryoku.hub.ui.RyoLibrary
 import dev.ryoku.hub.ui.RyoLine
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.ui.desktopCopyId
 import dev.ryoku.hub.ui.youtubeId
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -148,6 +149,35 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
             }
             catch (_: Exception) { failure("Check the download in Android’s Downloads app.") }
         }
+    }
+
+    fun removeDownload(track: RyoTrack) {
+        worker.launch {
+            if (!track.downloaded || local.none { it.id == track.id && it.uri == track.uri }) return@launch
+            try {
+                when {
+                    track.youtubeId != null -> downloads.files.remove(track)
+                    track.desktopCopyId != null -> DesktopCopies(app).remove(track)
+                    else -> originals.remove(track)
+                }
+                change(listOf(track)) { this }
+                refresh()
+            } catch (_: Exception) { failure("Couldn’t remove the download. Check Music/RyoTunes on this phone.") }
+        }
+    }
+
+    suspend fun findAlbums() = withContext(serial) {
+        var found = 0
+        try {
+            for (track in local) {
+                if (!track.downloaded || track.youtubeId == null || track.album.isNotBlank()) continue
+                val updated = downloads.credits(track)
+                if (updated.album.isNotBlank() && downloads.files.updateCredits(updated)) found++
+            }
+        } finally {
+            if (found > 0) updateDownloads()
+        }
+        found
     }
 
     private fun updateDownloads() {

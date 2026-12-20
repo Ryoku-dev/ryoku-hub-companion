@@ -59,6 +59,7 @@ internal suspend fun discover(source: RyoSource, query: String, genre: String?) 
 
 private fun JSONObject.field(name: String) = if (isNull(name)) "" else optString(name).trim().take(512)
 private val identifier = Regex("[a-zA-Z0-9-]{1,64}")
+internal fun audiusStream(id: String) = id.takeIf(identifier::matches)?.let { "$audius/$it/stream?$client" }
 private fun String.secureUrl(): Boolean = runCatching {
     val url = URI(this)
     url.scheme == "https" && !url.host.isNullOrBlank() && url.userInfo == null
@@ -89,7 +90,7 @@ internal fun parseDiscovery(source: RyoSource, text: String): List<RyoTrack> {
             val allowed = row.optBoolean("is_downloadable") && row.optBoolean("is_original_available") &&
                 !row.optBoolean("is_download_gated",true)
             val format = row.field("orig_filename").substringAfterLast('.',"").lowercase()
-            RyoTrack("audius:$id","$audius/$id/stream?$client",name,
+            RyoTrack("audius:$id",audiusStream(id) ?: return@mapNotNull null,name,
                 row.optJSONObject("user")?.field("name").orEmpty(),art = image.takeIf { it.secureUrl() }.orEmpty(),
                 durationMs = row.optInt("duration").coerceAtLeast(0) * 1000L,genre = row.field("genre"),
                 original = if (allowed && format in audioTypes) format else "",link = row.field("permalink"))

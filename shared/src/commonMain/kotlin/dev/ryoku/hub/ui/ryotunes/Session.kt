@@ -55,6 +55,8 @@ interface RyoSession : RyoActions {
     fun download(track: RyoTrack)
     fun downloadAll(tracks: List<RyoTrack>)
     fun cancelDownload(track: RyoTrack)
+    fun removeDownload(track: RyoTrack)
+    suspend fun findAlbums(): Int
     fun create(name: String, tracks: List<RyoTrack>)
     fun rename(id: String, name: String)
     fun delete(id: String)

@@ -31,6 +31,7 @@ internal fun JSONObject.desktopPage(offset: Int): DownloadPage {
 internal class DesktopCopies(app: Context) {
     private val files = MusicFiles(app,"ryotunes.desktop")
     fun read() = files.read()
+    fun remove(track: RyoTrack) = files.remove(track)
 
     suspend fun save(bridge: Bridge, download: DesktopDownload, progress: Progress) {
         val track = download.track
@@ -43,6 +44,9 @@ internal class DesktopCopies(app: Context) {
         }
     }
 }
+
+internal fun JSONObject.matchesFile(track: RyoTrack) =
+    track.downloaded && optString("id") == track.id && optString("uri") == track.uri
 
 internal class MusicFiles(app: Context, name: String) {
     private val records = app.getSharedPreferences(name,0)
@@ -68,6 +72,27 @@ internal class MusicFiles(app: Context, name: String) {
         } finally {
             if (!saved) runCatching { resolver.delete(uri,null,null) }
         }
+    }
+
+    private fun record(track: RyoTrack): Pair<String,JSONObject>? {
+        val id = track.uri.substringAfterLast('/').toLongOrNull()?.toString() ?: return null
+        val row = records.getString(id,null)?.let(::JSONObject) ?: return null
+        return if (row.matchesFile(track)) id to row else null
+    }
+
+    fun remove(track: RyoTrack) {
+        val (id,row) = record(track) ?: throw IOException()
+        val deleted = resolver.delete(Audio.EXTERNAL_CONTENT_URI,
+            "${Audio._ID} = ? AND ${Audio.RELATIVE_PATH} = ? AND ${Audio.SIZE} = ? AND ${Audio.IS_PENDING} = 0",
+            arrayOf(id,folder,row.getLong("bytes").toString()))
+        if (deleted != 1) throw IOException()
+        records.edit().remove(id).apply()
+    }
+
+    fun updateCredits(track: RyoTrack): Boolean {
+        val (id,row) = record(track) ?: return false
+        records.edit().putString(id,track.toTrackJson().put("bytes",row.getLong("bytes")).toString()).apply()
+        return true
     }
 
     fun read(): Copies {

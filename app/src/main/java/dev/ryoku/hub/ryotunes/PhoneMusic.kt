@@ -94,6 +94,8 @@ internal class PhoneMusic(
     override fun download(track: RyoTrack) = catalog.downloadAll(listOf(track))
     override fun downloadAll(tracks: List<RyoTrack>) = catalog.downloadAll(tracks)
     override fun cancelDownload(track: RyoTrack) = catalog.cancelDownload(track)
+    override fun removeDownload(track: RyoTrack) = catalog.removeDownload(track)
+    override suspend fun findAlbums() = catalog.findAlbums()
     override val youtubeAccount = dev.ryoku.hub.ryotunes.youtube.PhoneYouTubeAccount(activity,hub)
     override fun playlistId(url: String) = dev.ryoku.hub.ryotunes.youtube.playlistId(url)
     override suspend fun youtubeCollection(id: String) = youtubeMusic.collection(id)

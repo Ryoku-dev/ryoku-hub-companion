@@ -89,6 +89,19 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
     val liked = track.id in data.likes
     val scope = rememberCoroutineScope()
     var makingRadio by remember(track) { mutableStateOf(false) }
+    val saved = data.tracks.firstOrNull { it.id == track.id && it.downloaded }
+    var removing by remember(saved?.uri) { mutableStateOf(false) }
+    if (removing && saved != null) {
+        AlertDialog(onDismissRequest = { removing = false },shape = form.shape(form.dialog),
+            title = { Text("Remove download?") },
+            text = { Text("Delete “${saved.title}” from Music/RyoTunes on this phone?") },
+            dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
+            confirmButton = { TextButton({
+                ui.menu = null
+                a.removeDownload(saved)
+            }) { Text("Remove",color = colors.error) } })
+        return
+    }
     MusicSheet({ ui.menu = null }) {
         Row(Modifier.padding(start = 16.dp,end = 8.dp,bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             RyoCover(track,a,Modifier.size(64.dp).clip(form.panel))
@@ -109,8 +122,7 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
                     a.cancelDownload(track)
                     ui.menu = null
                 }) {}
-            track.downloaded || data.tracks.any { it.id == track.id && it.downloaded } ->
-                Item(icons.DownloadDone,"Saved on this phone","Music/RyoTunes")
+            saved != null -> Item(icons.DeleteOutline,"Remove download","Music/RyoTunes",{ removing = true }) {}
             track.canDownload() -> Item(icons.Download,"Download song",action = {
                 ui.menu = null
                 ui.downloads = DownloadRequest(listOf(track))

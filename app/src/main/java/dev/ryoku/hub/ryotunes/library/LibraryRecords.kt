@@ -1,11 +1,13 @@
 package dev.ryoku.hub.ryotunes.library
 
 import dev.ryoku.hub.ryotunes.playback.playable
+import dev.ryoku.hub.ryotunes.audiusStream
 import dev.ryoku.hub.ryotunes.playback.toRyoTrack
 import dev.ryoku.hub.ryotunes.playback.toTrackJson
 import dev.ryoku.hub.ui.RyoLibrary
 import dev.ryoku.hub.ui.RyoPlaylist
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.ui.youtubeUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -34,7 +36,13 @@ internal data class LibraryRecords(
         copy(playlists = playlists.mapNotNull { if (it.id == id) it.change() else it })
 
     fun remember(tracks: List<RyoTrack>): LibraryRecords {
-        val streams = tracks.filter { it.online && it.playable() }
+        // Likes and playlists should survive removing a downloaded copy.
+        val streams = tracks.map { track ->
+            if (!track.downloaded) track else {
+                val uri = track.youtubeUrl ?: audiusStream(track.id.substringAfter("audius:","")) ?: return@map track
+                track.copy(uri = uri,folder = "",added = 0)
+            }
+        }.filter { it.online && it.playable() }
         if (streams.isEmpty() && online.isEmpty()) return this
         val saved = likes + plays.keys + playlists.flatMap { it.tracks }
         return copy(online = (streams + online).distinctBy { it.id }.filter { it.id in saved })
