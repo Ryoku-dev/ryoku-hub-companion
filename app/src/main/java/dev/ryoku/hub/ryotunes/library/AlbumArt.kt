@@ -21,6 +21,13 @@ import java.net.URI
 import java.nio.ByteBuffer
 import javax.net.ssl.HttpsURLConnection
 
+private val RyoTrack.usesRemoteArt get() = online || id.startsWith("cover:")
+
+internal fun coverKey(track: RyoTrack, edge: Int): String {
+    val source = if (track.usesRemoteArt) track.art else track.uri
+    return "$edge:${track.id}:${track.artRevision}:$source"
+}
+
 internal class AlbumArt(private val context: Context) {
     private val slots = Semaphore(3)
     private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
@@ -31,16 +38,16 @@ internal class AlbumArt(private val context: Context) {
 
     suspend fun load(track: RyoTrack, size: Int): ImageBitmap? {
         val edge = size.coerceIn(64, 1024)
-        val remote = track.online || track.id.startsWith("cover:") || (track.downloaded && track.art.isNotEmpty())
+        val remote = track.usesRemoteArt
         if (remote && track.art.isBlank()) return null
-        val key = "$remote:$edge:${track.art.ifBlank { track.uri }}"
+        val key = coverKey(track, edge)
         cache.get(key)?.let { return it.asImageBitmap() }
         return slots.withPermit {
             cache.get(key)?.let { return@withPermit it.asImageBitmap() }
             runInterruptible(Dispatchers.IO) {
                 val bitmap = try {
-                    val embedded = if (!remote || track.downloaded) localArt(Uri.parse(track.uri), edge) else null
-                    embedded ?: if (remote) remoteArt(track.art,edge) else null
+                    if (remote) remoteArt(track.art,edge)
+                    else localArt(Uri.parse(track.uri),edge) ?: if (track.downloaded) remoteArt(track.art,edge) else null
                 } catch (_: Exception) { null }
                 bitmap?.also { cache.put(key, it) }?.asImageBitmap()
             }
@@ -49,18 +56,18 @@ internal class AlbumArt(private val context: Context) {
 
     private fun localArt(uri: Uri, edge: Int): Bitmap? {
         if (!uri.externalContent(context)) return null
-        fun thumbnail() = runCatching {
-            val bitmap = context.contentResolver.loadThumbnail(uri, Size(edge, edge), null)
-            if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
-        }.getOrNull()
-        if (edge <= 512) thumbnail()?.let { return it }
         val embedded = runCatching {
             MediaMetadataRetriever().use {
                 it.setDataSource(context, uri)
                 it.embeddedPicture?.let { bytes -> decode(bytes, edge) }
             }
         }.getOrNull()
-        return embedded ?: if (edge > 512) thumbnail() else null
+        // The file's own cover wins. The provider's thumbnail can be the album's,
+        // which is still right for files that rely on a cover beside them.
+        return embedded ?: runCatching {
+            val bitmap = context.contentResolver.loadThumbnail(uri, Size(edge, edge), null)
+            if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+        }.getOrNull()
     }
 }
 

@@ -8,7 +8,8 @@ data class RyoTrack(
     val durationMs: Long = 0, val added: Long = 0, val trackNumber: Int = 0,
     val genre: String = "", val folder: String = "", val year: Int = 0,
     val radio: Boolean = false, val original: String = "", val link: String = "",
-    val artistId: String = "", val video: Boolean = false, val videoId: String = ""
+    val artistId: String = "", val video: Boolean = false, val videoId: String = "",
+    val artRevision: Long = 0
 ) {
     val downloaded get() = (youtubeId != null || id.startsWith("audius:") || desktopCopyId != null) && uri.startsWith("content://")
     val online get() = radio || isDesktopPreview || (id.startsWith("youtube:") || id.startsWith("audius:")) && !downloaded
