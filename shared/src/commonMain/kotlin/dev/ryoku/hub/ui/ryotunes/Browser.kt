@@ -111,7 +111,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
                     if (target == RyoShelf.Explore) {
                         Explore(data,a,active,::back)
                     } else if (target == RyoShelf.Lists && key == null)
-                        Playlists(index.playlists,a,::back) { key = it }
+                        Playlists(index.playlists,data.folders,a,::back) { key = it }
                     else if (groups != null && key == null)
                         Collections(target,groups,a,::back) { key = it }
                     else {
@@ -162,6 +162,8 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
                     DropdownMenuItem({ Text("Search library") },{ pick(search) },
                         leadingIcon = { Icon(icons.Search,null) })
                     DropdownMenuItem({ Text("Pick audio files") },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
+                    DropdownMenuItem({ Text("Scan folder") },{ pick(a::pickFolder) },leadingIcon = { Icon(icons.Folder,null) })
+                    DropdownMenuItem({ Text("Import M3U") },{ pick(a::pickPlaylist) },leadingIcon = { Icon(icons.LibraryMusic,null) })
                     if (!a.access) DropdownMenuItem({ Text("Scan this phone") },{ pick(a::allowMusic) },
                         leadingIcon = { Icon(icons.PhoneAndroid,null) })
                     DropdownMenuItem({ Text("New playlist") },{ pick { a.sheets.naming = true } },leadingIcon = { Icon(icons.LibraryAdd,null) })
@@ -204,6 +206,7 @@ private fun Library(index: RyoIndex,a: RyoSession,data: RyoLibrary,active: Strin
         }
         item { if (!a.access) Action("Scan this phone", icons.PhoneAndroid, onClick = a::allowMusic)
             else Action("Pick audio files",icons.FolderOpen,filled = false,onClick = a::pickMusic) }
+        item { Action("Scan folder",icons.Folder,filled = false,onClick = a::pickFolder) }
     }
 }
 

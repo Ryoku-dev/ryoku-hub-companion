@@ -12,6 +12,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+internal data class ScannedPlaylist(val id: String, val name: String, val tracks: List<String>)
+
+internal fun playlistTreePrefix(tree: String) =
+    "m3u:" + UUID.nameUUIDFromBytes(tree.encodeToByteArray()) + ":"
+
+internal fun scannedPlaylistId(tree: String, document: String) =
+    playlistTreePrefix(tree) + UUID.nameUUIDFromBytes(document.encodeToByteArray())
+
 internal data class LibraryRecords(
     val likes: Set<String> = emptySet(),
     val playlists: List<RyoPlaylist> = emptyList(),
@@ -32,6 +40,24 @@ internal data class LibraryRecords(
         return copy(playlists = playlists + playlist)
     }
 
+    fun scanTree(tree: String, lists: List<ScannedPlaylist>, ignored: Set<String>): LibraryRecords {
+        val prefix = playlistTreePrefix(tree)
+        val incoming = lists.filterNot { it.id in ignored }
+        val ids = incoming.mapTo(hashSetOf()) { it.id }
+        var next = copy(playlists = playlists.filterNot { it.id.startsWith(prefix) && it.id !in ids })
+        for (list in incoming) {
+            val tracks = list.tracks.distinct()
+            if (next.playlists.any { it.id == list.id }) next = next.edit(list.id) { copy(tracks = tracks) }
+            else next = next.copy(playlists = next.playlists + RyoPlaylist(list.id, list.name, tracks))
+        }
+        return next
+    }
+
+    fun forgetTree(tree: String): LibraryRecords {
+        val prefix = playlistTreePrefix(tree)
+        return copy(playlists = playlists.filterNot { it.id.startsWith(prefix) })
+    }
+
     fun edit(id: String, change: RyoPlaylist.() -> RyoPlaylist?) =
         copy(playlists = playlists.mapNotNull { if (it.id == id) it.change() else it })
 
@@ -48,13 +74,15 @@ internal data class LibraryRecords(
         return copy(online = (streams + online).distinctBy { it.id }.filter { it.id in saved })
     }
 
-    fun publish(previous: RyoLibrary, local: List<RyoTrack>): RyoLibrary {
-        val tracks = if (online.isEmpty()) local else (local + online).distinctBy { it.id }
+    fun publish(previous: RyoLibrary, local: List<RyoTrack>, hidden: Set<String> = emptySet()): RyoLibrary {
+        val tracks = if (online.isEmpty()) local else (local + online.filterNot { it.id in hidden }).distinctBy { it.id }
         val available = tracks.mapTo(HashSet()) { it.id }
         return previous.copy(
             tracks = tracks,
             likes = likes.intersect(available),
-            playlists = playlists.map { it.copy(tracks = it.tracks.filter(available::contains)) },
+            playlists = playlists.map { list ->
+                list.copy(tracks = list.tracks.filter(available::contains))
+            },
             recent = recent.filter(available::contains),
             plays = plays.filterKeys(available::contains),
             loading = false
@@ -79,7 +107,7 @@ internal data class LibraryRecords(
                 json.strings("likes").toSet(),
                 json.objects("playlists").map {
                     RyoPlaylist(it.getString("id"), it.getString("name"), it.strings("tracks"))
-                },
+                }.filterNot { it.id.startsWith("tree:") },
                 json.strings("recent"),
                 plays.keys().asSequence().associateWith(plays::getInt),
                 json.objects("online").map(JSONObject::toRyoTrack).filter { it.online && it.playable() }

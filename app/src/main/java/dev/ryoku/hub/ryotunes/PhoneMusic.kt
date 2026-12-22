@@ -90,6 +90,25 @@ internal class PhoneMusic(
         else if (!track.online) hub.offer(listOf(Uri.parse(track.uri)),null,external = false,song = track)
     }
 
+    private val treePicker = activity.registerForActivityResult(OpenDocumentTree()) { it?.let(catalog::watchFolder) }
+    private val listPicker = activity.registerForActivityResult(OpenDocument()) { it?.let(catalog::importPlaylist) }
+    private var exporting: List<RyoTrack>? = null
+    private val saveList = activity.registerForActivityResult(CreateDocument("audio/x-mpegurl")) { uri ->
+        val rows = exporting
+        exporting = null
+        if (uri != null && rows != null) catalog.exportPlaylist(uri,rows)
+        else if (uri != null) sheets.message = "Choose the playlist again."
+    }
+    override fun pickFolder() = launch { treePicker.launch(null) }
+    override fun pickPlaylist() = launch { listPicker.launch(arrayOf("*/*")) }
+    override fun excludeFolder(path: String?) = catalog.excludeFolder(path)
+    override fun forgetFolder(uri: String) = catalog.forgetFolder(uri)
+    override fun exportPlaylist(tracks: List<RyoTrack>) {
+        if (tracks.isEmpty() || tracks.any { it.online }) { sheets.message = "Select a local playlist."; return }
+        exporting = tracks.toList()
+        launch { saveList.launch("playlist.m3u8") }
+    }
+
     override fun pickMusic() = launch { audio.launch(arrayOf("audio/*")) }
     override fun download(track: RyoTrack) = catalog.downloadAll(listOf(track))
     override fun downloadAll(tracks: List<RyoTrack>) = catalog.downloadAll(tracks)

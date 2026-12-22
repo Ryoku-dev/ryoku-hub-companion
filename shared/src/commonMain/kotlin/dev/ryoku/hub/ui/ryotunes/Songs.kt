@@ -33,7 +33,7 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
     val saved = a.sheets.index.preferSaved(song)
     fun menu() {
         a.options(saved)
-        a.sheets.playlist = list
+        a.sheets.playlist = list?.takeUnless { it.id.startsWith("m3u:") }
     }
     Row(Modifier.fillMaxWidth().clip(form.panel).combinedClickable(onLongClick = ::menu,onClick = play)
         .padding(start = 18.dp,end = 4.dp,top = 6.dp,bottom = 6.dp),verticalAlignment = Alignment.CenterVertically) {
@@ -74,11 +74,15 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
     var query by rememberSaveable { mutableStateOf("") }
     var order by rememberSaveable { mutableStateOf(RyoOrder.Original) }
     var options by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
+    var deleting by remember(list?.id) { mutableStateOf(false) }
+    var exporting by remember(list?.id) { mutableStateOf(false) }
+    var excluding by remember(group?.id) { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     val entries = remember(songs,query,order) { songs.results(query,order) }
     val search = shelf == RyoShelf.Search
+    val managed = list?.id?.startsWith("m3u:") == true
+    val folder = group?.takeIf { shelf == RyoShelf.Folders && it.id != "\u0000" }
     val scroll = rememberLazyListState()
     val desktop = if (shelf == RyoShelf.Downloads) desktopDownloads(a,songs,query,order) else null
     val scope = rememberCoroutineScope()
@@ -113,15 +117,19 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                             },enabled = !finding,leadingIcon = { Icon(icons.Album,null) })
                         }
                         if (list != null) {
-                            DropdownMenuItem({ Text("Add songs") },{ options = false; adding = true })
+                            if (!managed) DropdownMenuItem({ Text("Add songs") },{ options = false; adding = true })
                             DropdownMenuItem({ Text("Rename playlist") },{
                                 options = false
                                 a.sheets.editing = list
                                 a.sheets.naming = true
                             })
+                            DropdownMenuItem({ Text("Export M3U8") },{ options = false; exporting = true },
+                                enabled = songs.isNotEmpty() && songs.none { it.online })
                             DropdownMenuItem({ Text("Delete playlist") },{ options = false; deleting = true })
                             HorizontalDivider()
                         }
+                        if (folder != null) DropdownMenuItem({ Text("Exclude folder") },
+                            { options = false; excluding = true })
                         if (entries.isNotEmpty()) {
                             DropdownMenuItem({ Text(if (list == null) "Share song list" else "Share playlist") },{
                                 options = false
@@ -161,9 +169,9 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
             if (list != null && !filtering) {
                 item {
                     PlaylistHero(list.name,entries,a) {
-                        if (entries.isEmpty()) Action("Add songs",icons.Add) { adding = true }
-                        else {
-                            FilledTonalIconButton({ adding = true },Modifier.size(48.dp),shape = form.action) {
+                        if (!managed && entries.isEmpty()) Action("Add songs",icons.Add) { adding = true }
+                        if (entries.isNotEmpty()) {
+                            if (!managed) FilledTonalIconButton({ adding = true },Modifier.size(48.dp),shape = form.action) {
                                 Icon(Icons.AutoMirrored.Outlined.PlaylistAdd,"Add songs")
                             }
                             DownloadButton(a,songs)
@@ -205,9 +213,24 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
             }
         }
     }
-    if (list != null && deleting) Confirm("Delete ${list.name}?","Your music files stay on this phone.",
-        "Delete",{ deleting = false }) { a.delete(list.id); back?.invoke() }
-    if (list != null && adding) AddSongs(list,data,a) { adding = false }
+    if (list != null && deleting) Confirm("Delete ${list.name}?",
+        "Your music files stay on this phone.","Delete",{ deleting = false }) {
+        deleting = false
+        a.delete(list.id)
+        back?.invoke()
+    }
+    if (list != null && !managed && adding) AddSongs(list,data,a) { adding = false }
+    if (list != null && exporting) Confirm("Export M3U8", "Save beside your music. The playlist doesn’t copy audio.",
+        "Choose location", { exporting = false }, enabled = songs.isNotEmpty() && songs.none { it.online }) {
+        exporting = false
+        a.exportPlaylist(songs)
+    }
+    if (folder != null && excluding) Confirm("Exclude ${folder.title}?", "Hide this folder and subfolders? Files stay on disk.",
+        "Exclude", { excluding = false }) {
+        excluding = false
+        a.excludeFolder(folder.id)
+        back?.invoke()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
