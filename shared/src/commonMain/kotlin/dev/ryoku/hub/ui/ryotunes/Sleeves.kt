@@ -21,11 +21,12 @@ internal fun ryoTime(ms: Long): String {
 
 @Composable
 internal fun rememberRyoArt(track: RyoTrack, actions: RyoActions, large: Boolean = false): ImageBitmap? {
-    val cover = (actions as? RyoSession)?.sheets?.credits?.get(track.id)?.art ?: track.art
-    return key(track.id, large) {
-        produceState<ImageBitmap?>(null,cover,track.uri) {
-            val art = actions.artwork(track.copy(art = cover), if (large) 1024 else 320)
-            if (art != null) value = art
+    val sheets = (actions as? RyoSession)?.sheets
+    val current = sheets?.index?.artTrack(track) ?: track
+    val cover = sheets?.credits?.get(current.id)?.art ?: current.art
+    return key(current.id,current.uri,current.artRevision,cover,large) {
+        produceState<ImageBitmap?>(null,actions) {
+            value = actions.artwork(current.copy(art = cover), if (large) 1024 else 320)
         }.value
     }
 }
@@ -66,7 +67,7 @@ internal fun RyoCover(track: RyoTrack, actions: RyoActions, modifier: Modifier, 
     Box(modifier) {
         if (bitmap != null) Image(bitmap,null,Modifier.matchParentSize(),contentScale = ContentScale.Crop)
         else if (track.radio) StationCover(track, Modifier.matchParentSize())
-        else RyoPrint(track.albumId.ifBlank { track.id }.hashCode(),Modifier.matchParentSize())
+        else RyoPrint(track.id.hashCode(),Modifier.matchParentSize())
     }
 }
 
