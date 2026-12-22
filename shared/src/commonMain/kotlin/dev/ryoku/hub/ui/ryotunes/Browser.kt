@@ -98,7 +98,7 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
                     state.SaveableStateProvider("root$page") {
                         when (page) {
                             MusicTab.Listen, MusicTab.Search -> YouTubeBrowser(a,data,index,active,
-                                page == MusicTab.Search,open) { tab = MusicTab.Search }
+                                page == MusicTab.Search,pager.settledPage == position,open) { tab = MusicTab.Search }
                             MusicTab.Library -> Library(index,a,data,active,open)
                             MusicTab.Downloads -> SongList(RyoShelf.Downloads,null,null,index.songs(RyoShelf.Downloads),
                                 data,a,active,null)

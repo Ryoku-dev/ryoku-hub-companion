@@ -22,7 +22,7 @@ private val historySaver = listSaver<List<YouTubeCard>, String>(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,active: String?,
-                            searching: Boolean,open: OpenShelf,search: () -> Unit) {
+                            searching: Boolean,settled: Boolean,open: OpenShelf,search: () -> Unit) {
     var account by rememberSaveable { mutableStateOf(false) }
     var history by rememberSaveable(stateSaver = historySaver) { mutableStateOf(emptyList()) }
     var text by rememberSaveable { mutableStateOf("") }
@@ -99,7 +99,7 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
         } else if (searching) {
             Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 Box(Modifier.padding(horizontal = 18.dp)) {
-                    MusicSearch(text,"Songs, artists or a YouTube link",{ text = it },focus = text.isEmpty() && a.sheets.sharedLink == null)
+                    MusicSearch(text,"Songs, artists or a YouTube link",{ text = it },focus = settled && text.isEmpty() && a.sheets.sharedLink == null)
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp,vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
