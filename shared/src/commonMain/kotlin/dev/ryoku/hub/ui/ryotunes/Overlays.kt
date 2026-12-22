@@ -142,16 +142,18 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
                 }
             }) {}
         }
-        Item(icons.QueuePlayNext,"Play next",action = {
-            a.enqueue(listOf(track),true)
-            ui.message = "Playing next"
-            ui.menu = null
-        }) {}
-        Item(Icons.AutoMirrored.Outlined.QueueMusic,"Add to queue",action = {
-            a.enqueue(listOf(track))
-            ui.message = "Added to queue"
-            ui.menu = null
-        }) {}
+        if (!ui.currentMenu) {
+            Item(icons.QueuePlayNext,"Play next",action = {
+                a.enqueue(listOf(track),true)
+                ui.message = "Playing next"
+                ui.menu = null
+            }) {}
+            Item(Icons.AutoMirrored.Outlined.QueueMusic,"Add to queue",action = {
+                a.enqueue(listOf(track))
+                ui.message = "Added to queue"
+                ui.menu = null
+            }) {}
+        }
         Item(icons.LibraryAdd,"Add to playlist",action = { ui.menu = null; ui.adding = listOf(track) }) {}
         if (!track.isDesktopPreview) Item(icons.Share,if (track.online) "Share song" else "Share audio file",action = {
             ui.menu = null

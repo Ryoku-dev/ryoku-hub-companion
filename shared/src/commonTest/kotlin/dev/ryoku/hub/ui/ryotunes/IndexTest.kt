@@ -59,9 +59,11 @@ class IndexTest {
         sheets.naming = true
         sheets.adding = listOf(first)
         sheets.menu = other
+        sheets.currentMenu = true
         sheets.reset()
         assertFalse(sheets.expanded || sheets.naming)
         assertNull(sheets.menu)
+        assertFalse(sheets.currentMenu)
         assertNull(sheets.adding)
     }
 

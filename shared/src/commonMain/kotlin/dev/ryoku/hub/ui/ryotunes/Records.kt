@@ -63,7 +63,7 @@ interface RyoActions : RyoControls {
     suspend fun artwork(track: RyoTrack, size: Int): ImageBitmap?
     suspend fun lyrics(track: RyoTrack): List<RyoLine>
     fun like(track: RyoTrack)
-    fun options(track: RyoTrack)
+    fun options(track: RyoTrack, nowPlaying: Boolean = false)
     fun connectDevices()
     fun showPlayer()
     fun closePlayer()

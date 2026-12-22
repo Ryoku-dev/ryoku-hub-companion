@@ -111,7 +111,7 @@ internal fun RyoNowPlaying(
                     if (subtitle.isNotBlank()) Text(subtitle, style = type.bodySmall, color = colors.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton({ actions.options(track) }) { Icon(icons.MoreVert, "Track options") }
+                IconButton({ actions.options(track, nowPlaying = true) }) { Icon(icons.MoreVert, "Track options") }
             }
             if (wide) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 middle(Modifier.weight(1f).fillMaxHeight())
