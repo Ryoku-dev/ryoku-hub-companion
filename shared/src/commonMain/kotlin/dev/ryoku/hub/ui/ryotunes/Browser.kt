@@ -1,10 +1,10 @@
 package dev.ryoku.hub.ui
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
@@ -79,10 +79,22 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
         BrowserHeader(a,openPage,offers,{ open(RyoShelf.Explore,null) }) { open(RyoShelf.Search,null) }
         Box(Modifier.weight(1f)) {
             if (target == null) {
-                AnimatedContent(tab,Modifier.fillMaxSize(),transitionSpec = {
-                    val direction = if (targetState > initialState) 1 else -1
-                    (fadeIn() + slideInHorizontally { direction * it / 6 }) togetherWith fadeOut(tween(120))
-                }) { page ->
+                val destination = tab
+                val pager = rememberPagerState(initialPage = destination.ordinal) { MusicTab.entries.size }
+                LaunchedEffect(pager,destination) {
+                    // A drag can interrupt the animation; keep observing the page that actually settles.
+                    if (pager.settledPage != destination.ordinal || pager.isScrollInProgress) {
+                        launch { pager.animateScrollToPage(destination.ordinal) }.join()
+                    }
+                    snapshotFlow { pager.settledPage.takeUnless { pager.isScrollInProgress } }
+                        .filterNotNull().collect { position ->
+                            if (tab == destination && shelf == null) tab = MusicTab.entries[position]
+                        }
+                }
+                HorizontalPager(pager,Modifier.fillMaxSize(),
+                    userScrollEnabled = !a.sheets.expanded && a.sheets.menu == null,
+                    key = { MusicTab.entries[it].name }) { position ->
+                    val page = MusicTab.entries[position]
                     state.SaveableStateProvider("root$page") {
                         when (page) {
                             MusicTab.Listen, MusicTab.Search -> YouTubeBrowser(a,data,index,active,
@@ -197,11 +209,12 @@ private fun Library(index: RyoIndex,a: RyoSession,data: RyoLibrary,active: Strin
 
 @Composable
 internal fun MusicSearch(query: String, hint: String, set: (String) -> Unit, focus: Boolean = false,
-                         submit: (() -> Unit)? = null) {
+                         focusEnabled: Boolean = true, submit: (() -> Unit)? = null) {
     val requester = remember { FocusRequester() }
     val manager = LocalFocusManager.current
     OutlinedTextField(query,{ set(it.take(256)) },singleLine = true,shape = form.action,
-        modifier = Modifier.fillMaxWidth().focusRequester(requester),placeholder = { Text(hint,maxLines = 1) },
+        modifier = Modifier.fillMaxWidth().focusRequester(requester).focusProperties { canFocus = focusEnabled },
+        placeholder = { Text(hint,maxLines = 1) },
         leadingIcon = { Icon(icons.Search,null) },
         trailingIcon = {
             if (query.isNotEmpty()) IconButton({ set("") }) { Icon(icons.Clear,"Clear search") }
