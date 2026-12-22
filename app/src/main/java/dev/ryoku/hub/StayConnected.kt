@@ -10,20 +10,78 @@ import dev.ryoku.hub.link.*
 import dev.ryoku.hub.ui.AutoCopy
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+internal fun presenceTargets(ids: List<String>, selected: String?, service: String?, visible: Boolean,
+                             fromService: Boolean = false): Set<String> = when {
+    fromService && service != null -> ids.toSet() - service
+    !fromService && visible && service == null -> ids.filterNot { it == selected }.toSet()
+    else -> emptySet()
+}
+
+internal suspend fun keepPresent(saved: List<Peer>, targets: Set<String>, status: suspend (Peer) -> Unit) = supervisorScope {
+    for (peer in saved.distinctBy { it.id }) if (peer.id in targets) launch {
+        var wait = 5_000L
+        while (isActive) {
+            try {
+                status(peer)
+                wait = 5_000L
+            } catch (e: LinkException) {
+                // Status can return 403 during a desktop lock transition; 401 needs a new pairing.
+                if (e.code == 401) return@launch
+                wait = (wait * 2).coerceAtMost(30_000L)
+            }
+            delay(wait)
+        }
+    }
+}
+
+private const val PAIR_AGAIN = "Pair this computer again in Super + K → Phone."
+private const val UPDATE_REQUIRED = "Update Ryoku on this computer to stay connected."
+
+internal suspend fun retryEventPoll(error: LinkException, backoff: Long, polling: Boolean,
+                                    onRetry: (String) -> Unit, wait: suspend (Long) -> Unit = { delay(it) }): Long {
+    if (error.code == 401) throw error
+    val update = polling && error.code == 404
+    onRetry(if (update) UPDATE_REQUIRED else "Reconnecting…")
+    wait(if (update) 30_000L else backoff)
+    return (backoff * 2).coerceAtMost(30_000L)
+}
 
 internal data class Session(
     val id: String? = null,
     val auto: AutoCopy = AutoCopy.Off,
-    val offline: Boolean = false,
+    val detail: String? = null,
+    val rejected: String? = null,
     val message: String? = null
-)
+) {
+    fun detailFor(peerId: String?): String? = when {
+        peerId == null -> null
+        peerId == rejected -> PAIR_AGAIN
+        peerId == id -> detail
+        else -> null
+    }
+}
 
 class StayConnected : Service() {
     companion object {
         internal const val STOP = "disconnect"
         internal val session = MutableStateFlow(Session())
+        private var running: StayConnected? = null
+        private val pairings = MutableStateFlow(0L)
+
+        internal fun pairingsChanged(repaired: String? = null) {
+            if (repaired != null) session.update {
+                if (it.rejected == repaired) it.copy(rejected = null,message = null) else it
+            }
+            pairings.update { it + 1 }
+        }
+
+        // Retarget only a running service, never enqueue a new opt-in.
+        internal fun move(id: String) { running?.connect(id,false) }
 
         internal fun start(context: Context, id: String, enhanced: Boolean) {
             val intent = Intent(context,StayConnected::class.java)
@@ -32,6 +90,7 @@ class StayConnected : Service() {
         }
 
         internal fun stop(context: Context) {
+            running?.end()
             context.stopService(Intent(context,StayConnected::class.java))
         }
     }
@@ -39,39 +98,83 @@ class StayConnected : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val client by lazy { LinkClient(this) }
     private val alerts by lazy { HubAlerts(this) }
+    private val manager by lazy { getSystemService(NotificationManager::class.java) }
     private var job: Job? = null
-    private var ending: String? = null
 
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP || intent?.getStringExtra("id") == null) {
-            stopSelf()
+            end()
             return START_NOT_STICKY
         }
         val id = intent.getStringExtra("id")!!
         val enhanced = intent.getBooleanExtra("enhanced",false)
-        job?.cancel()
-        alerts.clear()
-        ending = null
         startForeground(HubAlerts.SESSION, alerts.session("Ryoku Hub","Connecting…"),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        running = this
+        connect(id,enhanced)
+        return START_NOT_STICKY
+    }
+
+    private fun end(message: String? = null, rejected: String? = null) {
+        if (running === this) {
+            running = null
+            job?.cancel()
+            session.value = Session(rejected = rejected, message = message)
+        }
+        stopSelf()
+    }
+
+    private fun connect(id: String, enhanced: Boolean) {
+        if (!manager.areNotificationsEnabled()) return end("Allow Hub notifications to stay connected.")
+        job?.cancel()
+        alerts.clear()
         session.value = Session(id, if (enhanced) AutoCopy.Starting else AutoCopy.Off)
-        job = scope.launch {
+        job = scope.launch(Dispatchers.Main) {
             try {
-                val peer = client.peers().firstOrNull { it.id == id } ?: throw LinkException("Pair this computer again.")
-                watch(peer,enhanced)
+                manager.notify(HubAlerts.SESSION, alerts.session("Ryoku Hub","Connecting…"))
+                coroutineScope {
+                    launch {
+                        while (isActive) {
+                            if (!manager.areNotificationsEnabled()) throw LinkException("Allow notifications to stay connected.")
+                            delay(5_000)
+                        }
+                    }
+                    launch {
+                        pairings.collectLatest {
+                            while (isActive) {
+                                val saved = try { client.peers() } catch (_: LinkException) {
+                                    delay(5_000)
+                                    continue
+                                }
+                                val targets = presenceTargets(saved.map { it.id },null,id,false,true)
+                                keepPresent(saved,targets) { client.status(it) }
+                                break
+                            }
+                        }
+                    }
+                    val peer = client.peers().firstOrNull { it.id == id }
+                    try {
+                        if (peer == null) throw LinkException(PAIR_AGAIN,401)
+                        watch(peer,enhanced)
+                    } catch (e: LinkException) {
+                        if (e.code != 401 || client.peers().none { it.id != id }) throw e
+                        ensureActive()
+                        alerts.clear()
+                        session.value = Session(id,rejected = id,message = PAIR_AGAIN)
+                        manager.notify(HubAlerts.SESSION, alerts.session(peer?.name ?: "Ryoku Hub",PAIR_AGAIN))
+                        awaitCancellation()
+                    }
+                }
             } catch (e: LinkException) {
                 ensureActive()
-                ending = e.message
-                stopSelf(startId)
+                if (e.code == 401) end(PAIR_AGAIN,rejected = id) else end(e.message)
             } catch (_: SecurityException) {
                 ensureActive()
-                ending = "Allow Hub notifications to stay connected."
-                stopSelf(startId)
+                end("Allow Hub notifications to stay connected.")
             }
         }
-        return START_NOT_STICKY
     }
 
     private fun unlocked(): Boolean {
@@ -86,11 +189,10 @@ class StayConnected : Service() {
         var permission = false
         var previousDetail = ""
         var sender: Job? = null
-        val manager = getSystemService(NotificationManager::class.java)
         fun publish(state: Session) {
             session.value = state
             val detail = when {
-                state.offline -> "Waiting for your desktop"
+                state.detail != null -> state.detail
                 state.auto == AutoCopy.Active && permission -> "Files, camera and clipboard"
                 state.auto == AutoCopy.Active -> "Clipboard paused"
                 else -> "Listening for files, photos and Ryoni requests"
@@ -151,15 +253,18 @@ class StayConnected : Service() {
             var backoff = 1500L
             while (isActive) {
                 if (!manager.areNotificationsEnabled()) throw LinkException("Allow notifications to stay connected.")
+                var polling = true
                 try {
                     val listen = session.value.auto == AutoCopy.Active && unlocked()
                     val events = client.events(peer,revision,listen)
+                    polling = false
+                    ensureActive()
                     revision = events.revision
                     backoff = 1500L
                     alerts.update(peer,events)
                     permission = events.clipboard && listen && unlocked()
                     if (!canCopy()) pause()
-                    publish(session.value.copy(offline = false))
+                    publish(session.value.copy(detail = null))
                     if (canCopy()) {
                         val ticket = relay.changed(events.clipRevision)
                         if (ticket != null) mutex.withLock {
@@ -177,17 +282,13 @@ class StayConnected : Service() {
                     }
                     delay(100)
                 } catch (e: LinkException) {
+                    ensureActive()
                     pause()
-                    when (e.code) {
-                        401 -> throw e
-                        404 -> throw LinkException("Update Ryoku on your computer to stay connected.")
-                    }
-                    revision = ""
-                    alerts.clear()
-                    publish(session.value.copy(offline = true))
-                    delay(backoff)
-                    backoff = (backoff * 2).coerceAtMost(30_000L)
-                    try { client.status(peer) } catch (_: LinkException) { }
+                    backoff = retryEventPoll(e,backoff,polling,{ detail ->
+                        revision = ""
+                        alerts.clear()
+                        publish(session.value.copy(detail = detail))
+                    })
                 }
             }
         } finally {
@@ -200,7 +301,10 @@ class StayConnected : Service() {
     override fun onDestroy() {
         scope.cancel()
         alerts.clear()
-        session.value = Session(message = ending)
+        if (running === this) {
+            running = null
+            session.value = Session()
+        }
         super.onDestroy()
     }
 }

@@ -1,5 +1,9 @@
 package dev.ryoku.hub.link
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import java.io.IOException
+
 internal fun networkKind(host: String): String? {
     val octets = host.split('.')
     if (octets.size != 4) return null
@@ -20,4 +24,25 @@ internal fun verifiedRoutes(active: String, advertised: List<String>): List<Stri
     require(networkKind(active) != null)
     return (listOf(active) + advertised.filter { networkKind(it) in listOf("lan","tailscale") })
         .distinct().take(6)
+}
+
+internal suspend fun <T> readSavedRoutes(hosts: List<String>, read: suspend (String) -> T): Pair<String, T> {
+    var last: IOException? = null
+    val context = currentCoroutineContext()
+    for (host in hosts) {
+        context.ensureActive()
+        try {
+            val result = read(host)
+            context.ensureActive()
+            return host to result
+        } catch (error: IOException) {
+            context.ensureActive()
+            // The desktop answered and refused. Another address would say the same.
+            if (error is LinkException) throw error
+            // A failed certificate check means another device now holds this address.
+            // Every address is checked against the same pin, so trying the next is safe.
+            last = error
+        }
+    }
+    throw last ?: LinkException("No matching address. Scan a new code in Super + K → Phone.")
 }
