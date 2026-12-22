@@ -27,6 +27,14 @@ class PlayerTest {
 
     private val songs = listOf("A","B","A","C","D").map { RyoTrack(it, "content://music/$it", it) }
 
+    @Test fun radioOnlyLabelsFutureSuggestions() {
+        val player = RyoPlayback(songs.take(4), radioCount = 2)
+        assertEquals(2, player.radioStart)
+        assertEquals(3, player.copy(index = 2).radioStart)
+        assertEquals(4, player.copy(radioCount = 0).radioStart)
+        assertEquals(0, RyoPlayback().radioStart)
+    }
+
     @Test fun playNextMovesTheSelectedOccurrenceAcrossTheCurrentSong() {
         val player = RyoPlayback(songs, index = 2, shuffle = true)
         assertEquals(2, player.playNextSlot(0))

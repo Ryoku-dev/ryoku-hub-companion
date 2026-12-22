@@ -14,6 +14,7 @@ import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import dev.ryoku.hub.ryotunes.youtube.SongDataSource
 import dev.ryoku.hub.ryotunes.youtube.SongUnavailable
+import dev.ryoku.hub.ryotunes.youtube.YouTubeMusic
 import dev.ryoku.hub.ryotunes.youtube.videoSource
 import androidx.media3.exoplayer.source.MediaSource
 import dev.ryoku.hub.ui.youtubeId
@@ -42,6 +43,7 @@ import dev.ryoku.hub.ui.RyoControls
 import dev.ryoku.hub.ui.RyoPlayback
 import dev.ryoku.hub.ui.RyoRepeat
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.ui.YouTubeSection
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -67,6 +69,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     private var queue = PlayQueue()
     private var clock: Job? = null
     private var sleepTimer: Job? = null
+    private var recommendations: Job? = null
     private var countPlay = false
     val restored = scope.launch(start = CoroutineStart.LAZY) {
         val (list, snapshot) = store.restore()
@@ -242,8 +245,35 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         return false
     }
 
+    private fun cancelRadio() {
+        recommendations?.cancel()
+        recommendations = null
+    }
+
+    private fun requestRadio(player: ExoPlayer) {
+        val seed = queue.radioSeed(state.value.repeat) ?: return
+        recommendations = scope.launch {
+            val songs = try {
+                YouTubeMusic().load(YouTubeSection.Radio, seed).songs
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@launch
+            }
+            ensureActive()
+            if (engine !== player || player.currentMediaItemIndex != 0 ||
+                player.repeatMode != Player.REPEAT_MODE_OFF || player.playbackState == Player.STATE_ENDED) return@launch
+            val updated = queue.withRadio(seed, songs)
+            if (updated === queue) return@launch
+            queue = updated
+            player.addMediaSources(updated.tracks.takeLast(updated.radioCount).map { it.source() })
+            publish(player)
+        }
+    }
+
     suspend fun acceptDesktop(track: RyoTrack, position: Long, pauseDesktop: suspend () -> Long) {
         if (!track.playable()) throw LinkException("Choose another song on your desktop.")
+        cancelRadio()
         val player = player(restore = false)
         val requested = PlayQueue(listOf(track))
         val ready = CompletableDeferred<Boolean>()
@@ -273,16 +303,18 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
 
     override fun play(tracks: List<RyoTrack>, index: Int, shuffle: Boolean) {
         if (!validate(tracks) || index !in tracks.indices) return
+        cancelRadio()
         val player = player(restore = false)
-        if (!shuffle && queue.order == null && player.mediaItemCount == tracks.size && queue.tracks == tracks) {
+        if (!shuffle && queue.order == null && queue.radioCount == 0 &&
+            player.mediaItemCount == tracks.size && queue.tracks == tracks) {
             player.seekToDefaultPosition(index)
-            start(player)
-            return
+        } else {
+            val list = PlayQueue(tracks.toList())
+            queue = if (shuffle) list.shuffled() else list
+            load(player, if (shuffle) 0 else index, 0)
         }
-        val list = PlayQueue(tracks.toList())
-        queue = if (shuffle) list.shuffled() else list
-        load(player, if (shuffle) 0 else index, 0)
         start(player)
+        requestRadio(player)
     }
 
     override fun toggle() {
@@ -326,7 +358,11 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     override fun enqueue(tracks: List<RyoTrack>, next: Boolean) {
         if (!validate(tracks)) return
         val player = player()
-        val at = if (next && queue.tracks.isNotEmpty()) state.value.index + 1 else queue.visible.size
+        for (index in queue.radioMatches(tracks)) {
+            queue = queue.remove(index)
+            player.removeMediaItem(index)
+        }
+        val at = if (next && queue.tracks.isNotEmpty()) state.value.index + 1 else queue.radioStart
         val source = if (queue.order == null) at else queue.tracks.size
         queue = queue.add(at, tracks)
         player.addMediaSources(source, tracks.map { it.source() })
@@ -335,6 +371,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
 
     override fun remove(index: Int) {
         if (index !in queue.visible.indices) return
+        if (index == 0) cancelRadio()
         if (queue.tracks.size == 1) {
             stop()
             queue = PlayQueue()
@@ -349,16 +386,26 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         applyOrder(player)
     }
 
-    override fun move(from: Int, to: Int) {
-        if (from !in queue.visible.indices || to !in queue.visible.indices || from == to) return
+    override fun move(from: Int, to: Int) = move(from, to, promote = false)
+
+    override fun promote(index: Int) {
+        if (index in queue.radioStart until queue.visible.size && index > state.value.index)
+            move(index, queue.radioStart, promote = true)
+    }
+
+    private fun move(from: Int, to: Int, promote: Boolean) {
+        val updated = queue.move(from, to, promote)
+        if (updated === queue) return
+        if (from == 0 || to == 0) cancelRadio()
         val player = player()
-        queue = queue.move(from, to)
-        if (queue.order == null) player.moveMediaItem(from, to)
+        queue = updated
+        if (queue.order == null && from != to) player.moveMediaItem(from, to)
         applyOrder(player)
     }
 
     override fun shuffle() {
         if (queue.tracks.isEmpty()) return
+        cancelRadio()
         val player = player()
         queue = if (queue.order == null) queue.shuffled(player.currentMediaItemIndex) else PlayQueue(queue.tracks)
         applyOrder(player)
@@ -407,10 +454,19 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         countPlay = mediaItem != null
         val player = engine ?: return
+        if (player.currentMediaItemIndex != 0) cancelRadio()
         val live = queue.tracks.getOrNull(player.currentMediaItemIndex)?.radio == true
         if (live && state.value.sleepMinutes == -1) sleep(0)
         player.setPlaybackSpeed(if (live) 1f else state.value.speed)
         clearError()
+    }
+
+    override fun onRepeatModeChanged(repeatMode: Int) {
+        if (repeatMode != Player.REPEAT_MODE_OFF) cancelRadio()
+    }
+
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_ENDED) cancelRadio()
     }
 
     override fun onPlayerError(error: PlaybackException) {
@@ -419,6 +475,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
             video.failed.complete(Unit)
             return
         }
+        cancelRadio()
         val unavailable = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<SongUnavailable>().firstOrNull()
         val message = if (unavailable?.requiresConfirmation == true) "YouTube needs confirmation to play this track."
         else if (unavailable != null) "This track is unavailable here."
@@ -463,6 +520,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     private fun publish(player: Player) {
         if (player.mediaItemCount != queue.tracks.size) return
         val index = queue.index(player.currentMediaItemIndex)
+        queue = queue.advance(index)
         val track = queue.visible.getOrNull(index)
         val duration = if (track?.radio == true) 0 else player.duration.takeIf { it > 0 } ?: track?.durationMs ?: 0
         state.update { it.copy(
@@ -474,7 +532,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
                 Player.REPEAT_MODE_ONE -> RyoRepeat.One
                 else -> RyoRepeat.Off
             },
-            shuffle = queue.order != null
+            shuffle = queue.order != null, radioCount = queue.radioCount
         ) }
         store.save(queue, state.value)
     }
@@ -482,12 +540,18 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     override fun clearError() = state.update { it.copy(error = null) }
 
     override fun stop() {
+        cancelRadio()
         sleep(0)
         clock?.cancel()
         engine?.let {
             it.removeListener(this)
             it.pause()
             it.stop()
+            if (queue.radioCount != 0) {
+                val at = queue.radioStart
+                queue = PlayQueue(queue.tracks.take(at))
+                it.removeMediaItems(at, it.mediaItemCount)
+            }
             publish(it)
             it.release()
         }

@@ -115,6 +115,8 @@ internal fun RyoQueue(player: RyoPlayback, actions: RyoActions) {
     var height by remember { mutableIntStateOf(0) }
     FollowingList(state, player.index) { follow ->
         itemsIndexed(queue) { index, track ->
+            if (index == player.radioStart) Text("Radio", Modifier.padding(8.dp).semantics { heading() },
+                style = type.titleMedium)
             val dragging = index == from
             val current = index == player.index
             val shift by animateFloatAsState(when {
@@ -187,15 +189,19 @@ private fun QueueMenu(player: RyoPlayback, index: Int, track: RyoTrack, actions:
         IconButton({ open = true }) { Icon(icons.MoreVert, "Queue options for ${track.title}") }
         DropdownMenu(open, { open = false }, shape = form.panel) {
             val next = player.playNextSlot(index)
-            if (next != null) DropdownMenuItem({ Text("Play next") }, {
-                actions.move(index, next)
+            if (index >= player.radioStart) DropdownMenuItem({ Text("Add to queue") }, {
+                open = false
+                actions.promote(index)
+            }, leadingIcon = { Icon(icons.Add, null) })
+            if (index != player.index && next != null) DropdownMenuItem({ Text("Play next") }, {
+                if (next == player.radioStart) actions.promote(index) else actions.move(index, next)
                 open = false
             }, leadingIcon = { Icon(icons.QueuePlayNext, null) })
             if (index > 0) DropdownMenuItem({ Text("Move up") }, {
                 actions.move(index, index - 1)
                 open = false
             }, leadingIcon = { Icon(icons.ArrowUpward, null) })
-            if (index < player.queue.lastIndex) DropdownMenuItem({ Text("Move down") }, {
+            if (index < player.queue.lastIndex && index + 1 != player.radioStart) DropdownMenuItem({ Text("Move down") }, {
                 actions.move(index, index + 1)
                 open = false
             }, leadingIcon = { Icon(icons.ArrowDownward, null) })

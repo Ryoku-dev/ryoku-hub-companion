@@ -88,6 +88,7 @@ internal class RyoPlayer(
     override fun enqueue(tracks: List<RyoTrack>, next: Boolean) = send { enqueue(tracks, next) }
     override fun remove(index: Int) = send { remove(index) }
     override fun move(from: Int, to: Int) = send { move(from, to) }
+    override fun promote(index: Int) = send { promote(index) }
     override fun shuffle() = send { shuffle() }
     override fun repeat() = send { repeat() }
     override fun speed(value: Float) = send { speed(value) }
