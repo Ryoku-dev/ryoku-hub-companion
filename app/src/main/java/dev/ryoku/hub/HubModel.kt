@@ -113,8 +113,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         pointer.update(peer,foreground && d?.input == true &&
             (state.page == Page.Trackpad || (state.page == Page.Viewer && d.screen)))
         if (d == null) updater.update(null,null)
-        library.update(peer,foreground && state.page == Page.DesktopMusic && state.desktop != null,
-            state.desktop?.music == true)
+        val desktopPage = state.page == Page.DesktopMusic ||
+            (state.page == Page.RyoTunes && state.desktopControl)
+        library.update(peer,foreground && desktopPage && state.desktop != null,
+            state.desktop?.music == true,locked = state.desktop?.locked == true)
         val p = peer
         val current = if (p != null && d != null && d.music && d.track.isNotEmpty())
             Triple(p.id,d.track,d.artist) else null
@@ -209,7 +211,14 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (page == Page.Network && state.page != Page.Network) networkOrigin = state.page
         if (page == Page.RyoTunes && state.selected == null) prefs.edit().putBoolean("listen",true).apply()
         if (page == Page.Home) prefs.edit().putBoolean("started",true).apply()
-        state = state.copy(page = page,onboarding = state.onboarding && (page < Page.Home || page == Page.Network), notice = null)
+        state = state.copy(page = page,desktopControl = false,
+            onboarding = state.onboarding && (page < Page.Home || page == Page.Network), notice = null)
+        updateSections()
+    }
+
+    override fun controlDesktop() {
+        open(Page.RyoTunes)
+        state = state.copy(desktopControl = true)
         updateSections()
     }
 
@@ -217,6 +226,12 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (state.pairing) return
         if (state.page == Page.Pair && pairOrigin == Page.RyoTunes && !externalShare && state.share != null)
             dismissShare()
+        if (state.page == Page.RyoTunes && state.desktopControl) {
+            if (state.music.playlist != null) return music(MusicEvent.Back)
+            state = state.copy(desktopControl = false)
+            updateSections()
+            return
+        }
         if (state.page == Page.DesktopMusic && state.music.playlist != null) return music(MusicEvent.Back)
         if (state.page == deskTool) return open(Page.Desk)
         open(when (state.page) {

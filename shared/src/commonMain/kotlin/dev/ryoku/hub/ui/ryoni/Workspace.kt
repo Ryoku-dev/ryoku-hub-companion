@@ -85,7 +85,7 @@ fun Workspace(
             Destination(WorkTab.Tasks,"Tasks",icons.Checklist),
             Destination(WorkTab.Review,"Review",icons.PendingActions,reviewCount),
             Destination(WorkTab.Issues,"GitHub",icons.Code)
-        ),choose)
+        ),open = choose)
     }
 }
 

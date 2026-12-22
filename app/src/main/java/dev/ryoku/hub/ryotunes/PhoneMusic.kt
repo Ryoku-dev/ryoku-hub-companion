@@ -86,6 +86,7 @@ internal class PhoneMusic(
     override fun shareList(name: String, tracks: List<RyoTrack>) = launch { activity.shareMusicList(name,tracks) }
     override fun sendToDesktop(track: RyoTrack) {
         sheets.reset()
+        if (hub.state.desktop?.locked == true) { sheets.message = "Unlock the computer for handoff."; return }
         if (track.canContinue) desktopLibrary.resume(track)
         else if (!track.online) hub.offer(listOf(Uri.parse(track.uri)),null,external = false,song = track)
     }

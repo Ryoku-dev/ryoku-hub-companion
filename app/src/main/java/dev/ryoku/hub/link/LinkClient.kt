@@ -98,6 +98,7 @@ class LinkClient(context: Context) {
                 (0 until routes.length()).any { networkKind(routes.getJSONObject(it).optString("host")) == "tailscale" }
             } == true,
             controls = data.optBoolean("controls"),
+            locked = data.optBoolean("locked"),
             volume = data.optInt("volume").coerceIn(0, 100),
             muted = data.optBoolean("muted"),
             battery = data.optInt("battery", -1).coerceIn(-1, 100),

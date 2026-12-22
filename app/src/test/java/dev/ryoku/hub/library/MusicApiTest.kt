@@ -56,4 +56,11 @@ class MusicApiTest {
         val bands = JSONObject("""{"levels":[-1,0.25,null,2,"NaN"]}""").bands()
         assertArrayEquals(floatArrayOf(0f, .25f, 0f, 1f, 0f), bands, .0001f)
     }
+
+    @org.junit.Test fun optionalVolume() {
+        val j = org.json.JSONObject().put("title", "Water")
+        org.junit.Assert.assertNull(j.nowPlaying()!!.volume)
+        for (v in listOf(0,35,100)) org.junit.Assert.assertEquals(v,j.put("volume",v).nowPlaying()!!.volume)
+        for (v in listOf(-1,101,2.5,"40")) org.junit.Assert.assertNull(j.put("volume",v).nowPlaying()!!.volume)
+    }
 }

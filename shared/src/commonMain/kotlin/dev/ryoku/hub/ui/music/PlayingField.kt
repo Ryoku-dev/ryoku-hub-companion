@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 
 @Composable
-internal fun PlayingField(m: MusicState, now: NowPlaying, controls: Boolean, a: Actions) {
+internal fun PlayingField(m: MusicState, now: NowPlaying, controls: Boolean, a: Actions, locked: Boolean) {
     val image = albumArt(m.media, now.art)
     val shape = when (form.style) {
         Design.Material -> form.shape(form.dialog)
@@ -42,9 +42,22 @@ internal fun PlayingField(m: MusicState, now: NowPlaying, controls: Boolean, a: 
                 colors.primary.copy(.12f), colors.surface.copy(.65f), colors.surface.copy(.35f)))))
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 TrackIdentity(now, image)
-                Spectrum(m.media, now.playing)
-                if (now.durationMs > 0L) key(now.title, now.artist) { SeekBar(now, m.pending, controls, a) }
+                if (!locked) Spectrum(m.media, now.playing)
+                if (now.durationMs > 0L) key(now.id) { SeekBar(now, m.pending, controls, a) }
                 if (controls) Transport(now.playing, m.pending == null, a)
+                if (controls) now.volume?.let { level ->
+                    key(now.id) {
+                        var drag by remember { mutableStateOf<Float?>(null) }
+                        val shown = drag ?: (m.pending as? MusicEvent.Volume)?.percent?.toFloat() ?: level.toFloat()
+                        Text("Computer volume ${shown.toInt()}%")
+                        Slider(value = shown, onValueChange = { drag = it }, valueRange = 0f..100f,
+                            modifier = Modifier.semantics { contentDescription = "Computer volume" },
+                            enabled = m.pending == null, onValueChangeFinished = {
+                                drag?.toInt()?.takeIf { it != level }?.let { a.music(MusicEvent.Volume(it)) }
+                                drag = null
+                            })
+                    }
+                }
             }
         }
     }

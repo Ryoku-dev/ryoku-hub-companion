@@ -35,7 +35,8 @@ internal fun JSONObject.nowPlaying(): NowPlaying? {
     val title = optString("title").takeIf { it.isNotBlank() } ?: return null
     val duration = optLong("durationMs").coerceAtLeast(0)
     return NowPlaying(optString("id"), title, optString("artist"), coverId(), optBoolean("playing"),
-        optLong("positionMs").coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE), duration)
+        optLong("positionMs").coerceIn(0, duration.takeIf { it > 0 } ?: Long.MAX_VALUE), duration,
+        volume = (opt("volume") as? Number)?.toDouble()?.takeIf { it in 0.0..100.0 && it % 1.0 == 0.0 }?.toInt())
 }
 
 internal fun JSONObject.bands(): FloatArray {
@@ -56,6 +57,11 @@ internal suspend fun Bridge.playback(event: MusicEvent) {
         MusicEvent.Previous -> "previous"
         MusicEvent.Next -> "next"
         MusicEvent.Toggle -> "playPause"
+        is MusicEvent.Volume -> {
+            require(event.percent in 0..100)
+            body.put("value",event.percent)
+            "volume"
+        }
         is MusicEvent.Seek -> {
             body.put("value", event.positionMs.coerceAtLeast(0))
             "seek"

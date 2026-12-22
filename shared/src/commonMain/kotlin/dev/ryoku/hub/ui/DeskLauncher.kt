@@ -54,7 +54,7 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
     var compose by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf<DeskItem?>(null) }
     var preview by remember { mutableStateOf<DeskPack?>(null) }
-    val controls = s.desktop?.controls == true
+    val controls = s.desktop?.let { it.controls && !it.locked } == true
     val index = remember(apps,local) { (apps + local + deskTools).associateBy { it.key } }
     val pinned = remember(index,pack) { pack.pins.mapNotNull { index[it] } }
 
