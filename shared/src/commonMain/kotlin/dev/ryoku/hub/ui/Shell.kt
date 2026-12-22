@@ -50,7 +50,9 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 Page.Home -> Home(s,a)
                                 Page.Files -> Files(s,a)
                                 Page.RyoTunes -> if (s.page == page) saved.SaveableStateProvider("ryotunes") {
-                                    RyoBrowser(a.tunes,a::open,s.desktop?.inbox?.count { it.tune != null } ?: 0,
+                                    if (s.desktopControl) Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+                                        DesktopMusic(s,a)
+                                    } else RyoBrowser(a.tunes,a::open,s.desktop?.inbox?.count { it.tune != null } ?: 0,
                                         if (s.playback == null) null else ({ PhonePlayer(s.playback,a) }))
                                 }
                                 Page.DesktopMusic -> DesktopMusic(s,a)
@@ -80,7 +82,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                             Destination(Page.DesktopMusic,"Music",icons.GraphicEq),
                             Destination(Page.Remote,"Control",icons.Tune),
                             Destination(Page.Kit,"Kit",icons.Widgets)
-                        ),a::open)
+                        ),open = a::open)
                     }
                 }
                 RyoOverlays(s,a)
@@ -115,7 +117,7 @@ internal data class Destination<T>(val id: T, val label: String, val icon: Image
 // One floating bar for Hub, Ryoni and RyoTunes. The chosen tab grows into a labelled pill,
 // the rest stay icons, so six tabs fit a phone. It sits on the page colour: no slab, no seam.
 @Composable
-internal fun <T> BottomNavigation(current: T, items: List<Destination<T>>, open: (T) -> Unit) {
+internal fun <T> BottomNavigation(current: T, items: List<Destination<T>>, compact: Boolean = false, open: (T) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val look = form.style
     val material = look == Design.Material
@@ -135,7 +137,7 @@ internal fun <T> BottomNavigation(current: T, items: List<Destination<T>>, open:
             for (item in items) {
                 val active = item.id == current
                 // ponytail: Material springs, the other three ease on their own curve
-                val grow by animateFloatAsState(if (active) 1f else 0f,
+                val grow by animateFloatAsState(if (active && !compact) 1f else 0f,
                     if (material) spring(.8f, 380f) else tween(form.duration, easing = form.curve))
                 val fill by animateColorAsState(if (active) colors.primaryContainer else Color.Transparent, tween(form.press))
                 val tint by animateColorAsState(if (active) colors.onPrimaryContainer else colors.onSurfaceVariant, tween(form.press))

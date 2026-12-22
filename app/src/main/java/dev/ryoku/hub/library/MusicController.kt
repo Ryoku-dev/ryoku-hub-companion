@@ -21,14 +21,17 @@ internal class MusicController(
     private var library: Job? = null
     private var control: Job? = null
 
-    fun update(peer: Peer?, active: Boolean, enabled: Boolean) {
+    private var limited = false
+
+    fun update(peer: Peer?, active: Boolean, enabled: Boolean, locked: Boolean) {
         val listen = peer != null && active && enabled
-        if (owner == peer && listen == (state.media != null) && (enabled || state.playlist == null)) return
+        if (limited == locked && owner == peer && listen == (state.media != null) && (enabled || state.playlist == null)) return
         player?.cancel()
         library?.cancel()
         control?.cancel()
         (state.media as? DesktopMedia)?.close()
-        val previous = if (peer == owner && enabled) state else MusicState()
+        val previous = if (peer == owner && enabled && limited == locked) state else MusicState()
+        limited = locked
         owner = peer
         state = MusicState(shelf = previous.shelf, playlist = previous.playlist)
         if (!listen) return
@@ -41,7 +44,7 @@ internal class MusicController(
         val peer = owner ?: return
         if (state.media == null) return
         when (event) {
-            is MusicEvent.Browse -> load(peer, event.shelf, null)
+            is MusicEvent.Browse -> if (!limited || event.shelf != Shelf.Downloads) load(peer, event.shelf, null)
             is MusicEvent.Choose -> if (event.item.playlist) load(peer, Shelf.Playlists, event.item)
                 else send(peer, event)
             MusicEvent.Back -> load(peer, Shelf.Playlists, null)
@@ -68,8 +71,12 @@ internal class MusicController(
                     val response = json(musicPath(shelf, playlist?.id, retained.size))
                     response.library() to response.optBoolean("more")
                 }
+                ensureActive()
+                if (owner != peer) return@launch
                 state = state.copy(items = retained + items, loading = false, more = more && items.isNotEmpty())
             } catch (error: LinkException) {
+                ensureActive()
+                if (owner != peer) return@launch
                 state = state.copy(loading = false, error = error.message, more = append && error.code != 409)
             }
         }
@@ -81,11 +88,15 @@ internal class MusicController(
             while (isActive) {
                 try {
                     val current = client.onDesktop(peer) { json("music/now").nowPlaying() }
+                    ensureActive()
+                    if (owner != peer) return@launch
                     val recovered = state.playerError != null && state.error != null && state.items.isEmpty()
                     if (current != state.now || state.playerError != null)
                         state = state.copy(now = current, playerError = null)
                     if (recovered) load(peer)
                 } catch (error: LinkException) {
+                    ensureActive()
+                    if (owner != peer) return@launch
                     if (error.message != state.playerError) state = state.copy(now = null, playerError = error.message)
                 }
                 delay(if (state.now?.playing == true) 1000L else 2500L)
@@ -99,10 +110,18 @@ internal class MusicController(
         control = scope.launch {
             try {
                 client.onDesktop(peer) { playback(event) }
-                val updated = if (event is MusicEvent.Seek) state.now?.copy(positionMs = event.positionMs) else state.now
+                ensureActive()
+                if (owner != peer) return@launch
+                val updated = when (event) {
+                    is MusicEvent.Seek -> state.now?.copy(positionMs = event.positionMs)
+                    is MusicEvent.Volume -> state.now?.copy(volume = event.percent)
+                    else -> state.now
+                }
                 state = state.copy(pending = null, now = updated)
                 watch(peer)
             } catch (error: LinkException) {
+                ensureActive()
+                if (owner != peer) return@launch
                 state = state.copy(pending = null, controlError = error.message)
             }
         }

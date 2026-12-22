@@ -46,7 +46,10 @@ internal fun PlaybackDevices(s: HubState,hub: Actions) {
                         })
                 }
                 Item(icons.Computer,"Control desktop music",
-                    d.track.ifBlank { "Open Hub → Music" },{ open(Page.DesktopMusic) })
+                    d.track.ifBlank { "Open desktop music controls" },{
+                        a.sheets.reset()
+                        hub.controlDesktop()
+                    })
                 song?.let { track ->
                     if (track.canContinue) Item(icons.Computer,"Continue on desktop",
                         track.title,{ a.sendToDesktop(track) })

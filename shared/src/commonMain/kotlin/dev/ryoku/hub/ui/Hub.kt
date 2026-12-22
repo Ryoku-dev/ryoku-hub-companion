@@ -31,7 +31,7 @@ data class Desktop(
     val updates: Boolean = false, val tailscale: Boolean = false,
     val screen: Boolean = false, val directTouch: Boolean = false, val binder: Boolean = false,
     val mirror: Boolean = false, val ryoni: Boolean = false, val reviews: Boolean = false,
-    val sharing: ScreenPhase = ScreenPhase.Idle
+    val sharing: ScreenPhase = ScreenPhase.Idle, val locked: Boolean = false
 )
 
 data class PhoneOptions(val clipboard: Boolean = true, val alerts: Boolean = true)
@@ -62,6 +62,7 @@ data class HubState(
     val sharp: Boolean = false,
     val switching: Boolean = false,
     val music: MusicState = MusicState(),
+    val desktopControl: Boolean = false,
     val playback: LocalPlayback? = null,
     val pairing: Boolean = false,
     val phoneOptions: PhoneOptions = PhoneOptions(),
@@ -110,6 +111,7 @@ interface Actions : HubActions {
 interface HubActions {
     fun quality(sharp: Boolean)
     fun open(page: Page)
+    fun controlDesktop()
     fun back()
     fun phoneOptions(options: PhoneOptions)
     fun pair(uri: String)

@@ -61,7 +61,7 @@ internal fun Player(d: Desktop, cover: ImageBitmap?, a: Actions, full: Boolean =
         Column(Modifier.padding(10.dp),horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).clip(form.panel).clickable(onClickLabel = "Open RyoTunes") {
-                    a.open(Page.DesktopMusic)
+                    a.controlDesktop()
                 },verticalAlignment = Alignment.CenterVertically) {
                     Album(Modifier.size(64.dp),cover)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -90,7 +90,7 @@ internal fun Remote(s: HubState, a: Actions) {
         }
         RemoteTools(d,a)
         if (d == null) ConnectionHint(s,a)
-        else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "Unlock the computer and enable controls in Super + K → Phone.") }
+        else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "On the computer, open Super + K → Phone. Enable Desktop controls and, if needed, Allow controls while locked for this phone.") }
         else {
             if (d.wallpaper != null) Box(Modifier.fillMaxWidth().aspectRatio(1.89f).clip(form.panel)) {
                 Image(d.wallpaper,"Desktop wallpaper",Modifier.matchParentSize(),contentScale = ContentScale.Crop)
@@ -107,6 +107,7 @@ internal fun Remote(s: HubState, a: Actions) {
                     }
                 }
             }
+            if (d.locked) Text("Computer locked · Limited controls")
             Section("Sound")
             Volume(d,a)
             if (d.hasPlayer) Player(d,s.cover,a,full = true)
@@ -117,9 +118,9 @@ internal fun Remote(s: HubState, a: Actions) {
             Section("Computer")
             Panel {
                 if (d.wallpaper == null) Item(icons.Wallpaper,"Next wallpaper",action = { a.control("nextWallpaper") })
-                Item(icons.Lock,"Lock computer",action = { locking = true })
+                if (!d.locked) Item(icons.Lock,"Lock computer",action = { locking = true })
             }
-            if (locking) Confirm("Lock ${d.name}?", "Sharing pauses until you unlock it on the computer.", "Lock",
+            if (locking && !d.locked) Confirm("Lock ${d.name}?", "Only controls allowed while locked will stay available.", "Lock",
                 { locking = false }) { a.control("lock") }
         }
     }

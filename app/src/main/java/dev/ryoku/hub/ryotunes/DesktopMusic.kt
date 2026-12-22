@@ -99,6 +99,7 @@ internal class DesktopMusic(
     fun resume(track: RyoTrack) {
         val peer = hub.peer ?: run { connect(); return }
         val desktop = hub.state.desktop ?: run { connect(); return }
+        if (desktop.locked) { sheets.message = "Unlock the computer for handoff."; return }
         if (!desktop.music || !desktop.controls) {
             sheets.message = "Enable Music and Controls in Super + K → Phone."
             return

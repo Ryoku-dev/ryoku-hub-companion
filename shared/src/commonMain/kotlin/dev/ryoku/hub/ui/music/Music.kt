@@ -3,6 +3,7 @@ package dev.ryoku.hub.ui
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
@@ -19,84 +20,91 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun DesktopMusic(s: HubState, a: Actions) {
     val d = s.desktop
     val m = s.music
     val list = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val available = d?.music == true
+    val current = m.items.indexOfNow(m.now)
+    var follow by remember { mutableStateOf(true) }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) follow = false }
+    LaunchedEffect(m.now?.id, m.shelf, m.playlist?.id) { follow = true }
+    LaunchedEffect(follow, current, m.now?.id, m.more, m.loading, m.error, m.items.size) {
+        if (m.shouldLoadMoreForFollow(follow, current)) a.music(MusicEvent.More)
+        else if (follow && current >= 0) list.animateScrollToItem(current)
+    }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 28.dp)) {
-            item("masthead") {
-                Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Home,a::open) }
-                    if (available) Glyph(icons.Refresh, "Refresh library") { a.music(MusicEvent.Refresh) }
-                }
-                if (d != null) Row(Modifier.padding(vertical = 14.dp),verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icons.Computer,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
-                    Text("Plays on ${d.name}", Modifier.padding(start = 8.dp),style = type.titleMedium,
-                        maxLines = 1,overflow = TextOverflow.Ellipsis)
-                }
+        Column(Modifier.fillMaxSize().padding(20.dp, 8.dp, 20.dp, 0.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back to RyoTunes") { a.back() }
+                Box(Modifier.weight(1f).padding(start = 8.dp)) { WorkspaceSwitch(Page.RyoTunes,a::open,compact = true) }
+                if (available) Glyph(icons.Refresh, "Refresh library") { a.music(MusicEvent.Refresh) }
+            }
+            if (d != null) Row(Modifier.padding(vertical = 14.dp),verticalAlignment = Alignment.CenterVertically) {
+                Icon(icons.Computer,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
+                Text("Plays on ${d.name}", Modifier.padding(start = 8.dp),style = type.titleMedium,
+                    maxLines = 1,overflow = TextOverflow.Ellipsis)
             }
             if (d == null || !available) {
-                item("connect") { MusicAccess(s, a) }
-                return@LazyColumn
-            }
-            item("player") {
+                MusicAccess(s, a)
+            } else {
                 val failure = m.playerError
                 when {
                     m.now != null -> {
                         val album = m.now.art.ifEmpty { m.items.firstOrNull(m.now::matches)?.art.orEmpty() }
-                        PlayingField(m, m.now.copy(art = album), d.controls, a)
+                        key(s.selected?.id) { PlayingField(m, m.now.copy(art = album), d.controls, a, d.locked) }
                     }
                     failure != null -> OfflinePlayer(d, failure, a)
                     else -> IdlePlayer(d, m.loading)
                 }
                 if (!d.controls) Text("To control playback, turn on Desktop controls in Super + K → Phone.",
                     Modifier.padding(top = 10.dp), color = colors.onSurfaceVariant, style = type.bodyMedium)
-            }
-            if (m.playerError != null && m.error != null && m.items.isEmpty()) return@LazyColumn
-            stickyHeader("shelf") {
-                Box(Modifier.fillParentMaxWidth().background(colors.background).padding(vertical = 12.dp)) {
-                    if (m.playlist == null) {
-                        Sections(Shelf.entries.map { it.name }, m.shelf.ordinal) { index ->
-                            a.music(MusicEvent.Browse(Shelf.entries[index]))
-                        }
-                    } else Row(verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back to playlists") { a.music(MusicEvent.Back) }
-                        Text(m.playlist.title, Modifier.padding(start = 12.dp).semantics { heading() },
-                            style = type.titleLarge, overflow = TextOverflow.Ellipsis, maxLines = 2)
-                    }
-                }
-            }
-            itemsIndexed(m.items, key = { i, item -> "${m.shelf}/${m.playlist?.id}/$i/${item.id}" }) { i, item ->
-                val current = m.now?.matches(item) == true
-                val pending = (m.pending as? MusicEvent.Choose)?.item == item
-                MusicRow(item, m.media, current, pending, item.playlist || (d.controls && m.pending == null),
-                    Modifier.animateItem(), i == 0, i == m.items.lastIndex && !m.more) {
-                    a.music(MusicEvent.Choose(item))
-                    scope.launch { list.animateScrollToItem(if (item.playlist) 2 else 0) }
-                }
-            }
-            item("footer") {
-                when {
-                    m.loading -> Row(Modifier.fillMaxWidth().padding(vertical = 25.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text("Loading ${m.playlist?.title ?: m.shelf.name}…", Modifier.padding(start = 12.dp),
-                            maxLines = 1, style = type.bodyMedium, overflow = TextOverflow.Ellipsis)
-                    }
-                    m.error != null -> Column {
-                        Text(m.error, Modifier.padding(vertical = 12.dp), style = type.bodyMedium)
-                        Action("Retry", icons.Refresh, filled = false) {
-                            a.music(if (m.more) MusicEvent.More else MusicEvent.Refresh)
+                if (m.playerError == null || m.error == null || m.items.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                        if (m.playlist == null) {
+                            val visible = Shelf.entries.filterNot { d.locked && it == Shelf.Downloads }
+                            Sections(visible.map { it.name },visible.indexOf(m.shelf).coerceAtLeast(0)) { index ->
+                                a.music(MusicEvent.Browse(visible[index]))
+                            }
+                        } else Row(verticalAlignment = Alignment.CenterVertically) {
+                            Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back to playlists") { a.music(MusicEvent.Back) }
+                            Text(m.playlist.title, Modifier.padding(start = 12.dp).semantics { heading() },
+                                style = type.titleLarge, overflow = TextOverflow.Ellipsis, maxLines = 2)
                         }
                     }
-                    m.more -> LaunchedEffect(m.items.size) { a.music(MusicEvent.More) }
-                    m.items.isEmpty() && m.playerError == null -> EmptyShelf(m)
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
+                        contentPadding = PaddingValues(bottom = 28.dp)) {
+                        itemsIndexed(m.items, key = { i, item -> "${m.shelf}/${m.playlist?.id}/$i/${item.id}" }) { i, item ->
+                            val current = m.now?.matches(item) == true
+                            val pending = (m.pending as? MusicEvent.Choose)?.item == item
+                            MusicRow(item, m.media, current, pending, item.playlist || (d.controls && m.pending == null),
+                                Modifier.animateItem(), i == 0, i == m.items.lastIndex && !m.more) {
+                                a.music(MusicEvent.Choose(item))
+                                follow = true
+                            }
+                        }
+                        item("footer") {
+                            when {
+                                m.loading -> Row(Modifier.fillMaxWidth().padding(vertical = 25.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text("Loading ${m.playlist?.title ?: m.shelf.name}…", Modifier.padding(start = 12.dp),
+                                        maxLines = 1, style = type.bodyMedium, overflow = TextOverflow.Ellipsis)
+                                }
+                                m.error != null -> Column {
+                                    Text(m.error, Modifier.padding(vertical = 12.dp), style = type.bodyMedium)
+                                    Action("Retry", icons.Refresh, filled = false) {
+                                        a.music(if (m.more) MusicEvent.More else MusicEvent.Refresh)
+                                    }
+                                }
+                                m.more -> LaunchedEffect(m.items.size) { a.music(MusicEvent.More) }
+                                m.items.isEmpty() && m.playerError == null -> EmptyShelf(m)
+                            }
+                        }
+                    }
                 }
             }
         }
