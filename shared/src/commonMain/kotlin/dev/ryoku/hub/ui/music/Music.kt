@@ -39,7 +39,7 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(20.dp, 8.dp, 20.dp, 0.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back to RyoTunes") { a.back() }
+                Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back") { a.back() }
                 Box(Modifier.weight(1f).padding(start = 8.dp)) { WorkspaceSwitch(Page.RyoTunes,a::open,compact = true) }
                 if (available) Glyph(icons.Refresh, "Refresh library") { a.music(MusicEvent.Refresh) }
             }
