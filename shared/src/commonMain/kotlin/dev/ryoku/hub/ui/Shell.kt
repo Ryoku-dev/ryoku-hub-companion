@@ -26,9 +26,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
         if (!s.ready) return@HubTheme
         val tabs = s.page.hubTab
         val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-        val material = form.style == Design.Material
-        val lithic = form.style == Design.Lithic
-        val duration = if (lithic) 240 else form.duration
+        val duration = form.duration
         val shift = with(LocalDensity.current) { 14.dp.roundToPx() }
         val easing = form.curve
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
@@ -36,14 +34,10 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                 Column(Modifier.widthIn(max = when (s.page) { Page.Viewer -> androidx.compose.ui.unit.Dp.Infinity; Page.Desk -> 1200.dp; else -> 600.dp }).fillMaxSize().imePadding()) {
                     AnimatedContent(s.page, Modifier.weight(1f), transitionSpec = {
                         val direction = if (targetState > initialState) 1 else -1
-                        if (material) {
-                            val enter = fadeIn(spring(1f,800f)) + scaleIn(spring(.8f,380f),initialScale = .935f) +
-                                slideInHorizontally(spring(.8f,380f)) { direction * it / 10 }
-                            enter togetherWith (fadeOut(tween(115)) + scaleOut(tween(165),targetScale = 1.028f))
-                        } else (fadeIn(tween(duration,easing = easing)) +
-                            slideInHorizontally(tween(duration,easing = easing)) {
-                                direction * (if (lithic) shift else it / 9)
-                            }) togetherWith fadeOut(tween(duration/2))
+                        (fadeIn(tween(duration,easing = easing)) +
+                            slideInHorizontally(tween(duration,easing = easing)) { direction * minOf(shift,it / 12) }) togetherWith
+                            (fadeOut(tween(duration,easing = easing)) +
+                                slideOutHorizontally(tween(duration,easing = easing)) { -direction * minOf(shift,it / 12) })
                     }) { page ->
                         val inset = if (page == Page.Welcome || page == Page.Home || page == Page.Desk || page == Page.Viewer) Modifier else Modifier.statusBarsPadding()
                             .then(if (!page.hubTab && page != Page.RyoTunes) Modifier.navigationBarsPadding() else Modifier)
