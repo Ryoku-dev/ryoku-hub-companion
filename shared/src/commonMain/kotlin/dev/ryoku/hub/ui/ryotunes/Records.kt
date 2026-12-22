@@ -36,9 +36,10 @@ data class RyoPlayback(
     val positionMs: Long = 0, val durationMs: Long = 0,
     val repeat: RyoRepeat = RyoRepeat.Off, val shuffle: Boolean = false,
     val speed: Float = 1f, val sleepMinutes: Int = 0,
-    val error: String? = null
+    val error: String? = null, val radioCount: Int = 0
 ) {
     val current get() = queue.getOrNull(index)
+    val radioStart get() = (queue.size - radioCount).coerceIn((index + 1).coerceIn(0, queue.size), queue.size)
 }
 
 interface RyoControls {
@@ -51,6 +52,7 @@ interface RyoControls {
     fun enqueue(tracks: List<RyoTrack>, next: Boolean = false)
     fun remove(index: Int)
     fun move(from: Int, to: Int)
+    fun promote(index: Int)
     fun shuffle()
     fun repeat()
     fun speed(value: Float)
