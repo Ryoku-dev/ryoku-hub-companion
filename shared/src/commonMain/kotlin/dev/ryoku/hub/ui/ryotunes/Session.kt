@@ -21,6 +21,7 @@ class RyoSheets {
         downloads = null
         destination = null
         connecting = false
+        currentMenu = false
         menu = null
         playlist = null
         editing = null
@@ -28,6 +29,7 @@ class RyoSheets {
         adding = null
         message = null
     }
+    internal var currentMenu by mutableStateOf(false)
     internal var menu by mutableStateOf<RyoTrack?>(null)
     internal var playlist by mutableStateOf<RyoPlaylist?>(null)
     internal var editing by mutableStateOf<RyoPlaylist?>(null)
@@ -73,7 +75,8 @@ interface RyoSession : RyoActions {
     suspend fun browse(source: RyoSource, query: String, genre: String? = null): List<RyoTrack>
     override fun showPlayer() { sheets.expanded = true }
     override fun closePlayer() { sheets.expanded = false }
-    override fun options(track: RyoTrack) {
+    override fun options(track: RyoTrack, nowPlaying: Boolean) {
+        sheets.currentMenu = nowPlaying
         sheets.playlist = null
         sheets.menu = track
     }
