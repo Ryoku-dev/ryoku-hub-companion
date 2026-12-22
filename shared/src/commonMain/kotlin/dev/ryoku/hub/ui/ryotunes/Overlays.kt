@@ -226,7 +226,7 @@ private fun PickList(tracks: List<RyoTrack>, data: RyoLibrary, a: RyoSession) {
     MusicSheet({ ui.adding = null }) {
         Text("Add to playlist",Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
         Item(icons.Add,"New playlist",action = { ui.naming = true })
-        data.playlists.forEach { list ->
+        data.playlists.filterNot { it.id.startsWith("m3u:") }.forEach { list ->
             val already = tracks.all { it.id in list.tracks }
             Item(icons.LibraryMusic,list.name,if (already) "Already added" else songCount(list.tracks.size),
                 if (already) null else ({

@@ -17,6 +17,8 @@ data class RyoTrack(
 
 data class RyoPlaylist(val id: String, val name: String, val tracks: List<String>)
 
+data class RyoFolder(val name: String, val uri: String)
+
 data class RyoLibrary(
     val tracks: List<RyoTrack> = emptyList(),
     val likes: Set<String> = emptySet(),
@@ -25,6 +27,7 @@ data class RyoLibrary(
     val plays: Map<String,Int> = emptyMap(),
     val downloading: Map<String,Int> = emptyMap(),
     val pending: List<RyoTrack> = emptyList(),
+    val folders: List<RyoFolder> = emptyList(),
     val loading: Boolean = false, val error: String? = null
 )
 

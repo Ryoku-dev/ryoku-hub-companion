@@ -78,11 +78,19 @@ internal fun PlaylistSleeve(name: String, songs: List<RyoTrack>, a: RyoSession, 
 }
 
 @Composable
-internal fun Playlists(groups: List<RyoGroup>, a: RyoSession, back: () -> Unit, open: (String) -> Unit) {
+internal fun Playlists(groups: List<RyoGroup>, folders: List<RyoFolder>, a: RyoSession, back: () -> Unit,
+                       open: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    var folderSheet by remember { mutableStateOf(false) }
     val matches = remember(groups,query) { groups.asReversed().filter { it.title.contains(query.trim(),true) } }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Header("Playlists",back)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(a::pickFolder) { Text("Scan folder") }
+            TextButton(a::pickPlaylist) { Text("Import M3U") }
+            if (folders.isNotEmpty()) TextButton({ folderSheet = true }) { Text("Scanned folders") }
+            TextButton({ a.excludeFolder(null) }) { Text("Restore excluded folders") }
+        }
         if (groups.isEmpty()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp,Alignment.CenterVertically),
@@ -114,10 +122,22 @@ internal fun Playlists(groups: List<RyoGroup>, a: RyoSession, back: () -> Unit, 
                         }
                     }
                     Text(list.title,Modifier.padding(top = 9.dp),style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
-                    Text(remember(list.songs) { playlistSummary(list.songs) },color = colors.onSurfaceVariant,style = type.bodyMedium)
+                    Text((if (list.id.startsWith("m3u:")) "From folder" else "On this phone") +
+                        " · " + playlistSummary(list.songs),color = colors.onSurfaceVariant,style = type.bodyMedium)
                 }
             }
             if (matches.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptySongs(a,true) }
+        }
+    }
+    if (folderSheet) MusicSheet({ folderSheet = false }) {
+        Text("Scanned folders",Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
+        folders.forEach { folder ->
+            Item(icons.Folder,folder.name,"Updates when this folder changes") {
+                TextButton({
+                    folderSheet = false
+                    a.forgetFolder(folder.uri)
+                }) { Text("Stop") }
+            }
         }
     }
 }

@@ -36,10 +36,13 @@ internal class RyoIndex(private val data: RyoLibrary) {
     }.sortedBy { it.title.lowercase() }
     val artists = groupsBy({ it.artist }, "Unknown artist")
     val genres = groupsBy({ it.genre }, "Other")
-    val folders = groupsBy({ it.folder }, "Other files")
+    val folders = groupsBy({ it.folder }, "Other files") {
+        it.substringAfter(':').substringAfterLast('/').ifBlank { it.substringBefore(':') }
+    }
 
-    private fun groupsBy(value: (RyoTrack) -> String, fallback: String) = local.groupBy(value).map { (id,tracks) ->
-        RyoGroup(id.ifBlank { "\u0000" },id.ifBlank { fallback },tracks)
+    private fun groupsBy(value: (RyoTrack) -> String, fallback: String, title: (String) -> String = { it }) =
+        local.groupBy(value).map { (id,tracks) ->
+        RyoGroup(id.ifBlank { "\u0000" },title(id).ifBlank { fallback },tracks)
     }.sortedBy { it.title.lowercase() }
 
     fun groups(shelf: RyoShelf) = when (shelf) {
