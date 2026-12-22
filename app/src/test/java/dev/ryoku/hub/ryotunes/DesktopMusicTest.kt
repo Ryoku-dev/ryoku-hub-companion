@@ -88,4 +88,11 @@ class DesktopMusicTest {
         val saved = track.copy(uri = "content://media/external/audio/media/10")
         assertTrue(history.publish(before,listOf(saved)).hasSavedCopy(track.id))
     }
+
+    @Test fun downloadsStopOnRepeatedCursor() {
+        val shelf = DesktopShelf(emptyList(),2)
+        assertThrows(IllegalStateException::class.java) {
+            kotlinx.coroutines.runBlocking { shelf.collectPlayable { shelf } }
+        }
+    }
 }

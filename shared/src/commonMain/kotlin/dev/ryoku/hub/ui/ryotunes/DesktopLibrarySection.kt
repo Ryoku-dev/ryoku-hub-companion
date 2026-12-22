@@ -16,9 +16,18 @@ import kotlinx.coroutines.launch
 data class DesktopSong(val entry: MusicItem, val playable: RyoTrack?)
 data class DesktopShelf(val items: List<DesktopSong>, val next: Int?)
 
-private fun DesktopShelf.youtubeSongs() = YouTubeLibrary(
-    songs = items.mapNotNull { it.playable }, next = next?.toString()
-)
+suspend fun DesktopShelf.collectPlayable(load: suspend (Int) -> DesktopShelf): List<RyoTrack> {
+    val tracks = linkedMapOf<String,RyoTrack>()
+    var page = this
+    var previous = 0
+    while (true) {
+        for (row in page.items) row.playable?.let { if (it.id !in tracks) tracks[it.id] = it }
+        val offset = page.next ?: return tracks.values.toList()
+        check(offset > previous && offset <= 100_000)
+        previous = offset
+        page = load(offset)
+    }
+}
 
 private class ShelfBrowser {
     var page by mutableStateOf(DesktopShelf(emptyList(),null))
@@ -114,9 +123,7 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
                 val first = current.page
                 IconButton({
                     a.sheets.downloads = DownloadRequest(playable) {
-                        first.youtubeSongs().allSongs { offset ->
-                            library.shelf(pc,kind,playlistId,offset.toInt()).youtubeSongs()
-                        }
+                        first.collectPlayable { offset -> library.shelf(pc,kind,playlistId,offset) }
                     }
                     dismiss()
                 }) { Icon(icons.CloudDownload,"Download playable songs on this phone") }
