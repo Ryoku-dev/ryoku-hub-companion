@@ -5,11 +5,19 @@ import dev.ryoku.hub.pairingOrigin
 import dev.ryoku.hub.ui.Page
 import dev.ryoku.hub.ui.PhoneOptions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 class LinkTest {
     private val pin = "ab".repeat(32)
@@ -64,6 +72,57 @@ class LinkTest {
     @Test fun preferConnectedRouteAndFilterDesktopAlternatives() {
         val routes = verifiedRoutes("100.91.0.2",listOf("10.0.1.2","10.0.1.2","8.8.8.8","127.0.0.1","100.91.0.2"))
         assertEquals(listOf("100.91.0.2","10.0.1.2"), routes)
+    }
+
+    @Test fun transportFailureTriesSavedRoutesInOrderAndStopsAtSuccess() = runBlocking {
+        val hosts = listOf("10.0.1.2", "100.91.0.2", "10.0.2.2")
+        val attempts = mutableListOf<String>()
+        val (host, value) = readSavedRoutes(hosts) {
+            attempts += it
+            if (it == hosts.first()) throw ConnectException()
+            "response"
+        }
+        assertEquals(hosts.take(2), attempts)
+        assertEquals(hosts[1], host)
+        assertEquals("response", value)
+        assertEquals(listOf(hosts[1], hosts[0], hosts[2]), verifiedRoutes(host, hosts))
+    }
+
+    @Test fun httpAndSecurityErrorsNeverTryAnotherRoute() {
+        val hosts = listOf("10.0.1.2", "100.91.0.2")
+        for (failure in listOf(
+            LinkException("Removed", 401), LinkException("Forbidden", 403), LinkException("Missing", 404),
+            SSLPeerUnverifiedException("Wrong pin"), SecurityException("Access denied"),
+            ConnectException().apply { initCause(CertificateException("Wrong pin")) }, IOException("Unknown IO failure")
+        )) {
+            val attempts = mutableListOf<String>()
+            val thrown = assertThrows(Exception::class.java) {
+                runBlocking {
+                    readSavedRoutes<Unit>(hosts) {
+                        attempts += it
+                        throw failure
+                    }
+                }
+            }
+            assertEquals(failure.javaClass, thrown.javaClass)
+            assertEquals((failure as? LinkException)?.code, (thrown as? LinkException)?.code)
+            assertEquals(hosts.take(1), attempts)
+        }
+    }
+
+    @Test fun cancellationAfterTransportFailureStopsBeforeNextRoute() {
+        val hosts = listOf("10.0.1.2", "100.91.0.2")
+        val attempts = mutableListOf<String>()
+        assertThrows(CancellationException::class.java) {
+            runBlocking {
+                readSavedRoutes<Unit>(hosts) {
+                    attempts += it
+                    currentCoroutineContext().cancel()
+                    throw SocketTimeoutException()
+                }
+            }
+        }
+        assertEquals(hosts.take(1), attempts)
     }
 
     @Test fun clipboardLimitCountsUtf8Bytes() {

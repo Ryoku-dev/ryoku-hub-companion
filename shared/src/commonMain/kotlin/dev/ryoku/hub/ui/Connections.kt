@@ -17,8 +17,7 @@ internal fun Connections(s: HubState, a: Actions) {
     Section("With ${computer.name}")
     Panel {
         Toggle(icons.Devices,"Stay connected",
-            if (s.reconnecting) "Reconnecting to ${computer.name}…"
-            else "Get files, camera requests and Ryoni alerts when Hub is closed.",s.connected,a::connection)
+            s.connectionDetail ?: "Get files, camera requests and Ryoni alerts when Hub is closed.",s.connected,a::connection)
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         Toggle(icons.ContentPaste,"Sync clipboard",
             if (s.desktop?.clipboard == false) "On Ryoku, open Super + K → Phone → Access → Share and enable Clipboard."

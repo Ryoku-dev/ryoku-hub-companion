@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
@@ -48,24 +50,14 @@ class LinkClient(context: Context) {
     }
 
     suspend fun status(peer: Peer, route: String? = null): Status = io {
-        var last: IOException? = null
         val hosts = store.addresses(peer).filter { route == null || networkKind(it) == route }
-        if (hosts.isEmpty()) throw LinkException("No matching address. Scan a new code in Super + K → Phone.")
-        for (host in hosts) {
-            try {
-                val data = store.bridge(peer, host).json("status")
-                val routes = data.optJSONArray("networks")
-                val advertised = routes?.let { list -> List(list.length()) { list.getJSONObject(it).optString("host") } }.orEmpty()
-                val status = snapshot(data, host)
-                store.connected(peer, host, advertised)
-                return@io status
-            } catch (error: LinkException) {
-                throw error
-            } catch (error: IOException) {
-                last = error
-            }
-        }
-        throw last ?: LinkException("Pair this computer again.")
+        val (host, data) = readSavedRoutes(hosts) { store.bridge(peer, it).json("status") }
+        val routes = data.optJSONArray("networks")
+        val advertised = routes?.let { list -> List(list.length()) { list.getJSONObject(it).optString("host") } }.orEmpty()
+        val status = snapshot(data, host)
+        currentCoroutineContext().ensureActive()
+        store.connected(peer, host, advertised)
+        status
     }
 
     private fun snapshot(data: JSONObject, host: String): Status {
@@ -118,7 +110,13 @@ class LinkClient(context: Context) {
     }
 
     internal suspend fun events(peer: Peer, revision: String, clips: Boolean): Events = io {
-        store.bridge(peer).events(revision,clips)
+        val hosts = store.addresses(peer)
+        val (host, events) = readSavedRoutes(hosts) { store.bridge(peer, it).events(revision, clips) }
+        if (host != hosts.first()) {
+            currentCoroutineContext().ensureActive()
+            store.connected(peer, host, emptyList())
+        }
+        events
     }
 
     internal suspend fun decline(peer: Peer, id: String): Unit = io {

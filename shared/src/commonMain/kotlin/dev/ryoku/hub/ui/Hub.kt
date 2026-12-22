@@ -49,7 +49,7 @@ data class HubState(
     val dark: Boolean = true,
     val syncing: Boolean = false,
     val connected: Boolean = false,
-    val reconnecting: Boolean = false,
+    val connectionDetail: String? = null,
     val autoCopy: AutoCopy = AutoCopy.Off,
     val capture: CaptureRequest? = null,
     val photo: PhotoPreview? = null,

@@ -40,6 +40,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var transfer: Job? = null
     private var loadingImage: Job? = null
     private var foreground = false
+    private var presence: Job? = null
     private var focused = false
     private var pending = emptyList<Uri>()
     private var pendingText: String? = null
@@ -165,12 +166,18 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             }
         }
         viewModelScope.launch {
+            var lastServiceId: String? = null
             StayConnected.session.collect { session ->
+                if (lastServiceId != session.id) {
+                    lastServiceId = session.id
+                    updatePresence()
+                }
                 val active = session.id != null && session.id == state.selected?.id
+                val selected = state.selected?.id
                 val mode = if (active) session.auto else AutoCopy.Off
                 if (mode != state.autoCopy) clip.reset()
-                state = state.copy(connected = active,autoCopy = mode,reconnecting = active && session.offline)
-                session.message?.let(::notice)
+                state = state.copy(connected = active,autoCopy = mode,connectionDetail = session.detailFor(selected))
+                if (session.rejected == null || session.rejected == selected) session.message?.let(::notice)
             }
         }
     }
@@ -239,11 +246,21 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     fun visible(visible: Boolean) {
         foreground = visible
+        updatePresence()
         if (!visible) {
             if (state.page == Page.Viewer) open(Page.Mirror)
             focus(false)
         }
         refresh()
+    }
+
+    private fun updatePresence() {
+        presence?.cancel()
+        val saved = peers
+        val targets = presenceTargets(saved.map { it.id },peer?.id,StayConnected.session.value.id,foreground)
+        presence = if (targets.isEmpty()) null else viewModelScope.launch {
+            keepPresent(saved,targets) { client.status(it) }
+        }
     }
 
     override fun refresh() {
@@ -256,6 +273,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             while (isActive) {
                 try {
                     val data = client.status(p)
+                    ensureActive()
+                    if (peer?.id != p.id) return@launch
                     retryViewer = true
                     if (!data.ryoni) conversations.clear()
                     val screen = data.view(state.desktop)
@@ -270,13 +289,18 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                     if (screen.wallpaper == null && data.preview && data.wallpaper.isNotEmpty()) {
                         try {
                             val image = client.wallpaper(p)
+                            ensureActive()
+                            if (peer?.id != p.id) return@launch
                             state = state.copy(desktop = screen.copy(wallpaper = image))
                         } catch (_: LinkException) { }
                     }
+                    ensureActive()
                     if (focused && state.syncing && state.autoCopy != AutoCopy.Active && data.clipboard && state.progress == null && state.share == null) {
                         try { clip.tick(p)?.let(::copied) } catch (_: LinkException) { clip.reset() }
                     } else if (!data.clipboard || state.share != null) clip.reset()
                 } catch (e: LinkException) {
+                    ensureActive()
+                    if (peer?.id != p.id) return@launch
                     clip.reset()
                     if (retryViewer && state.page == Page.Viewer && e.code == 0) {
                         retryViewer = false
@@ -301,9 +325,9 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private fun choose(p: Peer?) {
         networkJob?.cancel()
         clip.reset()
+        if (foreground && p != null && StayConnected.session.value.id != p.id) StayConnected.move(p.id)
         val session = StayConnected.session.value
         val connected = p != null && session.id == p.id
-        if (session.id != null && !connected) StayConnected.stop(getApplication())
         val cast = dev.ryoku.hub.stream.PhoneCastService.state.value
         if (cast.peerId != null && cast.peerId != p?.id) dev.ryoku.hub.stream.PhoneCastService.stop(getApplication())
         if (photo.owner != p?.id) discardPhoto()
@@ -311,9 +335,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         prefs.edit().putString("selected",p?.id).apply()
         state = state.copy(selected = p?.entry(),copiedToDesktop = null,desktop = null,offlineReason = null,capture = null,
             connected = connected, autoCopy = if (connected) session.auto else AutoCopy.Off,
-            reconnecting = connected && session.offline,
+            connectionDetail = session.detailFor(p?.id),
             recent = p?.let { Transfers.decode(prefs.getString("files-${it.id}",null)) }.orEmpty(),
             syncing = p != null && prefs.getBoolean("sync-${p.id}",false))
+        updatePresence()
         refresh()
     }
 
@@ -327,14 +352,20 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (transfer?.isActive == true) return notice("Finish the transfer first.")
         val current = peers.find { it.id == id } ?: return
         run {
-            if (StayConnected.session.value.id == id) StayConnected.stop(getApplication())
             if (TunePlayer.state.value.peerId == id) stopSong()
             client.forget(current)
             peers = peers - current
+            StayConnected.pairingsChanged()
             launchShortcuts()
             prefs.edit().remove("sync-$id").remove("files-$id").apply()
             state = state.copy(computers = peers.map { it.entry() })
             if (state.selected?.id == id) choose(peers.firstOrNull())
+            if (StayConnected.session.value.id == id) {
+                val remaining = peer ?: peers.firstOrNull()
+                if (foreground && remaining != null) StayConnected.move(remaining.id)
+                else StayConnected.stop(getApplication())
+            }
+            updatePresence()
         }
     }
 
@@ -358,6 +389,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 val options = linked.firstPairOptions(peers,state.phoneOptions)
                 if (options != null) prefs.edit().putBoolean("sync-${linked.id}",options.clipboard).apply()
                 peers = client.peers()
+                StayConnected.pairingsChanged(repaired = linked.id)
+                if (StayConnected.session.value.id == linked.id) StayConnected.move(linked.id)
                 launchShortcuts()
                 state = state.copy(computers = peers.map { it.entry() })
                 choose(linked)
