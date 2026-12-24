@@ -295,8 +295,8 @@ private fun PatchRow(file:ForgeComment) {
 }
 
 private fun stateLabel(state: String) = when (state) {
-    "open" -> tr("Open")
-    "closed" -> tr("Closed")
+    "open" -> tr("Open\u0004state")
+    "closed" -> tr("Closed\u0004state")
     "merged" -> tr("Merged")
     "all" -> tr("All")
     else -> state.replaceFirstChar { it.uppercaseChar() }

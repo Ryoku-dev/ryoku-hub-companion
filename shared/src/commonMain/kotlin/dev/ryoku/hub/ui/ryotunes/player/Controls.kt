@@ -205,7 +205,7 @@ internal fun RyoTools(player: RyoPlayback, actions: RyoActions, panel: RyoPanel,
     val timer = player.sleepMinutes
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // 11 letters is "Lyrics" plus "Queue": longer translations need that much more room
-        val room = ((tr("Lyrics").length + tr("Queue").length) / 11f).coerceAtLeast(1f)
+        val room = ((tr("Lyrics").length + tr("Queue\u0004tab").length) / 11f).coerceAtLeast(1f)
         val labels = maxWidth >= 248.dp + 120.dp * LocalDensity.current.fontScale * room
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +249,7 @@ internal fun RyoTools(player: RyoPlayback, actions: RyoActions, panel: RyoPanel,
                     }
                 }
             }
-            PlayerTab(Icons.AutoMirrored.Outlined.QueueMusic, tr("Queue"), panel == RyoPanel.Queue, labels) {
+            PlayerTab(Icons.AutoMirrored.Outlined.QueueMusic, tr("Queue\u0004tab"), panel == RyoPanel.Queue, labels) {
                 select(RyoPanel.Queue)
             }
         }

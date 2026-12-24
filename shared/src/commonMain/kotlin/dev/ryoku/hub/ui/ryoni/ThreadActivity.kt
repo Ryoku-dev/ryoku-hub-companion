@@ -63,12 +63,12 @@ internal fun List<WorkStep>.activitySummary():String {
 }
 
 private fun oneStep(verb: String) = when (verb) {
-    "search" -> tr("search")
-    "command" -> tr("command")
+    "search" -> tr("search\u0004step")
+    "command" -> tr("command\u0004step")
     "plan update" -> tr("plan update")
-    "read" -> tr("read")
-    "edit" -> tr("edit")
-    "write" -> tr("write")
-    "wait" -> tr("wait")
+    "read" -> tr("read\u0004step")
+    "edit" -> tr("edit\u0004step")
+    "write" -> tr("write\u0004step")
+    "wait" -> tr("wait\u0004step")
     else -> verb
 }

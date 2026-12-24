@@ -25,4 +25,11 @@ class TranslationsTest {
         assertEquals("b a 100%", trf("%2\$s %1\$s 100%%", "a", "b"))
         assertEquals("a %s", trf("%s %s", "a"))
     }
+
+    @Test fun aNamedSenseShowsTheWordInEnglish() {
+        assertEquals("Open", tr("Open\u0004state"))
+        useTranslations(mapOf("Open" to "Abrir", "Open\u0004state" to "Abierto"))
+        assertEquals("Abierto", tr("Open\u0004state"))
+        assertEquals("Abrir", tr("Open"))
+    }
 }

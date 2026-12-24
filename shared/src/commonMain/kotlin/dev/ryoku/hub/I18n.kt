@@ -16,12 +16,13 @@ fun translationLanguage(language: String): String? = when (language) {
     else -> null
 }
 
+/** "Open\u0004state" names a sense of a word; English shows the word. */
 fun tr(text: String): String {
     table[text]?.takeIf { it.isNotEmpty() }?.let { return it }
     // catalogue keys may be stripped: look up the words and keep the padding
     val words = text.trim()
-    if (words == text) return text
-    val found = table[words]?.takeIf { it.isNotEmpty() } ?: return text
+    if (words == text) return text.substringBefore('\u0004')
+    val found = table[words]?.takeIf { it.isNotEmpty() } ?: return text.substringBefore('\u0004')
     return text.replace(words, found)
 }
 

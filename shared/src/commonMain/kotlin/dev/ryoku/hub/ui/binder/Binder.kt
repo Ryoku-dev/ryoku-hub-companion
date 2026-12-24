@@ -164,7 +164,7 @@ fun BinderAlbum(
         when (book.tab) {
             BinderTab.Card -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) {
-                    Action(if (book.moving) tr("Still") else tr("Animate"),if (book.moving) icons.Image else icons.PlayArrow,
+                    Action(if (book.moving) tr("Still\u0004image") else tr("Animate"),if (book.moving) icons.Image else icons.PlayArrow,
                         false,ready && book.image != null) { action(BinderEvent.Motion) }
                 }
                 Box(Modifier.weight(1.18f)) {
