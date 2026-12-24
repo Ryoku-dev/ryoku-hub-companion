@@ -45,11 +45,11 @@ internal class Clipboard(context: Context, private val client: LinkClient) {
         if (send) {
             val description = manager.primaryClipDescription
             val stamp = description?.timestamp ?: 0L
-            val text = local(description) ?: throw LinkException("Copy some shareable text on your phone first.")
+            val text = local(description) ?: throw LinkException(tr("Copy some shareable text on your phone first."))
             client.setClipboard(peer,text)
             if (generation == current) changes.observe(stamp,text,elapsedRealtime())
         } else {
-            val text = safe(client.clipboard(peer)) ?: throw LinkException("No shareable text on the computer.")
+            val text = safe(client.clipboard(peer)) ?: throw LinkException(tr("No shareable text on the computer."))
             if (generation != current) return@withLock
             put(text)
             changes.observe(manager.primaryClipDescription?.timestamp ?: 0L,text,elapsedRealtime())

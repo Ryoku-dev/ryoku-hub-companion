@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -15,6 +17,18 @@ import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+
+private fun presetLabel(preset: String) = when (preset) {
+    "Popular" -> tr("Popular")
+    "Liked" -> tr("Liked")
+    "Jazz" -> tr("Jazz")
+    "Lo-fi" -> tr("Lo-fi")
+    "Rock" -> tr("Rock")
+    "Ambient" -> tr("Ambient")
+    "Classical" -> tr("Classical")
+    "House" -> tr("House")
+    else -> tr("Pop")
+}
 
 private val presets = listOf("Popular", "Liked", "Jazz", "Lo-fi", "Rock", "Ambient", "Classical", "House", "Pop")
 
@@ -58,16 +72,16 @@ internal fun Explore(data: RyoLibrary, a: RyoSession, active: String?, back: () 
     Column {
         Row(Modifier.padding(horizontal = 14.dp),horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Glyph(Icons.AutoMirrored.Outlined.ArrowBack,"Back",back)
+            Glyph(Icons.AutoMirrored.Outlined.ArrowBack,tr("Back"),back)
             for (item in listOf(RyoSource.Radio,RyoSource.Audius)) {
                 val radio = item == RyoSource.Radio
                 FilterChip(source == item,{ source = item },shape = form.action,
-                    label = { Text(if (radio) "Live radio" else "Audius") },
+                    label = { Text(if (radio) tr("Live radio") else "Audius") },
                     leadingIcon = { Icon(if (radio) icons.Radio else icons.GraphicEq,null,Modifier.size(19.dp)) })
             }
         }
         Box(Modifier.padding(horizontal = 18.dp,vertical = 6.dp)) {
-            MusicSearch(query,if (live) "Find a station" else "Artist or song",{
+            MusicSearch(query,if (live) tr("Find a station") else tr("Artist or song"),{
                 query = it
                 preset = 0
             })
@@ -77,16 +91,16 @@ internal fun Explore(data: RyoLibrary, a: RyoSession, active: String?, back: () 
             LazyRow(contentPadding = PaddingValues(horizontal = 18.dp),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(presets) { index, label ->
                     FilterChip(index == preset && search.isBlank(),{ query = ""; preset = index },
-                        label = { Text(label) },shape = form.action)
+                        label = { Text(presetLabel(label)) },shape = form.action)
                 }
             }
         }
         Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
             val label = when {
-                search.isNotEmpty() -> "Results"
-                !live -> "Trending"
-                liked -> "Liked stations"
-                else -> "On air"
+                search.isNotEmpty() -> tr("Results")
+                !live -> tr("Trending")
+                liked -> tr("Liked stations")
+                else -> tr("On air")
             }
             Text(label,Modifier.weight(1f),style = type.titleLarge)
             if (loading) CircularProgressIndicator(Modifier.size(18.dp),strokeWidth = 2.dp)
@@ -95,11 +109,11 @@ internal fun Explore(data: RyoLibrary, a: RyoSession, active: String?, back: () 
         when {
             error || songs.isEmpty() && !loading -> Column(Modifier.padding(20.dp)) {
                 Text(when {
-                    error -> "Couldn’t reach ${if (live) "Radio Browser" else "Audius"}."
-                    liked -> "Like a station in the player to find it here."
-                    else -> "No matches. Try another name."
+                    error -> trf("Couldn’t reach %s.",if (live) "Radio Browser" else "Audius")
+                    liked -> tr("Like a station in the player to find it here.")
+                    else -> tr("No matches. Try another name.")
                 },style = type.bodyLarge)
-                if (error) TextButton({ request++ }) { Text("Retry") }
+                if (error) TextButton({ request++ }) { Text(tr("Retry")) }
             }
             else -> LazyColumn(Modifier.fillMaxSize(),state = list,contentPadding = PaddingValues(bottom = 20.dp)) {
                 itemsIndexed(songs,key = { _,track -> track.id }) { i,track ->

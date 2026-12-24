@@ -39,14 +39,14 @@ internal suspend fun keepPresent(saved: List<Peer>, targets: Set<String>, status
     }
 }
 
-private const val PAIR_AGAIN = "Pair this computer again in Super + K → Phone."
-private const val UPDATE_REQUIRED = "Update Ryoku on this computer to stay connected."
+private val PAIR_AGAIN get() = tr("Pair this computer again in Super + K → Phone.")
+private val UPDATE_REQUIRED get() = tr("Update Ryoku on this computer to stay connected.")
 
 internal suspend fun retryEventPoll(error: LinkException, backoff: Long, polling: Boolean,
                                     onRetry: (String) -> Unit, wait: suspend (Long) -> Unit = { delay(it) }): Long {
     if (error.code == 401) throw error
     val update = polling && error.code == 404
-    onRetry(if (update) UPDATE_REQUIRED else "Reconnecting…")
+    onRetry(if (update) UPDATE_REQUIRED else tr("Reconnecting…"))
     wait(if (update) 30_000L else backoff)
     return (backoff * 2).coerceAtMost(30_000L)
 }
@@ -110,7 +110,7 @@ class StayConnected : Service() {
         }
         val id = intent.getStringExtra("id")!!
         val enhanced = intent.getBooleanExtra("enhanced",false)
-        startForeground(HubAlerts.SESSION, alerts.session("Ryoku Hub","Connecting…"),
+        startForeground(HubAlerts.SESSION, alerts.session("Ryoku Hub",tr("Connecting…")),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         running = this
         connect(id,enhanced)
@@ -127,17 +127,17 @@ class StayConnected : Service() {
     }
 
     private fun connect(id: String, enhanced: Boolean) {
-        if (!manager.areNotificationsEnabled()) return end("Allow Hub notifications to stay connected.")
+        if (!manager.areNotificationsEnabled()) return end(tr("Allow Hub notifications to stay connected."))
         job?.cancel()
         alerts.clear()
         session.value = Session(id, if (enhanced) AutoCopy.Starting else AutoCopy.Off)
         job = scope.launch(Dispatchers.Main) {
             try {
-                manager.notify(HubAlerts.SESSION, alerts.session("Ryoku Hub","Connecting…"))
+                manager.notify(HubAlerts.SESSION, alerts.session("Ryoku Hub",tr("Connecting…")))
                 coroutineScope {
                     launch {
                         while (isActive) {
-                            if (!manager.areNotificationsEnabled()) throw LinkException("Allow notifications to stay connected.")
+                            if (!manager.areNotificationsEnabled()) throw LinkException(tr("Allow notifications to stay connected."))
                             delay(5_000)
                         }
                     }
@@ -172,7 +172,7 @@ class StayConnected : Service() {
                 if (e.code == 401) end(PAIR_AGAIN,rejected = id) else end(e.message)
             } catch (_: SecurityException) {
                 ensureActive()
-                end("Allow Hub notifications to stay connected.")
+                end(tr("Allow Hub notifications to stay connected."))
             }
         }
     }
@@ -193,9 +193,9 @@ class StayConnected : Service() {
             session.value = state
             val detail = when {
                 state.detail != null -> state.detail
-                state.auto == AutoCopy.Active && permission -> "Files, camera and clipboard"
-                state.auto == AutoCopy.Active -> "Clipboard paused"
-                else -> "Listening for files, photos and Ryoni requests"
+                state.auto == AutoCopy.Active && permission -> tr("Files, camera and clipboard")
+                state.auto == AutoCopy.Active -> tr("Clipboard paused")
+                else -> tr("Listening for files, photos and Ryoni requests")
             }
             if (detail != previousDetail) {
                 previousDetail = detail
@@ -252,7 +252,7 @@ class StayConnected : Service() {
             var revision = ""
             var backoff = 1500L
             while (isActive) {
-                if (!manager.areNotificationsEnabled()) throw LinkException("Allow notifications to stay connected.")
+                if (!manager.areNotificationsEnabled()) throw LinkException(tr("Allow notifications to stay connected."))
                 var polling = true
                 try {
                     val listen = session.value.auto == AutoCopy.Active && unlocked()

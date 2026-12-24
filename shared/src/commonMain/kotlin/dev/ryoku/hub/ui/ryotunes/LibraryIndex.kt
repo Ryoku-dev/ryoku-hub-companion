@@ -1,18 +1,71 @@
 package dev.ryoku.hub.ui
 
-internal enum class RyoShelf(val label: String) {
-    Songs("Songs"), Downloads("Downloads"), Albums("Albums"), Artists("Artists"), Lists("Playlists"), Folders("Folders"),
-    Genres("Genres"), Liked("Liked songs"), Recent("Recently played"), Top("Most played"),
-    Added("Recently added"), Search("Search"), Explore("Live radio")
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
+
+internal enum class RyoShelf {
+    Songs, Downloads, Albums, Artists, Lists, Folders, Genres, Liked, Recent, Top, Added, Search, Explore;
+    val label get() = when (this) {
+        Songs -> tr("Songs")
+        Downloads -> tr("Downloads")
+        Albums -> tr("Albums")
+        Artists -> tr("Artists")
+        Lists -> tr("Playlists")
+        Folders -> tr("Folders")
+        Genres -> tr("Genres")
+        Liked -> tr("Liked songs")
+        Recent -> tr("Recently played")
+        Top -> tr("Most played")
+        Added -> tr("Recently added")
+        Search -> tr("Search")
+        Explore -> tr("Live radio")
+    }
+    val allLabel get() = when (this) {
+        Songs -> tr("All songs")
+        Downloads -> tr("All downloads")
+        Albums -> tr("All albums")
+        Artists -> tr("All artists")
+        Lists -> tr("All playlists")
+        Folders -> tr("All folders")
+        Genres -> tr("All genres")
+        Liked -> tr("All liked songs")
+        Recent -> tr("All recently played")
+        Top -> tr("All most played")
+        Added -> tr("All recently added")
+        Search -> tr("All search")
+        Explore -> tr("All live radio")
+    }
+    val filterLabel get() = when (this) {
+        Songs -> tr("Filter songs")
+        Downloads -> tr("Filter downloads")
+        Albums -> tr("Filter albums")
+        Artists -> tr("Filter artists")
+        Lists -> tr("Filter playlists")
+        Folders -> tr("Filter folders")
+        Genres -> tr("Filter genres")
+        Liked -> tr("Filter liked songs")
+        Recent -> tr("Filter recently played")
+        Top -> tr("Filter most played")
+        Added -> tr("Filter recently added")
+        Search -> tr("Filter search")
+        Explore -> tr("Filter live radio")
+    }
 }
-internal enum class RyoOrder(val label: String) {
-    Original("Default order"), Title("Song title"), Artist("Artist"), Latest("Recently added"), Length("Longest first")
+internal enum class RyoOrder {
+    Original, Title, Artist, Latest, Length;
+    val label get() = when (this) {
+        Original -> tr("Default order")
+        Title -> tr("Song title")
+        Artist -> tr("Artist")
+        Latest -> tr("Recently added")
+        Length -> tr("Longest first")
+    }
 }
 
-internal fun songCount(n: Int) = if (n == 1) "1 song" else "$n songs"
+internal fun songCount(n: Int) = if (n == 1) tr("1 song") else trf("%d songs",n)
 
 internal fun RyoTrack.byline() = artist.ifBlank {
-    album.ifBlank { if (radio) "Live radio" else if (youtubeId != null) "YouTube Music" else if (online) "Audius" else "Unknown artist" }
+    album.ifBlank { if (radio) tr("Live radio") else if (youtubeId != null) "YouTube Music" else if (online) "Audius" else tr("Unknown artist") }
 }
 
 internal data class RyoGroup(val id: String, val title: String, val songs: List<RyoTrack>)
@@ -30,13 +83,13 @@ internal class RyoIndex(private val data: RyoLibrary) {
     val recent = data.recent.mapNotNull(all::get)
     val top = data.plays.entries.sortedByDescending { it.value }.mapNotNull { all[it.key] }
     val playlists = data.playlists.map { RyoGroup(it.id,it.name,it.tracks.mapNotNull(all::get)) }
-    val albums = groupsBy({ it.albumId.ifBlank { it.album } }, "Unknown album").map { album ->
-        album.copy(title = album.songs.first().album.ifBlank { "Unknown album" },
+    val albums = groupsBy({ it.albumId.ifBlank { it.album } }, tr("Unknown album")).map { album ->
+        album.copy(title = album.songs.first().album.ifBlank { tr("Unknown album") },
             songs = album.songs.sortedBy { it.trackNumber })
     }.sortedBy { it.title.lowercase() }
-    val artists = groupsBy({ it.artist }, "Unknown artist")
-    val genres = groupsBy({ it.genre }, "Other")
-    val folders = groupsBy({ it.folder }, "Other files") {
+    val artists = groupsBy({ it.artist }, tr("Unknown artist"))
+    val genres = groupsBy({ it.genre }, tr("Other"))
+    val folders = groupsBy({ it.folder }, tr("Other files")) {
         it.substringAfter(':').substringAfterLast('/').ifBlank { it.substringBefore(':') }
     }
 

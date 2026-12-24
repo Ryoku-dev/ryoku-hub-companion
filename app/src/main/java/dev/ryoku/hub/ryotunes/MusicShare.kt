@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryotunes
 
+import dev.ryoku.hub.trf
+import dev.ryoku.hub.tr
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -43,7 +45,7 @@ internal fun musicListText(name: String,tracks: List<RyoTrack>) = buildString {
     for ((i,track) in tracks.withIndex()) {
         val entry = "\n${i + 1}. ${track.shareText()}"
         if (length + entry.length > 32000) {
-            append("\n… ${tracks.size - i} more")
+            append("\n" + trf("… %d more",tracks.size - i))
             break
         }
         append(entry)
@@ -60,7 +62,7 @@ internal fun ComponentActivity.shareMusic(track: RyoTrack) {
         clipData = ClipData.newRawUri("Audio",audio)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    startActivity(Intent.createChooser(send,"Share song"))
+    startActivity(Intent.createChooser(send,tr("Share song")))
 }
 
 internal fun ComponentActivity.shareMusicList(name: String,tracks: List<RyoTrack>) =
@@ -68,5 +70,5 @@ internal fun ComponentActivity.shareMusicList(name: String,tracks: List<RyoTrack
 
 private fun ComponentActivity.shareMusicText(text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text)
-    startActivity(Intent.createChooser(send,"Share music"))
+    startActivity(Intent.createChooser(send,tr("Share music")))
 }

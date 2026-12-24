@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -46,8 +48,8 @@ internal fun TouchSurface(modifier: Modifier, computer: String, send: (PadEvent)
     }
     BoxWithConstraints(modifier.clip(shape).background(colors.surfaceContainer)
         .border(1.dp,rim,shape).semantics {
-            contentDescription = "Trackpad for $computer"
-            stateDescription = if (held) "Dragging" else "Tap to click, hold to drag. Use two fingers to scroll or right click."
+            contentDescription = trf("Trackpad for %s",computer)
+            stateDescription = if (held) tr("Dragging") else tr("Tap to click, hold to drag. Use two fingers to scroll or right click.")
         }.pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
@@ -135,8 +137,8 @@ internal fun TouchSurface(modifier: Modifier, computer: String, send: (PadEvent)
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Icon(icons.TouchApp,null,Modifier.size(34.dp),tint = tint)
-            Text("Tap to click · Hold to drag",style = type.titleMedium,textAlign = TextAlign.Center)
-            Text("Two fingers to scroll or right click",style = type.bodyMedium,color = muted,textAlign = TextAlign.Center)
+            Text(tr("Tap to click · Hold to drag"),style = type.titleMedium,textAlign = TextAlign.Center)
+            Text(tr("Two fingers to scroll or right click"),style = type.bodyMedium,color = muted,textAlign = TextAlign.Center)
         }
     }
 }

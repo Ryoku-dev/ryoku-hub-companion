@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -22,9 +24,9 @@ import org.jetbrains.compose.resources.painterResource
 
 private val Bot.caption: String
     get() = when (permission) {
-        "full" -> "$status · Full access"
-        "read-only" -> "$status · Read-only"
-        "ask" -> "$status · Ask"
+        "full" -> trf("%s · Full access",status)
+        "read-only" -> trf("%s · Read-only",status)
+        "ask" -> trf("%s · Ask",status)
         else -> status
     }
 
@@ -37,20 +39,20 @@ fun Fleet(k: KitState, a: Actions) {
         if (k.bots.isEmpty() && !k.loading && k.error == null) {
             item {
                 Portraits()
-                Text("Create a bot in Ryoni on your computer.",Modifier.fillMaxWidth().padding(top = 14.dp),
+                Text(tr("Create a bot in Ryoni on your computer."),Modifier.fillMaxWidth().padding(top = 14.dp),
                     style = type.bodyLarge,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
             }
         }
         if (k.bots.isNotEmpty()) item {
             val busy = k.bots.count { it.state == "working" }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),verticalAlignment = Alignment.CenterVertically) {
-                Text("Bots",Modifier.weight(1f),style = type.headlineSmall)
-                if (busy > 0) Text("$busy working",style = type.labelLarge,color = colors.primary)
+                Text(tr("Bots"),Modifier.weight(1f),style = type.headlineSmall)
+                if (busy > 0) Text(trf("%d working",busy),style = type.labelLarge,color = colors.primary)
             }
         }
         items(k.bots,key = { it.id }) { bot ->
             Panel(Modifier.animateItem()) {
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button,onClickLabel = "Open conversation") {
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button,onClickLabel = tr("Open conversation")) {
                     a.kit(KitEvent.Open(bot))
                 }.padding(horizontal = 14.dp,vertical = 12.dp),verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -79,14 +81,14 @@ fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit
     val canSend = k.draft.isNotBlank() && !k.loading && !k.pending && k.error == null && bot.blocked.isEmpty()
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Glyph(Icons.AutoMirrored.Outlined.ArrowBack,"Back to bots") { a.kit(KitEvent.Back) }
+        Glyph(Icons.AutoMirrored.Outlined.ArrowBack,tr("Back to bots")) { a.kit(KitEvent.Back) }
         Portrait(bot.portrait,Modifier.size(42.dp))
         Column(Modifier.weight(1f)) {
             Text(bot.name,style = type.titleLarge,maxLines = 1,overflow = TextOverflow.Ellipsis)
             Text(bot.caption,style = type.bodyMedium,color = colors.onSurfaceVariant, maxLines = 1,overflow = TextOverflow.Ellipsis)
         }
-        if (manage!=null) Glyph(icons.Tune,"Manage "+bot.name,manage)
-        else Glyph(icons.Refresh,"Refresh messages") { a.kit(KitEvent.Refresh) }
+        if (manage!=null) Glyph(icons.Tune,trf("Manage %s",bot.name),manage)
+        else Glyph(icons.Refresh,tr("Refresh messages")) { a.kit(KitEvent.Refresh) }
     }
     if (k.loading || k.pending) LinearProgressIndicator(Modifier.fillMaxWidth())
     val scroll = rememberLazyListState()
@@ -105,24 +107,24 @@ fun ColumnScope.Conversation(k: KitState, bot: Bot, a: Actions, review:(()->Unit
             }
         }
         item {
-            Text(if (k.messages.isEmpty()) "Current conversation in Ryoni" else "Recent messages from Ryoni",
+            Text(if (k.messages.isEmpty()) tr("Current conversation in Ryoni") else tr("Recent messages from Ryoni"),
                 Modifier.fillMaxWidth().padding(vertical = 14.dp),style = type.bodyMedium,
                 color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
         }
     }
-    if (bot.queued>0) Text("${bot.queued} queued",style=type.labelMedium,color=colors.primary)
+    if (bot.queued>0) Text(trf("%d queued",bot.queued),style=type.labelMedium,color=colors.primary)
     k.error?.let { KitError(it,a) }
     if (bot.state=="approval" && review!=null) {
         Button(review,modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),shape = form.action) {
-            Text("Review request")
+            Text(tr("Review request"))
         }
     } else if (bot.blocked.isNotBlank()) Text(bot.blocked,Modifier.fillMaxWidth().padding(bottom = 16.dp),
         style = type.bodyMedium,color = colors.onSurfaceVariant)
     else OutlinedTextField(k.draft,{ a.kit(KitEvent.Message(it)) },Modifier.fillMaxWidth().padding(bottom = 14.dp),
-        shape = form.panel,maxLines = 4,enabled = !k.pending,placeholder = { Text("Message ${bot.name}") },
+        shape = form.panel,maxLines = 4,enabled = !k.pending,placeholder = { Text(trf("Message %s",bot.name)) },
         trailingIcon = {
             IconButton({ a.kit(KitEvent.Send) },enabled = canSend) {
-                Icon(Icons.AutoMirrored.Outlined.Send,"Send message")
+                Icon(Icons.AutoMirrored.Outlined.Send,tr("Send message"))
             }
         })
 }

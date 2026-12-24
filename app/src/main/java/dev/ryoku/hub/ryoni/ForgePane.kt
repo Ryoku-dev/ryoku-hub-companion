@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryoni
 
+import dev.ryoku.hub.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -78,12 +79,12 @@ internal fun ForgePane(link: LinkClient, peer: Peer, project: String, discuss:(S
                     request = 1
                 }
                 error = when (e.code) {
-                    403 -> "Unlock the desktop and allow Ryoni access in Super + K → Phone."
-                    404 -> "Check this repository and your GitHub access in Ryoni."
-                    else -> e.message ?: "Couldn't load this repository."
+                    403 -> tr("Unlock the desktop and allow Ryoni access in Super + K → Phone.")
+                    404 -> tr("Check this repository and your GitHub access in Ryoni.")
+                    else -> e.message ?: tr("Couldn't load this repository.")
                 }
             } catch(e:Exception) {
-                if (matches()) error="This project changed. Refresh the repository list."
+                if (matches()) error=tr("This project changed. Refresh the repository list.")
             }
         }
     }
@@ -101,9 +102,9 @@ internal fun ForgePane(link: LinkClient, peer: Peer, project: String, discuss:(S
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
             } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context,"No browser available.",Toast.LENGTH_SHORT).show()
+                Toast.makeText(context,tr("No browser available."),Toast.LENGTH_SHORT).show()
             } catch (_: SecurityException) {
-                Toast.makeText(context,"Browser access denied.",Toast.LENGTH_SHORT).show()
+                Toast.makeText(context,tr("Browser access denied."),Toast.LENGTH_SHORT).show()
             }
         },
         switchTab = { tab ->
@@ -136,7 +137,7 @@ internal fun Repositories(link:LinkClient,peer:Peer,data:WorkIndex,project:Strin
                 selected=index?.firstOrNull {it.id==project}?.id ?: index?.firstOrNull()?.id.orEmpty()
             } else {
                 index=null
-                error=(e as? LinkException)?.message ?: "Couldn’t find GitHub projects."
+                error=(e as? LinkException)?.message ?: tr("Couldn’t find GitHub projects.")
             }
         }
     }
@@ -148,7 +149,7 @@ internal fun Repositories(link:LinkClient,peer:Peer,data:WorkIndex,project:Strin
         else -> Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {ProjectMenu(repos,selected,{ selected=it })}
-                TextButton({retry++}) {Text("Rescan")}
+                TextButton({retry++}) {Text(tr("Rescan"))}
             }
             Box(Modifier.weight(1f)) {
                 val id=selected

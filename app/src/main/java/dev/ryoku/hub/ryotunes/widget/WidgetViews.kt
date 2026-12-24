@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryotunes.widget
 
+import dev.ryoku.hub.tr
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -25,19 +26,19 @@ internal fun widgetViews(context: Context, options: Bundle, state: WidgetState, 
 
     val primary = state.primary?.let(::transport) ?: open
     val description = when (state.primary) {
-        WidgetAction.Play -> R.string.ryotunes_widget_play
-        WidgetAction.Pause -> R.string.ryotunes_widget_pause
-        else -> R.string.ryotunes_widget_open
+        WidgetAction.Play -> tr("Play")
+        WidgetAction.Pause -> tr("Pause")
+        else -> tr("Open RyoTunes")
     }
-    val status = context.getString(when {
-        state.error -> R.string.ryotunes_widget_retry
-        state.loading -> R.string.ryotunes_widget_loading
-        state.resume -> R.string.ryotunes_widget_paused
-        track == null -> R.string.ryotunes_widget_browse
-        !state.active -> R.string.ryotunes_widget_paused
-        track.radio -> R.string.ryotunes_widget_radio
-        else -> R.string.ryotunes_widget_playing
-    })
+    val status = when {
+        state.error -> tr("Tap play to retry")
+        state.loading -> tr("Buffering…")
+        state.resume -> tr("Paused")
+        track == null -> tr("Find music")
+        !state.active -> tr("Paused")
+        track.radio -> tr("Live radio")
+        else -> tr("Now playing")
+    }
     val artist = track?.artist?.ifBlank { track.album }.orEmpty()
     fun layout(height: Int) = RemoteViews(context.packageName, R.layout.ryotunes_widget).apply {
         val compact = height < 116
@@ -46,7 +47,7 @@ internal fun widgetViews(context: Context, options: Bundle, state: WidgetState, 
         else setImageViewBitmap(R.id.ryo_backdrop, artwork)
         setOnClickPendingIntent(R.id.ryo_card, open)
         setViewVisibility(R.id.ryo_status, if (tall) View.VISIBLE else View.GONE)
-        setTextViewText(R.id.ryo_brand, if (artist.isBlank()) context.getString(R.string.ryotunes_widget_device) else status)
+        setTextViewText(R.id.ryo_brand, if (artist.isBlank()) tr("On this phone") else status)
         setTextViewText(R.id.ryo_title, track?.title ?: context.getString(R.string.ryotunes))
         setTextViewTextSize(R.id.ryo_title, TypedValue.COMPLEX_UNIT_SP, if (compact) 16f else if (tall) 22f else 18f)
         setTextViewText(R.id.ryo_artist, if (!tall && (state.error || state.loading)) status else artist.ifBlank { status })
@@ -54,7 +55,9 @@ internal fun widgetViews(context: Context, options: Bundle, state: WidgetState, 
         setViewVisibility(R.id.ryo_transport, if (compact) View.GONE else View.VISIBLE)
         val button = if (compact) R.id.ryo_mini_play else R.id.ryo_play
         setImageViewResource(button, if (state.active) R.drawable.ryo_widget_pause else R.drawable.ryo_widget_play)
-        setContentDescription(button, context.getString(description))
+        setContentDescription(button, description)
+        setContentDescription(R.id.ryo_previous, tr("Previous song"))
+        setContentDescription(R.id.ryo_next, tr("Next song"))
         setOnClickPendingIntent(button, primary)
         setViewVisibility(R.id.ryo_previous, if (state.previous) View.VISIBLE else View.GONE)
         setViewVisibility(R.id.ryo_next, if (state.next) View.VISIBLE else View.GONE)

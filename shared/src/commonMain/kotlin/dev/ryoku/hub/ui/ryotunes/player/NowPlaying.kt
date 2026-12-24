@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -38,7 +40,7 @@ internal fun RyoNowPlaying(
     }
     if (track == null) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            IconButton(actions::closePlayer) { Icon(icons.KeyboardArrowDown, "Minimize player") }
+            IconButton(actions::closePlayer) { Icon(icons.KeyboardArrowDown, tr("Minimize player")) }
             if (player.error != null) Text(player.error, Modifier.align(Alignment.Center).padding(24.dp))
             else CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
@@ -92,17 +94,17 @@ internal fun RyoNowPlaying(
                 IconButton({
                     if (panel == RyoPanel.Cover) actions.closePlayer() else panel = RyoPanel.Cover
                 }) {
-                    if (panel == RyoPanel.Cover) Icon(icons.KeyboardArrowDown, "Minimize player", Modifier.size(30.dp))
-                    else Icon(icons.Close, "Back to artwork")
+                    if (panel == RyoPanel.Cover) Icon(icons.KeyboardArrowDown, tr("Minimize player"), Modifier.size(30.dp))
+                    else Icon(icons.Close, tr("Back to artwork"))
                 }
                 if (panel == RyoPanel.Cover && track.youtubeId != null && actions is RyoSession &&
                     (watching || maxOf(track.durationMs,player.durationMs) <= 1_800_000L)) {
                     SongVideoToggle(watching) { watching = !watching }
                 } else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     val heading = when (panel) {
-                        RyoPanel.Cover -> if (track.radio) "Live radio" else if (track.youtubeId != null) "YouTube Music" else "Now playing"
-                        RyoPanel.Queue -> "Queue  ·  ${player.index + 1} / ${player.queue.size}"
-                        RyoPanel.Lyrics -> "Lyrics"
+                        RyoPanel.Cover -> if (track.radio) tr("Live radio") else if (track.youtubeId != null) "YouTube Music" else tr("Now playing")
+                        RyoPanel.Queue -> trf("Queue  ·  %d / %d",player.index + 1,player.queue.size)
+                        RyoPanel.Lyrics -> tr("Lyrics")
                     }
                     val lithic = form.style == Design.Lithic
                     Text(if (lithic) heading.uppercase() else heading, style = if (lithic) type.labelSmall else type.titleMedium,
@@ -111,7 +113,7 @@ internal fun RyoNowPlaying(
                     if (subtitle.isNotBlank()) Text(subtitle, style = type.bodySmall, color = colors.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton({ actions.options(track, nowPlaying = true) }) { Icon(icons.MoreVert, "Track options") }
+                IconButton({ actions.options(track, nowPlaying = true) }) { Icon(icons.MoreVert, tr("Track options")) }
             }
             if (wide) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 middle(Modifier.weight(1f).fillMaxHeight())
@@ -124,9 +126,9 @@ internal fun RyoNowPlaying(
         }
         if (!watching || panel != RyoPanel.Cover) player.error?.let { message ->
             Snackbar(Modifier.align(Alignment.TopCenter).padding(top = 54.dp), shape = form.panel, action = {
-                if (track.youtubeId != null && actions is RyoSession) TextButton({ actions.openYouTube(track) }) { Text("Open YouTube") }
+                if (track.youtubeId != null && actions is RyoSession) TextButton({ actions.openYouTube(track) }) { Text(tr("Open YouTube")) }
             }, dismissAction = {
-                IconButton(actions::clearError) { Icon(icons.Close, "Dismiss") }
+                IconButton(actions::clearError) { Icon(icons.Close, tr("Dismiss")) }
             }) { Text(message) }
         }
     }
@@ -146,7 +148,7 @@ private fun PlayerCover(track: RyoTrack, playing: Boolean, actions: RyoActions, 
                 else -> 0.dp
             }, shape)
             .clip(shape)
-            .clickable(role = Role.Button, onClickLabel = if (playing) "Pause" else "Play", onClick = actions::toggle),
+            .clickable(role = Role.Button, onClickLabel = if (playing) tr("Pause") else tr("Play"), onClick = actions::toggle),
             animationSpec = tween(form.duration, easing = form.curve)) {
             RyoCover(it.first, actions, Modifier.fillMaxSize(), large = true, bitmap = it.second)
         }
@@ -199,7 +201,7 @@ internal fun RyoMiniPlayer(player: RyoPlayback, actions: RyoActions) {
         .playerGestures(track, actions, expanded = false),
         shape = form.panel, color = lerp(colors.surface, accent, .13f),
         border = if (edged) BorderStroke(1.dp, colors.outlineVariant) else null) {
-        BoxWithConstraints(Modifier.clickable(role = Role.Button, onClickLabel = "Open player", onClick = actions::showPlayer)) {
+        BoxWithConstraints(Modifier.clickable(role = Role.Button, onClickLabel = tr("Open player"), onClick = actions::showPlayer)) {
             val previous = maxWidth >= 360.dp
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 RyoCover(track, actions, Modifier.size(44.dp).clip(form.panel), bitmap = image)
@@ -207,18 +209,18 @@ internal fun RyoMiniPlayer(player: RyoPlayback, actions: RyoActions) {
                     Text(track.title, style = type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(when {
                         player.error != null -> player.error
-                        player.loading -> "Buffering…"
+                        player.loading -> tr("Buffering…")
                         else -> track.byline()
                     }, style = type.bodyMedium, color = colors.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (previous) IconButton(actions::previous) { Icon(icons.SkipPrevious, "Previous track") }
+                if (previous) IconButton(actions::previous) { Icon(icons.SkipPrevious, tr("Previous track")) }
                 IconButton(actions::toggle) {
                     Crossfade(player.playing || player.loading, animationSpec = tween(form.press, easing = form.curve)) {
-                        Icon(if (it) icons.Pause else icons.PlayArrow, if (it) "Pause" else "Play", Modifier.size(30.dp))
+                        Icon(if (it) icons.Pause else icons.PlayArrow, if (it) tr("Pause") else tr("Play"), Modifier.size(30.dp))
                     }
                 }
-                IconButton(actions::next, enabled = player.canSkip) { Icon(icons.SkipNext, "Next track") }
+                IconButton(actions::next, enabled = player.canSkip) { Icon(icons.SkipNext, tr("Next track")) }
             }
             if (!track.radio && duration > 0) {
                 val progress = playbackFraction(player, duration, playbackMotion(player.playing && !player.loading))

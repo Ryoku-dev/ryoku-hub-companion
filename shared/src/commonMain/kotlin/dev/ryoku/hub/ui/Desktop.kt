@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -37,12 +39,12 @@ internal fun Home(s: HubState, a: Actions) {
             else {
                 if (d.sharing.phone) a.PhoneMirror(d,compact = true)
                 if (d.sharing == ScreenPhase.Ready) {
-                    Action("View desktop", icons.CastConnected) { a.open(Page.Viewer) }
+                    Action(tr("View desktop"), icons.CastConnected) { a.open(Page.Viewer) }
                 }
                 if (d.files) {
                     s.capture?.let { CameraOffer(it, s.progress == null, a) }
                     if (d.inbox.isNotEmpty()) Panel {
-                        Item(icons.Download, if (d.inbox.size == 1) "1 file waiting" else "${d.inbox.size} files waiting",
+                        Item(icons.Download, if (d.inbox.size == 1) tr("1 file waiting") else trf("%d files waiting",d.inbox.size),
                             d.inbox.first().name, { a.open(Page.Files) })
                     }
                 }
@@ -53,7 +55,7 @@ internal fun Home(s: HubState, a: Actions) {
                 if (d.controls) Volume(d,a)
                 if (d.files && !s.connected) StayConnected(a)
                 if (!d.files && !d.clipboard && !d.controls && !d.binder && d.vitals == null) {
-                    Panel { Item(icons.Lock, "Sharing paused", "Unlock your computer and check permissions in Ryoku Settings.") }
+                    Panel { Item(icons.Lock, tr("Sharing paused"), tr("Unlock your computer and check permissions in Ryoku Settings.")) }
                 }
             }
         }
@@ -93,17 +95,17 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Home,a::open,overWallpaper = true) }
                 if (d != null && d.battery >= 0 && !largeText && spaceForBattery) {
-                    Icon(icons.BatteryStd, "Computer battery", Modifier.size(17.dp),
+                    Icon(icons.BatteryStd, tr("Computer battery"), Modifier.size(17.dp),
                         tint = if (d.battery <= 15) Sun else Ivory)
                     Text("${d.battery}%", color = Ivory, style = type.labelLarge.copy(shadow = shade))
                 }
                 if (image != null && !largeText) IconButton({ expand = true },
                     Modifier.size(48.dp).background(Ink.copy(.55f), form.action)) {
-                    Icon(icons.OpenInFull, "View wallpaper", tint = Ivory, modifier = Modifier.size(21.dp))
+                    Icon(icons.OpenInFull, tr("View wallpaper"), tint = Ivory, modifier = Modifier.size(21.dp))
                 }
                 IconButton({ a.open(Page.Settings) },Modifier.size(48.dp).background(Ink.copy(.55f),form.action)) {
                     BadgedBox(badge = { if (s.release.offer != null) Badge(containerColor = colors.primary) }) {
-                        Icon(icons.Settings, "Settings", tint = Ivory, modifier = Modifier.size(23.dp))
+                        Icon(icons.Settings, tr("Settings"), tint = Ivory, modifier = Modifier.size(23.dp))
                     }
                 }
             }
@@ -113,11 +115,11 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
                 alpha = opening.value
             }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(form.panel)
-                    .clickable(role = Role.Button, onClickLabel = "Choose computer") {
+                    .clickable(role = Role.Button, onClickLabel = tr("Choose computer")) {
                         if (s.selected == null) a.open(Page.Pair) else choose = true
                     }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(d?.name ?: s.selected?.name ?: "Add computer",
+                        Text(d?.name ?: s.selected?.name ?: tr("Add computer"),
                             Modifier.weight(1f, fill = false).semantics { heading() },
                             style = (if (inline) type.displayMedium else type.headlineLarge).copy(shadow = shade), color = Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Icon(icons.ExpandMore, null, Modifier.padding(start = 5.dp).size(22.dp), tint = Ivory)
@@ -128,40 +130,40 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
                         Box(Modifier.size(14.dp).background(light.copy(.28f),shape).padding(3.dp).background(light,shape))
                         Spacer(Modifier.width(8.dp))
                         Text(when {
-                            d != null -> "Connected · ${d.route}" +
-                                if (largeText && d.battery >= 0) " · Battery ${d.battery}%" else ""
-                            s.selected == null -> "Ready to pair"
-                            s.offlineReason != null -> "Offline"
-                            else -> "Connecting…"
+                            d != null -> trf("Connected · %s",d.route) +
+                                if (largeText && d.battery >= 0) trf(" · Battery %d%%",d.battery) else ""
+                            s.selected == null -> tr("Ready to pair")
+                            s.offlineReason != null -> tr("Offline")
+                            else -> tr("Connecting…")
                         }, color = Ivory, style = type.bodyMedium.copy(shadow = shade))
                     }
                 }
                 if (inline && d?.files == true) {
                     Box(Modifier.width(161.dp)) {
-                        Action("Send files", icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
+                        Action(tr("Send files"), icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
                     }
                 }
             }
             if (!inline && d?.files == true) {
                 Spacer(Modifier.height(16.dp))
-                Action("Send files", icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
+                Action(tr("Send files"), icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
             }
         }
     }
     if (choose) Dialog({ choose = false }) {
         Panel {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Computers", Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { heading() },
+                Text(tr("Computers"), Modifier.padding(horizontal = 16.dp, vertical = 16.dp).semantics { heading() },
                     style = type.titleLarge)
                 for (peer in s.computers) Item(if (peer == s.selected) icons.CheckCircle else icons.Computer,
-                    peer.name, if (peer == s.selected) "Selected" else "", {
+                    peer.name, if (peer == s.selected) tr("Selected") else "", {
                         choose = false
                         if (peer != s.selected) a.select(peer.id)
                     }) {}
                 HorizontalDivider(color = colors.outlineVariant)
-                Item(icons.Add, "Pair a computer", action = { choose = false; a.open(Page.Pair) })
-                Item(icons.Hub, "LAN and Tailscale", action = { choose = false; a.open(Page.Network) })
-                Item(icons.Settings, "Connection settings", action = { choose = false; a.open(Page.Settings) })
+                Item(icons.Add, tr("Pair a computer"), action = { choose = false; a.open(Page.Pair) })
+                Item(icons.Hub, tr("LAN and Tailscale"), action = { choose = false; a.open(Page.Network) })
+                Item(icons.Settings, tr("Connection settings"), action = { choose = false; a.open(Page.Settings) })
             }
         }
     }
@@ -174,13 +176,13 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),verticalAlignment = Alignment.CenterVertically) {
                 Text(d.name,Modifier.weight(1f),style = type.titleLarge,color = Ivory)
-                IconButton({ expand = false }) { Icon(icons.Close,"Close",tint = Ivory) }
+                IconButton({ expand = false }) { Icon(icons.Close,tr("Close"),tint = Ivory) }
             }
             Crossfade(image,Modifier.weight(1f).fillMaxWidth(),animationSpec = tween(form.duration)) {
-                Image(it, "Current desktop wallpaper",Modifier.fillMaxSize(),contentScale = ContentScale.Fit)
+                Image(it, tr("Current desktop wallpaper"),Modifier.fillMaxSize(),contentScale = ContentScale.Fit)
             }
             if (d.controls) Box(Modifier.padding(horizontal = 24.dp)) {
-                Action("Next wallpaper",icons.Wallpaper) { a.control("nextWallpaper") }
+                Action(tr("Next wallpaper"),icons.Wallpaper) { a.control("nextWallpaper") }
             }
         }
     }
@@ -193,13 +195,13 @@ internal fun Volume(d: Desktop, a: Actions) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),verticalAlignment = Alignment.CenterVertically) {
         IconButton({ a.control("mute") },Modifier.background(colors.surface,form.action)) {
             Icon(if (d.muted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
-                if (d.muted) "Unmute desktop" else "Mute desktop",tint = colors.primary)
+                if (d.muted) tr("Unmute desktop") else tr("Mute desktop"),tint = colors.primary)
         }
         Slider(value, { level = it },Modifier.weight(1f).padding(horizontal = 15.dp),
             valueRange = 0f..100f, onValueChangeFinished = {
                 a.control("volume", (level ?: value).toInt())
                 level = null
             })
-        Text(if (d.muted) "Muted" else "${value.toInt()}%",style = type.titleMedium)
+        Text(if (d.muted) tr("Muted") else "${value.toInt()}%",style = type.titleMedium)
     }
 }

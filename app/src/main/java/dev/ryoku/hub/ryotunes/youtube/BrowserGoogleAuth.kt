@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryotunes.youtube
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -73,11 +75,11 @@ internal fun redirectQuery(requestLine: String): Map<String,String>? {
 }
 
 internal fun redirectCode(query: Map<String,String>,expectedState: String): String {
-    if (query["state"] != expectedState) throw IOException("Google sign-in didn’t finish.")
+    if (query["state"] != expectedState) throw IOException(tr("Google sign-in didn’t finish."))
     val error = query["error"]
     if (error != null) throw IOException(
-        if (error == "access_denied") "Google sign-in didn’t finish." else "Google couldn’t sign you in. Try again.")
-    return query["code"]?.takeIf { it.isNotBlank() } ?: throw IOException("Google sign-in didn’t finish.")
+        if (error == "access_denied") tr("Google sign-in didn’t finish.") else tr("Google couldn’t sign you in. Try again."))
+    return query["code"]?.takeIf { it.isNotBlank() } ?: throw IOException(tr("Google sign-in didn’t finish."))
 }
 
 // A browser may open a probe connection and stay silent; a read timeout keeps that
@@ -85,15 +87,15 @@ internal fun redirectCode(query: Map<String,String>,expectedState: String): Stri
 internal fun acceptRedirect(server: ServerSocket,state: String,readTimeoutMs: Int = 15_000): String {
     while (true) {
         val socket = try { server.accept() }
-            catch (_: SocketTimeoutException) { throw IOException("Google sign-in timed out. Try again.") }
+            catch (_: SocketTimeoutException) { throw IOException(tr("Google sign-in timed out. Try again.")) }
         socket.use {
             it.soTimeout = readTimeoutMs
             val line = try { it.getInputStream().bufferedReader().readLine() }
                 catch (_: SocketTimeoutException) { return@use }
             val query = line?.let(::redirectQuery) ?: return@use
             val code = redirectCode(query,state)
-            val body = ("<!doctype html><html><body><p>Signed in to Ryoku Hub. " +
-                "You can close this tab and return to the app.</p></body></html>").toByteArray(Charsets.UTF_8)
+            val body = ("<!doctype html><html><body><p>" +
+                tr("Signed in to Ryoku Hub. You can close this tab and return to the app.") + "</p></body></html>").toByteArray(Charsets.UTF_8)
             val head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
                 "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
             it.getOutputStream().apply { write(head.toByteArray(Charsets.US_ASCII)); write(body); flush() }
@@ -183,7 +185,7 @@ internal class BrowserGoogleAuth(private val activity: ComponentActivity) {
                 try {
                     activity.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: ActivityNotFoundException) {
-                    throw IOException("No browser available.")
+                    throw IOException(tr("No browser available."))
                 }
             }
             val code = withContext(Dispatchers.IO) { acceptRedirect(server,state) }
@@ -193,17 +195,17 @@ internal class BrowserGoogleAuth(private val activity: ComponentActivity) {
 
     private fun exchange(clientId: String,code: String,verifier: String,redirectUri: String): GoogleGrant {
         val (status,body) = tokenPost(tokenEndpoint,exchangeForm(clientId,code,verifier,redirectUri))
-        if (status != 200) throw IOException("Google couldn’t sign you in. Try again.")
-        return parseGrant(body) ?: throw IOException("Google couldn’t sign you in. Try again.")
+        if (status != 200) throw IOException(tr("Google couldn’t sign you in. Try again."))
+        return parseGrant(body) ?: throw IOException(tr("Google couldn’t sign you in. Try again."))
     }
 
     suspend fun refresh(clientId: String,refreshToken: String): GoogleGrant = withContext(Dispatchers.IO) {
         val (status,body) = tokenPost(tokenEndpoint,refreshForm(clientId,refreshToken))
         if (status != 200) {
             if (grantExpired(body)) throw YouTubeAccessExpired()
-            throw IOException("Check your connection and try again.")
+            throw IOException(tr("Check your connection and try again."))
         }
-        parseGrant(body) ?: throw IOException("Check your connection and try again.")
+        parseGrant(body) ?: throw IOException(tr("Check your connection and try again."))
     }
 
     suspend fun revoke(refreshToken: String) {

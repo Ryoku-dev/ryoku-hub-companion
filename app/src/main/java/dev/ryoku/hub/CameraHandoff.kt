@@ -46,7 +46,7 @@ internal class CameraHandoff(private val context: Context, private val saved: Sa
     suspend fun preview(): PhotoPreview {
         val source = original
         val target = jpeg
-        val folder = saved.get<String>("camera.folder") ?: throw LinkException("Request expired.")
+        val folder = saved.get<String>("camera.folder") ?: throw LinkException(tr("Request expired."))
         val restore = ready
         val image = withContext(Dispatchers.IO) {
             try {
@@ -69,12 +69,12 @@ internal class CameraHandoff(private val context: Context, private val saved: Sa
                 val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
                 BitmapFactory.decodeFile(target.path,opts)?.asImageBitmap() ?: throw IOException()
             } catch (_: IOException) {
-                throw LinkException("Couldn’t read this photo. Try another shot.")
+                throw LinkException(tr("Couldn’t read this photo. Try another shot."))
             } finally { source.delete() }
         }
         if (target != jpeg) {
             target.delete()
-            throw LinkException("Camera request changed.")
+            throw LinkException(tr("Camera request changed."))
         }
         saved["camera.ready"] = true
         return PhotoPreview(folder,image)

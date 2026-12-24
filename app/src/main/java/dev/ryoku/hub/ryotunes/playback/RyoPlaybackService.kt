@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryotunes.playback
 
+import dev.ryoku.hub.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -131,7 +132,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: RuntimeException) {
-                state.update { it.copy(error = "Couldn’t start playback. Try another song.") }
+                state.update { it.copy(error = tr("Couldn’t start playback. Try another song.")) }
             } finally {
                 if (starting && !isPlaybackOngoing && engine?.playWhenReady != true) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -241,7 +242,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     private fun validate(tracks: List<RyoTrack>): Boolean {
         if (tracks.isEmpty()) return false
         if (tracks.all { it.playable() }) return true
-        state.update { it.copy(error = "Choose audio on this phone or a secure stream.") }
+        state.update { it.copy(error = tr("Choose audio on this phone or a secure stream.")) }
         return false
     }
 
@@ -272,7 +273,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
     }
 
     suspend fun acceptDesktop(track: RyoTrack, position: Long, pauseDesktop: suspend () -> Long) {
-        if (!track.playable()) throw LinkException("Choose another song on your desktop.")
+        if (!track.playable()) throw LinkException(tr("Choose another song on your desktop."))
         cancelRadio()
         val player = player(restore = false)
         val requested = PlayQueue(listOf(track))
@@ -291,9 +292,9 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         try {
             player.prepare()
             if (withTimeoutOrNull(20_000) { ready.await() } != true || queue !== requested || player !== engine)
-                throw LinkException("Couldn’t load this song. Playback stayed on your computer.")
+                throw LinkException(tr("Couldn’t load this song. Playback stayed on your computer."))
             val at = pauseDesktop()
-            if (queue !== requested || player !== engine) throw LinkException("Playback changed on this phone.")
+            if (queue !== requested || player !== engine) throw LinkException(tr("Playback changed on this phone."))
             player.seekTo(at.coerceAtLeast(0))
             start(player)
         } finally {
@@ -477,16 +478,16 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         }
         cancelRadio()
         val unavailable = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<SongUnavailable>().firstOrNull()
-        val message = if (unavailable?.requiresConfirmation == true) "YouTube needs confirmation to play this track."
-        else if (unavailable != null) "This track is unavailable here."
+        val message = if (unavailable?.requiresConfirmation == true) tr("YouTube needs confirmation to play this track.")
+        else if (unavailable != null) tr("This track is unavailable here.")
         else when (error.errorCode) {
             PlaybackException.ERROR_CODE_IO_NO_PERMISSION, PlaybackException.ERROR_CODE_PERMISSION_DENIED ->
-                "Allow music access or pick this file again."
-            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "This song moved or was removed. Refresh your library."
+                tr("Allow music access or pick this file again.")
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> tr("This song moved or was removed. Refresh your library.")
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                "Can’t reach the stream. Check your connection and retry."
-            else -> if (state.value.current?.online == true) "This stream is unavailable. Try again later."
-                else "This phone couldn’t play the audio. Try another file."
+                tr("Can’t reach the stream. Check your connection and retry.")
+            else -> if (state.value.current?.online == true) tr("This stream is unavailable. Try again later.")
+                else tr("This phone couldn’t play the audio. Try another file.")
         }
         state.update { it.copy(error = message) }
     }

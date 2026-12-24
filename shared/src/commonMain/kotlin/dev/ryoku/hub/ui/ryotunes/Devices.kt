@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -21,8 +23,8 @@ internal fun PlaybackDevices(s: HubState,hub: Actions) {
         hub.open(page)
     }
     MusicSheet(::close) {
-        Text("Connect",Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
-        Item(icons.Headphones,"Audio output","Phone, speakers or headphones",{
+        Text(tr("Connect"),Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
+        Item(icons.Headphones,tr("Audio output"),tr("Phone, speakers or headphones"),{
             close()
             a.chooseOutput()
         })
@@ -31,37 +33,37 @@ internal fun PlaybackDevices(s: HubState,hub: Actions) {
             Row(Modifier.padding(start = 18.dp,end = 8.dp,top = 10.dp),verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(peer.name,style = type.titleLarge)
-                    Text(if (d == null) "Offline" else "Connected · ${d.route}",style = type.bodyMedium,
+                    Text(if (d == null) tr("Offline") else trf("Connected · %s",d.route),style = type.bodyMedium,
                         color = colors.onSurfaceVariant)
                 }
-                IconButton(hub::refresh) { Icon(icons.Refresh,"Refresh connection") }
+                IconButton(hub::refresh) { Icon(icons.Refresh,tr("Refresh connection")) }
             }
             if (d != null) {
                 d.inbox.filter { it.tune != null }.forEach { offer ->
                     val track = offer.tune ?: return@forEach
                     Item(icons.PlayCircle,track.title.ifBlank { offer.name },
-                        "Continue on phone at ${ryoTime(track.positionMs)}",{
+                        trf("Continue on phone at %s",ryoTime(track.positionMs)),{
                             a.sheets.reset()
                             hub.playHere(offer.id)
                         })
                 }
-                Item(icons.Computer,"Control desktop music",
-                    d.track.ifBlank { "Open desktop music controls" },{
+                Item(icons.Computer,tr("Control desktop music"),
+                    d.track.ifBlank { tr("Open desktop music controls") },{
                         a.sheets.reset()
                         hub.controlDesktop()
                     })
                 song?.let { track ->
-                    if (track.canContinue) Item(icons.Computer,"Continue on desktop",
+                    if (track.canContinue) Item(icons.Computer,tr("Continue on desktop"),
                         track.title,{ a.sendToDesktop(track) })
-                    else if (!track.online) Item(icons.Send,"Send audio file to PC",
+                    else if (!track.online) Item(icons.Send,tr("Send audio file to PC"),
                         track.title,{ a.sendToDesktop(track) })
                 }
             }
             s.computers.filter { it != peer }.forEach { other ->
-                Item(icons.SwapHoriz,"Switch to ${other.name}",action = { hub.select(other.id) })
+                Item(icons.SwapHoriz,trf("Switch to %s",other.name),action = { hub.select(other.id) })
             }
         }
-        Item(icons.QrCodeScanner,if (peer == null) "Pair a Ryoku desktop" else "Pair another computer",
-            "Scan the code in Super + K → Phone",{ open(Page.Pair) })
+        Item(icons.QrCodeScanner,if (peer == null) tr("Pair a Ryoku desktop") else tr("Pair another computer"),
+            tr("Scan the code in Super + K → Phone"),{ open(Page.Pair) })
     }
 }

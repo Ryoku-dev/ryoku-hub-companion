@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -38,7 +40,7 @@ internal fun ChartPager(page: YouTubePage,a: RyoSession,active: String?,featured
                         Text(song.title,style = type.headlineSmall,color = Ivory,maxLines = 2,overflow = TextOverflow.Ellipsis)
                         Text(song.byline(),color = Ivory.copy(.88f),style = type.bodyMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
                     }
-                    Icon(if (active == song.id) icons.GraphicEq else icons.PlayArrow,"Play ${song.title}",
+                    Icon(if (active == song.id) icons.GraphicEq else icons.PlayArrow,trf("Play %s",song.title),
                         Modifier.background(Ivory,form.action).padding(10.dp).size(27.dp),tint = Ink)
                 }
             }
@@ -48,7 +50,7 @@ internal fun ChartPager(page: YouTubePage,a: RyoSession,active: String?,featured
 
 @Composable
 internal fun CollectionShelf(shelf: YouTubeShelf,a: RyoSession,enter: (YouTubeCard) -> Unit) {
-    MusicHeading(shelf.title.ifBlank { "On YouTube Music" })
+    MusicHeading(shelf.title.ifBlank { tr("On YouTube Music") })
     LazyRow(contentPadding = PaddingValues(horizontal = 18.dp),horizontalArrangement = Arrangement.spacedBy(13.dp)) {
         items(shelf.cards,key = { it.id }) { card ->
             Column(Modifier.width(132.dp).clip(form.panel).clickable { enter(card) }.padding(bottom = 4.dp)) {
@@ -90,8 +92,8 @@ internal fun CollectionHeader(card: YouTubeCard,songs: List<RyoTrack>,a: RyoSess
         PlaylistHero(card.title,songs,a,card) {
             if (songs.isNotEmpty()) {
                 DownloadButton(a,songs,loadAll)
-                IconButton({ a.sheets.adding = songs }) { Icon(icons.LibraryAdd,"Add to playlist") }
-                IconButton({ a.shareList(card.title,songs) }) { Icon(icons.Share,"Share songs") }
+                IconButton({ a.sheets.adding = songs }) { Icon(icons.LibraryAdd,tr("Add to playlist")) }
+                IconButton({ a.shareList(card.title,songs) }) { Icon(icons.Share,tr("Share songs")) }
             }
         }
         return
@@ -104,19 +106,19 @@ internal fun CollectionHeader(card: YouTubeCard,songs: List<RyoTrack>,a: RyoSess
                 if (card.subtitle.isNotBlank()) Text(card.subtitle,style = type.bodyMedium,color = colors.onSurfaceVariant,maxLines = 2,overflow = TextOverflow.Ellipsis)
             }
             if (!card.artist && songs.isNotEmpty()) IconButton({ a.shareList(card.title,songs) }) {
-                Icon(icons.Share,"Share songs")
+                Icon(icons.Share,tr("Share songs"))
             }
         }
         if (songs.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button({ a.listen(songs) },Modifier.weight(1f),shape = form.action) {
                 Icon(icons.PlayArrow,null)
-                Text(if (card.artist) "Top songs" else "Play",Modifier.padding(start = 5.dp))
+                Text(if (card.artist) tr("Top songs") else tr("Play"),Modifier.padding(start = 5.dp))
             }
-            IconButton({ a.listen(songs,mixed = true) }) { Icon(icons.Shuffle,"Shuffle") }
+            IconButton({ a.listen(songs,mixed = true) }) { Icon(icons.Shuffle,tr("Shuffle")) }
             if (!card.artist) DownloadButton(a,songs,loadAll)
-            IconButton({ a.sheets.adding = songs }) { Icon(icons.LibraryAdd,"Add to playlist") }
-            if (card.artist) IconButton({ a.shareList(card.title,songs) }) { Icon(icons.Share,"Share songs") }
+            IconButton({ a.sheets.adding = songs }) { Icon(icons.LibraryAdd,tr("Add to playlist")) }
+            if (card.artist) IconButton({ a.shareList(card.title,songs) }) { Icon(icons.Share,tr("Share songs")) }
         }
     }
 }

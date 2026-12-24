@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -47,13 +49,13 @@ internal fun ColumnScope.ShareDesktop(s: HubState, a: Actions) {
                 }.size(23.dp).background(Ink,design.panel),tint = Ivory)
             }
             Spacer(Modifier.height(45.dp))
-            Text(s.selected?.name ?: "Your desktop",style = type.headlineLarge,color = Ivory,
+            Text(s.selected?.name ?: tr("Your desktop"),style = type.headlineLarge,color = Ivory,
                 maxLines = 1,overflow = TextOverflow.Ellipsis)
-            Text(if (d == null) "Not connected" else d.route + "  ·  " + when {
-                !d.screen -> "Sharing is off"
-                !d.input -> "View only"
-                d.directTouch -> "Touch and trackpad"
-                else -> "Trackpad"
+            Text(if (d == null) tr("Not connected") else d.route + "  ·  " + when {
+                !d.screen -> tr("Sharing is off")
+                !d.input -> tr("View only")
+                d.directTouch -> tr("Touch and trackpad")
+                else -> tr("Trackpad")
             },style = type.bodyMedium,color = Ivory)
         }
     }
@@ -63,59 +65,59 @@ internal fun ColumnScope.ShareDesktop(s: HubState, a: Actions) {
     }
     if (!d.screen) {
         Panel {
-            Item(icons.DesktopAccessDisabled,"Allow desktop sharing",
-                "On ${d.name}, open Super + K → Phone → Mirror screen → Desktop to phone, then turn on Share desktop.")
-            Item(icons.TouchApp,"Want to control it too?",
-                "Enable Trackpad & keyboard in the same place. You can leave it off to just watch.")
+            Item(icons.DesktopAccessDisabled,tr("Allow desktop sharing"),
+                trf("On %s, open Super + K → Phone → Mirror screen → Desktop to phone, then turn on Share desktop.",d.name))
+            Item(icons.TouchApp,tr("Want to control it too?"),
+                tr("Enable Trackpad & keyboard in the same place. You can leave it off to just watch."))
         }
     } else {
         val phase = d.sharing
         if (phase.phone) {
-            Panel { Item(icons.CastConnected,"Phone sharing is open","End the session in Phone to desktop first.") }
+            Panel { Item(icons.CastConnected,tr("Phone sharing is open"),tr("End the session in Phone to desktop first.")) }
             return
         }
-        Action(if (phase == ScreenPhase.Ready) "View desktop" else "Begin sharing", icons.CastConnected) { a.open(Page.Viewer) }
+        Action(if (phase == ScreenPhase.Ready) tr("View desktop") else tr("Begin sharing"), icons.CastConnected) { a.open(Page.Viewer) }
         Text(when (phase) {
-            ScreenPhase.Ready -> "Your display is ready. Leaving Hub ends the session."
-            ScreenPhase.Choosing -> "The display picker is open on ${d.name}."
-            else -> "The display picker will open on ${d.name}. Choose a display there to start."
+            ScreenPhase.Ready -> tr("Your display is ready. Leaving Hub ends the session.")
+            ScreenPhase.Choosing -> trf("The display picker is open on %s.",d.name)
+            else -> trf("The display picker will open on %s. Choose a display there to start.",d.name)
         },style = type.bodyMedium,color = colors.onSurfaceVariant)
-        Section("Picture")
-        Sections(listOf("Balanced","Sharper"),if (s.sharp) 1 else 0) { a.quality(it == 1) }
+        Section(tr("Picture"))
+        Sections(listOf(tr("Balanced"),tr("Sharper")),if (s.sharp) 1 else 0) { a.quality(it == 1) }
         AnimatedContent(s.sharp) { sharp ->
-            Text(if (sharp) "Up to 1080p at 60 fps. Best on fast Wi-Fi."
-                else "Up to 720p at 30 fps. Uses less bandwidth.",
+            Text(if (sharp) tr("Up to 1080p at 60 fps. Best on fast Wi-Fi.")
+                else tr("Up to 720p at 30 fps. Uses less bandwidth."),
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
-        if (!d.input) Panel { Item(icons.Visibility,"View only","For control, enable Trackpad & keyboard in Super + K → Phone → Access → Remote.") }
+        if (!d.input) Panel { Item(icons.Visibility,tr("View only"),tr("For control, enable Trackpad & keyboard in Super + K → Phone → Access → Remote.")) }
     }
     var guide by remember { mutableStateOf(false) }
-    Panel { Item(icons.Gesture,"Gestures","Tap, scroll, zoom and type",{ guide = true }) }
+    Panel { Item(icons.Gesture,tr("Gestures"),tr("Tap, scroll, zoom and type"),{ guide = true }) }
     if (guide) GestureGuide { guide = false }
 }
 
 @Composable
 internal fun GestureGuide(close: () -> Unit) {
-    AlertDialog(onDismissRequest = close,shape = form.shape(form.dialog),title = { Text("On the desktop") },
+    AlertDialog(onDismissRequest = close,shape = form.shape(form.dialog),title = { Text(tr("On the desktop")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                listOf("Tap to click. Hold to drag. Slide to move the pointer or pan a zoomed view.",
-                    "Tap to right-click. Slide to scroll. Pinch to zoom.",
-                    "Tap for the keyboard. Slide to pan when zoomed in.",
-                    "Tap to hide or show controls.").forEachIndexed { index, hint ->
+                listOf(tr("Tap to click. Hold to drag. Slide to move the pointer or pan a zoomed view."),
+                    tr("Tap to right-click. Slide to scroll. Pinch to zoom."),
+                    tr("Tap for the keyboard. Slide to pan when zoomed in."),
+                    tr("Tap to hide or show controls.")).forEachIndexed { index, hint ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Box(Modifier.size(38.dp).background(colors.primaryContainer,form.action),contentAlignment = Alignment.Center) {
                             Text((index+1).toString(),style = type.titleMedium,color = colors.onPrimaryContainer)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(if (index == 0) "One finger" else listOf("","Two fingers","Three fingers","Four fingers")[index],
+                            Text(if (index == 0) tr("One finger") else listOf("",tr("Two fingers"),tr("Three fingers"),tr("Four fingers"))[index],
                                 style = type.titleMedium)
                             Text(hint,style = type.bodyMedium)
                         }
                     }
                 }
-                Text("Touch points at what you tap. Trackpad moves the pointer from anywhere. With multiple displays, use Trackpad.",
+                Text(tr("Touch points at what you tap. Trackpad moves the pointer from anywhere. With multiple displays, use Trackpad."),
                     style = type.bodySmall,color = colors.onSurfaceVariant)
             }
-        },confirmButton = { TextButton(close) { Text("Got it") } })
+        },confirmButton = { TextButton(close) { Text(tr("Got it")) } })
 }

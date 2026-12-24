@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -29,11 +31,11 @@ fun ProjectMenu(projects:List<Project>, selected:String, choose:(String)->Unit) 
     var visible by remember { mutableStateOf(false) }
     TextButton({ visible=true },shape = form.action) {
         Icon(icons.FolderOpen,null,Modifier.size(19.dp))
-        Text(projects.find { it.id==selected }?.name ?: "All projects",
+        Text(projects.find { it.id==selected }?.name ?: tr("All projects"),
             Modifier.padding(horizontal = 6.dp).weight(1f,fill = false),maxLines = 1,overflow = TextOverflow.Ellipsis)
         Icon(icons.ExpandMore,null,Modifier.size(18.dp))
     }
-    if (visible) ProjectPicker("Projects",projects,selected,{ visible=false },choose)
+    if (visible) ProjectPicker(tr("Projects"),projects,selected,{ visible=false },choose)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,16 +47,16 @@ internal fun ProjectPicker(title:String, projects:List<Project>, selected:String
         Column(Modifier.padding(horizontal=18.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(title,style=type.titleLarge)
             if (projects.size>7) OutlinedTextField(query,{ query=it },Modifier.fillMaxWidth(),singleLine = true,
-                shape = form.panel,leadingIcon = { Icon(icons.Search,null) },placeholder = { Text("Find a project") })
+                shape = form.panel,leadingIcon = { Icon(icons.Search,null) },placeholder = { Text(tr("Find a project")) })
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                if (matches.isEmpty()) item { Text("No matching projects",Modifier.padding(vertical = 16.dp)) }
+                if (matches.isEmpty()) item { Text(tr("No matching projects"),Modifier.padding(vertical = 16.dp)) }
                 items(matches,key = {it.id}) { entry ->
                     Row(Modifier.fillMaxWidth().clip(form.panel).clickable(role = Role.Button) { close(); choose(entry.id) }
                         .heightIn(min = 52.dp).padding(horizontal = 8.dp),verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(if (entry.local) icons.Forum else icons.FolderOpen,null,Modifier.size(20.dp))
                         Text(entry.name,Modifier.weight(1f),style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
-                        if (entry.id==selected) Icon(icons.Check,"Selected",tint = colors.primary)
+                        if (entry.id==selected) Icon(icons.Check,tr("Selected"),tint = colors.primary)
                     }
                 }
             }
@@ -62,8 +64,15 @@ internal fun ProjectPicker(title:String, projects:List<Project>, selected:String
     }
 }
 
-internal enum class ThreadFilter(val label:String) {
-    Recent("Recent"), Attention("Needs you"), Working("Working"), Drafts("Drafts"), History("History")
+internal enum class ThreadFilter {
+    Recent, Attention, Working, Drafts, History;
+    val label get() = when (this) {
+        Recent -> tr("Recent")
+        Attention -> tr("Needs you")
+        Working -> tr("Working")
+        Drafts -> tr("Drafts")
+        History -> tr("History")
+    }
 }
 
 internal fun WorkIndex.threadGroups(project:String,query:String,filter:ThreadFilter,drafts:Set<String>):Map<Project,List<ThreadItem>> {
@@ -87,7 +96,7 @@ internal fun WorkIndex.threadGroups(project:String,query:String,filter:ThreadFil
             it.id in drafts -> 2
             else -> 3
         }
-    }.groupBy { names[it.project] ?: Project(it.project,"Project",false) }
+    }.groupBy { names[it.project] ?: Project(it.project,tr("Project"),false) }
 }
 
 internal fun List<ThreadItem>.previewLimit(position:Int,drafts:Set<String>):Int {
@@ -149,23 +158,23 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                 Modifier.fillMaxWidth().focusRequester(focus),singleLine=true,shape=form.action,
                 keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
                 keyboardActions=KeyboardActions(onSearch={ keyboard.clearFocus() }),
-                leadingIcon={ Icon(icons.Search,null) },placeholder={ Text("Threads or projects") },
-                trailingIcon={ IconButton(::closeSearch) { Icon(icons.Close,"Close search") } })
+                leadingIcon={ Icon(icons.Search,null) },placeholder={ Text(tr("Threads or projects")) },
+                trailingIcon={ IconButton(::closeSearch) { Icon(icons.Close,tr("Close search")) } })
             LaunchedEffect(Unit) { focus.requestFocus() }
         } else Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text(if (history) "History" else "Threads",Modifier.weight(1f).semantics { heading() },
+            Text(if (history) tr("History") else tr("Threads"),Modifier.weight(1f).semantics { heading() },
                 style=type.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
             IconButton({switch(ThreadFilter.History)}) {
-                if (history) Icon(icons.Forum,"Recent threads",tint=colors.primary)
-                else Icon(icons.History,"Thread history")
+                if (history) Icon(icons.Forum,tr("Recent threads"),tint=colors.primary)
+                else Icon(icons.History,tr("Thread history"))
             }
-            IconButton({ searching=true }) { Icon(icons.Search,"Search threads") }
-            FilledIconButton(::compose,enabled=!pending,shape=form.action) { Icon(icons.Add,"New thread") }
+            IconButton({ searching=true }) { Icon(icons.Search,tr("Search threads")) }
+            FilledIconButton(::compose,enabled=!pending,shape=form.action) { Icon(icons.Add,tr("New thread")) }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             Box(Modifier.widthIn(max=200.dp)) {
-                ProjectMenu(listOf(Project("","All projects",false))+index.projects,project,select)
+                ProjectMenu(listOf(Project("",tr("All projects"),false))+index.projects,project,select)
             }
             if (!history) for ((kind,n) in counts) if (n>0 || filter==kind) FilterChip(filter==kind,{ switch(kind) },
                 shape=form.action,label={ Text("${kind.label}  $n",style=type.labelMedium) },
@@ -174,17 +183,17 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
         PullToRefreshBox(refreshing,refresh,Modifier.fillMaxSize()) {
             if (groups.isEmpty()) {
                 when {
-                    query.isNotBlank() -> RyoniIntro("No matching threads") {
-                        TextButton(::closeSearch,shape=form.action) { Text("Clear search") }
+                    query.isNotBlank() -> RyoniIntro(tr("No matching threads")) {
+                        TextButton(::closeSearch,shape=form.action) { Text(tr("Clear search")) }
                     }
-                    history -> RyoniIntro("No history","Settled and snoozed threads will appear here.")
+                    history -> RyoniIntro(tr("No history"),tr("Settled and snoozed threads will appear here."))
                     filter!=ThreadFilter.Recent -> RyoniIntro(when (filter) {
-                        ThreadFilter.Drafts -> "No drafts on this phone"
-                        ThreadFilter.Attention -> "You’re caught up"
-                        else -> "No threads running"
-                    }) { TextButton({ switch(ThreadFilter.Recent) },shape=form.action) { Text("All threads") } }
-                    else -> RyoniIntro("What are we working on?") {
-                        Action("New thread",icons.Edit,enabled=!pending,onClick=::compose)
+                        ThreadFilter.Drafts -> tr("No drafts on this phone")
+                        ThreadFilter.Attention -> tr("You’re caught up")
+                        else -> tr("No threads running")
+                    }) { TextButton({ switch(ThreadFilter.Recent) },shape=form.action) { Text(tr("All threads")) } }
+                    else -> RyoniIntro(tr("What are we working on?")) {
+                        Action(tr("New thread"),icons.Edit,enabled=!pending,onClick=::compose)
                     }
                 }
             } else {
@@ -210,7 +219,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                             if (overview && maxOf(4,preview)<threads.size) item(key = "more/$id") {
                                 TextButton({more=if (id in more) more-id else more+id},shape = form.action,
                                     modifier = Modifier.padding(start = 24.dp)) {
-                                    Text(if (id in more) "Show fewer" else "Show ${threads.size-limit} more",style = type.labelMedium)
+                                    Text(if (id in more) tr("Show fewer") else trf("Show %d more",threads.size-limit),style = type.labelMedium)
                                 }
                             }
                         }
@@ -226,8 +235,8 @@ private fun ProjectHeader(project:Project,count:Int,expanded:Boolean,enabled:Boo
     val turn by animateFloatAsState(if (expanded) 90f else 0f,tween(form.press,easing = form.curve))
     Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clip(form.panel).clickable(role = Role.Button,
-            onClickLabel = if (expanded) "Collapse project" else "Expand project",onClick = toggle)
-            .semantics { heading(); stateDescription=if (expanded) "Expanded" else "Collapsed" }
+            onClickLabel = if (expanded) tr("Collapse project") else tr("Expand project"),onClick = toggle)
+            .semantics { heading(); stateDescription=if (expanded) tr("Expanded") else tr("Collapsed") }
             .heightIn(min = 48.dp),verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Icon(icons.ChevronRight,null,Modifier.size(20.dp).rotate(turn),tint = colors.onSurfaceVariant)
@@ -235,7 +244,7 @@ private fun ProjectHeader(project:Project,count:Int,expanded:Boolean,enabled:Boo
             Text(project.name,Modifier.weight(1f,fill = false),style = type.titleMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
             Text(count.toString(),style = type.labelMedium,color = colors.onSurfaceVariant)
         }
-        IconButton(add,enabled = enabled) { Icon(icons.Add,"New thread in ${project.name}",Modifier.size(20.dp)) }
+        IconButton(add,enabled = enabled) { Icon(icons.Add,trf("New thread in %s",project.name),Modifier.size(20.dp)) }
     }
 }
 
@@ -245,10 +254,10 @@ private fun ThreadRow(entry:ThreadItem,draft:Boolean,pending:Boolean,open:(Threa
     var menu by remember(entry.state) { mutableStateOf(false) }
     val actions = entry.organizeActions()
     val status = when (entry.state) {
-        "attention" -> "Needs you"
-        "working" -> "Working"
-        "snoozed" -> "Snoozed"
-        "settled" -> "Settled"
+        "attention" -> tr("Needs you")
+        "working" -> tr("Working")
+        "snoozed" -> tr("Snoozed")
+        "settled" -> tr("Settled")
         else -> ""
     }
     val highlighted = entry.state=="attention" || entry.state=="working" || draft
@@ -270,7 +279,7 @@ private fun ThreadRow(entry:ThreadItem,draft:Boolean,pending:Boolean,open:(Threa
     Row(modifier.fillMaxWidth().padding(bottom=if (material) 2.dp else 4.dp).clip(shape)
         .background(fill).then(if (form.style==Design.Fluent) Modifier.border(1.dp,colors.outlineVariant,shape) else Modifier)
         .combinedClickable(role = Role.Button,
-        onLongClickLabel = "Thread actions",onLongClick = if (actions.isEmpty()) null else ({ menu=true }),
+        onLongClickLabel = tr("Thread actions"),onLongClick = if (actions.isEmpty()) null else ({ menu=true }),
         onClick = { open(entry) }).heightIn(min=if (material) 72.dp else 64.dp).padding(start=16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(24.dp),contentAlignment = Alignment.Center) {
@@ -285,7 +294,7 @@ private fun ThreadRow(entry:ThreadItem,draft:Boolean,pending:Boolean,open:(Threa
         }
         Column(Modifier.weight(1f).padding(horizontal=12.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Text(entry.title,style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
-            val note = listOf(if (draft) "Draft" else "",status,entry.model).filter { it.isNotBlank() }.joinToString(" · ")
+            val note = listOf(if (draft) tr("Draft") else "",status,entry.model).filter { it.isNotBlank() }.joinToString(" · ")
             if (note.isNotEmpty()) Text(note,style = type.bodyMedium,maxLines = 1,overflow = TextOverflow.Ellipsis,
                 color = if (highlighted) colors.primary else colors.onSurfaceVariant)
         }
@@ -293,15 +302,15 @@ private fun ThreadRow(entry:ThreadItem,draft:Boolean,pending:Boolean,open:(Threa
         Box {
             if (actions.isEmpty()) Icon(icons.ChevronRight,null,Modifier.size(48.dp).padding(14.dp),tint = colors.primary)
             else IconButton({ menu=true },enabled = !pending) {
-                Icon(icons.MoreHoriz,"Actions for ${entry.title}",Modifier.size(19.dp),tint = colors.onSurfaceVariant)
+                Icon(icons.MoreHoriz,trf("Actions for %s",entry.title),Modifier.size(19.dp),tint = colors.onSurfaceVariant)
             }
             DropdownMenu(menu,{menu=false},shape = form.panel) {
                 for (action in actions) DropdownMenuItem(text = {
                     Text(when (action) {
-                        "settle" -> "Settle"
-                        "snooze" -> "Snooze for 1 hour"
-                        "wake" -> "Wake now"
-                        else -> "Reopen"
+                        "settle" -> tr("Settle")
+                        "snooze" -> tr("Snooze for 1 hour")
+                        "wake" -> tr("Wake now")
+                        else -> tr("Reopen")
                     })
                 },enabled = !pending,onClick = { menu=false; organize(entry,action) })
             }

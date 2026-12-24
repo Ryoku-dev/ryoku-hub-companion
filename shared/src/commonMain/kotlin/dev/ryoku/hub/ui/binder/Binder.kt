@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -36,8 +38,8 @@ internal fun BinderLink(open: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(15.dp)) {
             CardFan(Modifier.size(54.dp,52.dp))
             Column(Modifier.weight(1f)) {
-                Text("Binder", style = type.titleMedium)
-                Text("System card and collection",style = type.bodyMedium,color = colors.onSurfaceVariant)
+                Text(tr("Binder"), style = type.titleMedium)
+                Text(tr("System card and collection"),style = type.bodyMedium,color = colors.onSurfaceVariant)
             }
             Icon(icons.ChevronRight,null,tint = colors.onSurfaceVariant)
         }
@@ -74,20 +76,20 @@ private fun CardFan(modifier: Modifier) {
 internal fun BinderAccess(s: HubState,a: Actions) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Header("Binder",a::back)
+        Header(tr("Binder"),a::back)
         if (s.desktop == null) {
             ConnectionHint(s,a)
             return@Column
         }
         CardFan(Modifier.size(168.dp,164.dp))
-        Text("Bring your cards along",style = type.headlineSmall,textAlign = TextAlign.Center)
-        Text("Show your system card, share a still or an animation, and scan a friend’s card into your collection.",
+        Text(tr("Bring your cards along"),style = type.headlineSmall,textAlign = TextAlign.Center)
+        Text(tr("Show your system card, share a still or an animation, and scan a friend’s card into your collection."),
             style = type.bodyLarge,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
         Panel {
-            Item(icons.CollectionsBookmark,"Turn on Card Binder",
-                "On ${s.desktop.name}, open Super + K → Phone → Access → Share. Unlock the desktop to use your cards.")
+            Item(icons.CollectionsBookmark,tr("Turn on Card Binder"),
+                trf("On %s, open Super + K → Phone → Access → Share. Unlock the desktop to use your cards.",s.desktop.name))
         }
-        Action("Check access",icons.Refresh,onClick = a::refresh)
+        Action(tr("Check access"),icons.Refresh,onClick = a::refresh)
     }
 }
 
@@ -101,27 +103,27 @@ fun BinderAlbum(
     val friends = book.tab == BinderTab.Friends
     val ready = book.busy == null
     val name = when (book.tab) {
-        BinderTab.Card, BinderTab.Friends -> "Binder"
-        BinderTab.Scan -> "Scan a card"
-        BinderTab.Review -> "Add this card?"
-        BinderTab.Detail -> book.selected?.name ?: "Collected card"
+        BinderTab.Card, BinderTab.Friends -> tr("Binder")
+        BinderTab.Scan -> tr("Scan a card")
+        BinderTab.Review -> tr("Add this card?")
+        BinderTab.Detail -> book.selected?.name ?: tr("Collected card")
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Header(name,{ action(BinderEvent.Back) }) {
             if (mine || friends || book.tab == BinderTab.Detail)
-                Glyph(icons.Refresh,"Refresh cards") { action(BinderEvent.Reload) }
+                Glyph(icons.Refresh,tr("Refresh cards")) { action(BinderEvent.Reload) }
             if (mine || friends) {
                 FilledTonalButton({ action(BinderEvent.Scan) },shape = form.action,
                     contentPadding = PaddingValues(horizontal = 14.dp)) {
                     Icon(icons.DocumentScanner,null,Modifier.size(20.dp))
-                    Text("Scan",Modifier.padding(start = 8.dp),style = type.labelLarge)
+                    Text(tr("Scan"),Modifier.padding(start = 8.dp),style = type.labelLarge)
                 }
             }
         }
         if (mine || friends) {
             val count = book.cards?.size
-            Sections(listOf("My card",if (count == null) "Collection" else "Collection  ·  $count"),if (mine) 0 else 1) {
+            Sections(listOf(tr("My card"),if (count == null) tr("Collection") else trf("Collection  ·  %d",count)),if (mine) 0 else 1) {
                 action(if (it == 0) BinderEvent.Mine else BinderEvent.Friends)
             }
         }
@@ -142,9 +144,9 @@ fun BinderAlbum(
                     if (book.cards?.isNotEmpty() == true) CardCollection(book.cards,preview,open)
                     else if (ready && book.error == null) EmptyBinder()
                 }
-                BinderTab.Review -> book.image?.let { Image(it,"Review picture",Modifier.fillMaxSize().clip(form.panel)) }
+                BinderTab.Review -> book.image?.let { Image(it,tr("Review picture"),Modifier.fillMaxSize().clip(form.panel)) }
                 else -> book.image?.let {
-                    BinderFace(it,book.selected?.name ?: "My system card",book.moving,animation)
+                    BinderFace(it,book.selected?.name ?: tr("My system card"),book.moving,animation)
                 }
             }
             book.busy?.let {
@@ -157,36 +159,36 @@ fun BinderAlbum(
                 }
             }
             if (ready && book.image == null && book.error != null && (mine || friends || book.tab == BinderTab.Detail))
-                FilledTonalButton({ action(BinderEvent.Reload) },shape = form.action) { Text("Try again") }
+                FilledTonalButton({ action(BinderEvent.Reload) },shape = form.action) { Text(tr("Try again")) }
         }
         when (book.tab) {
             BinderTab.Card -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) {
-                    Action(if (book.moving) "Still" else "Animate",if (book.moving) icons.Image else icons.PlayArrow,
+                    Action(if (book.moving) tr("Still") else tr("Animate"),if (book.moving) icons.Image else icons.PlayArrow,
                         false,ready && book.image != null) { action(BinderEvent.Motion) }
                 }
                 Box(Modifier.weight(1.18f)) {
-                    Action(if (book.moving) "Share GIF" else "Share PNG",icons.Share,enabled = ready && book.image != null) {
+                    Action(if (book.moving) tr("Share GIF") else tr("Share PNG"),icons.Share,enabled = ready && book.image != null) {
                         action(BinderEvent.Share)
                     }
                 }
             }
-            BinderTab.Friends, BinderTab.Scan -> Action("Open image",icons.PhotoLibrary,filled = false) { action(BinderEvent.Pick) }
+            BinderTab.Friends, BinderTab.Scan -> Action(tr("Open image"),icons.PhotoLibrary,filled = false) { action(BinderEvent.Pick) }
             BinderTab.Review -> {
-                Text("Your computer checks the card ID with Ryoku. If you already have this card, it’ll be updated.",
+                Text(tr("Your computer checks the card ID with Ryoku. If you already have this card, it’ll be updated."),
                     style = type.bodySmall,color = colors.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(.76f)) {
-                        Action(if (book.picked) "Choose" else "Retake",filled = false,enabled = ready) {
+                        Action(if (book.picked) tr("Choose") else tr("Retake"),filled = false,enabled = ready) {
                             action(if (book.picked) BinderEvent.Pick else BinderEvent.Scan)
                         }
                     }
-                    Box(Modifier.weight(1.24f)) { Action("Add to Binder",icons.Add,enabled = ready) { action(BinderEvent.Add) } }
+                    Box(Modifier.weight(1.24f)) { Action(tr("Add to Binder"),icons.Add,enabled = ready) { action(BinderEvent.Add) } }
                 }
             }
             BinderTab.Detail -> {
-                Text(if (book.selected?.verified == true) "Verified card" else "Collected card",style = type.titleMedium)
-                Text("Added ${book.selected?.added.orEmpty()}",style = type.bodyMedium,color = colors.onSurfaceVariant)
+                Text(if (book.selected?.verified == true) tr("Verified card") else tr("Collected card"),style = type.titleMedium)
+                Text(trf("Added %s",book.selected?.added.orEmpty()),style = type.bodyMedium,color = colors.onSurfaceVariant)
             }
         }
     }
@@ -197,8 +199,8 @@ private fun EmptyBinder() {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(12.dp)) {
         CardFan(Modifier.size(145.dp,140.dp))
-        Text("Your first trade",style = type.headlineSmall)
-        Text("Scan a friend’s full card or open the image they shared. It’ll appear here and on your desktop.",
+        Text(tr("Your first trade"),style = type.headlineSmall)
+        Text(tr("Scan a friend’s full card or open the image they shared. It’ll appear here and on your desktop."),
             style = type.bodyLarge,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
     }
 }

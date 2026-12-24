@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.tr
 import android.content.Context
 import android.os.BatteryManager
 import android.security.keystore.KeyGenParameterSpec
@@ -46,7 +47,7 @@ internal class PeerStore private constructor(context: Context) {
 
     @Synchronized fun peers() = records().keys.toList()
     private fun stored(peer: Peer) = records().entries.find { it.key.id == peer.id && it.key.pin == peer.pin }
-        ?: throw LinkException("Pair this computer again.", 401)
+        ?: throw LinkException(tr("Pair this computer again."), 401)
 
     @Synchronized fun addresses(peer: Peer): List<String> {
         val saved = stored(peer).key
@@ -88,7 +89,7 @@ internal class PeerStore private constructor(context: Context) {
         } catch (_: FileNotFoundException) {
             return emptyMap()
         }
-        if (raw.size < 28) throw LinkException("The pairing record is damaged. Reset the app and pair again.")
+        if (raw.size < 28) throw LinkException(tr("The pairing record is damaged. Reset the app and pair again."))
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw, 0, 12))
         val records = JSONArray(String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8))

@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryoni
 
+import dev.ryoku.hub.tr
 import androidx.compose.runtime.*
 import dev.ryoku.hub.link.*
 import dev.ryoku.hub.ui.*
@@ -33,7 +34,7 @@ internal fun ProjectPane(link:LinkClient,peer:Peer,project:Project,mention:(Stri
         } catch(e:CancellationException) { throw e }
         catch(e:Exception) {
             if (e is LinkException && e.code in listOf(401,403)) files=null
-            error=(e as? LinkException)?.message ?: "Couldn’t load this file."
+            error=(e as? LinkException)?.message ?: tr("Couldn’t load this file.")
         }
     }
     ProjectBrowser(project.name,files,more,selected,text,error,open={

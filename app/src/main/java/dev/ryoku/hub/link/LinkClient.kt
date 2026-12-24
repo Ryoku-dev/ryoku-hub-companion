@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.tr
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
@@ -43,7 +44,7 @@ class LinkClient(context: Context) {
         val token = result.getString("token")
         val peer = Peer(result.getString("id"), result.getString("name"), invite.host, invite.port, invite.pin)
         if (!validSecret.matches(token) || !validId.matches(peer.id)) {
-            throw LinkException("This pairing code isn’t compatible with Ryoku Hub.")
+            throw LinkException(tr("This pairing code isn’t compatible with Ryoku Hub."))
         }
         store.put(peer, token)
         peer
@@ -150,18 +151,18 @@ class LinkClient(context: Context) {
                 check()
                 val n = input.read(buffer)
                 if (n < 0) break
-                if (out.size() + n > 4 * 1024 * 1024) throw LinkException("Wallpaper is too large.")
+                if (out.size() + n > 4 * 1024 * 1024) throw LinkException(tr("Wallpaper is too large."))
                 out.write(buffer, 0, n)
             }
             val bytes = out.toByteArray()
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth !in 1..4096 || bounds.outHeight !in 1..4096 || bounds.outMimeType != "image/jpeg")
-                throw LinkException("Unable to display this wallpaper.")
+                throw LinkException(tr("Unable to display this wallpaper."))
             bounds.inJustDecodeBounds = false
             bounds.inSampleSize = (maxOf(bounds.outWidth,bounds.outHeight) / 1200).coerceAtLeast(1)
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)?.asImageBitmap()
-                ?: throw LinkException("Unable to display this wallpaper.")
+                ?: throw LinkException(tr("Unable to display this wallpaper."))
         }
     }
 
@@ -198,27 +199,27 @@ class LinkClient(context: Context) {
         } catch (error: LinkException) {
             throw error
         } catch (_: SSLException) {
-            throw LinkException("Couldn’t verify this computer. Check the pairing code.")
+            throw LinkException(tr("Couldn’t verify this computer. Check the pairing code."))
         } catch (_: GeneralSecurityException) {
-            throw LinkException("Unlock your phone to access paired computers.")
+            throw LinkException(tr("Unlock your phone to access paired computers."))
         } catch (_: SecurityException) {
-            throw LinkException("Access was denied. Check permissions and try again.")
+            throw LinkException(tr("Access was denied. Check permissions and try again."))
         } catch (_: IllegalArgumentException) {
-            throw LinkException("That item is unavailable. Choose it again.")
+            throw LinkException(tr("That item is unavailable. Choose it again."))
         } catch (_: FileNotFoundException) {
-            throw LinkException("That file is no longer available.")
+            throw LinkException(tr("That file is no longer available."))
         } catch (_: SocketTimeoutException) {
-            throw LinkException("The computer took too long to respond.")
+            throw LinkException(tr("The computer took too long to respond."))
         } catch (_: JSONException) {
-            throw LinkException("The computer sent an unreadable response.")
+            throw LinkException(tr("The computer sent an unreadable response."))
         } catch (_: IOException) {
-            throw LinkException("Check that Hub is on and both devices share a LAN or Tailscale network.")
+            throw LinkException(tr("Check that Hub is on and both devices share a LAN or Tailscale network."))
         }
     }
 }
 
 internal fun checkClipboard(text: String) {
     if (text.length > MAX_CLIP || text.toByteArray().size > MAX_CLIP) {
-        throw LinkException("Select less text. The clipboard limit is 256 KB.")
+        throw LinkException(tr("Select less text. The clipboard limit is 256 KB."))
     }
 }

@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -49,7 +51,7 @@ internal fun RyoLyrics(track: RyoTrack, positionMs: Long, actions: RyoActions) {
             if (lines == null) CircularProgressIndicator()
             else {
                 Icon(icons.Lyrics, null, Modifier.size(40.dp), tint = colors.onSurfaceVariant)
-                Text("No lyrics for this track", style = type.titleMedium)
+                Text(tr("No lyrics for this track"), style = type.titleMedium)
             }
         }
         return
@@ -67,7 +69,7 @@ internal fun RyoLyrics(track: RyoTrack, positionMs: Long, actions: RyoActions) {
             }, tween(form.duration, easing = form.curve))
             val tap = if (line.timeMs == null) Modifier else Modifier
                 .semantics { selected = current }
-                .clickable(role = Role.Button, onClickLabel = "Seek to ${ryoTime(line.timeMs)}") {
+                .clickable(role = Role.Button, onClickLabel = trf("Seek to %s",ryoTime(line.timeMs))) {
                     actions.seek(line.timeMs)
                     follow()
                 }
@@ -99,7 +101,7 @@ private fun FollowingList(
             Button({ follow = true }, Modifier.align(Alignment.BottomEnd).padding(6.dp), shape = form.action) {
                 Icon(icons.MyLocation, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (syncedLyrics) "Follow lyrics" else "Current track")
+                Text(if (syncedLyrics) tr("Follow lyrics") else tr("Current track"))
             }
         }
     }
@@ -115,7 +117,7 @@ internal fun RyoQueue(player: RyoPlayback, actions: RyoActions) {
     var height by remember { mutableIntStateOf(0) }
     FollowingList(state, player.index) { follow ->
         itemsIndexed(queue) { index, track ->
-            if (index == player.radioStart) Text("Radio", Modifier.padding(8.dp).semantics { heading() },
+            if (index == player.radioStart) Text(tr("Radio"), Modifier.padding(8.dp).semantics { heading() },
                 style = type.titleMedium)
             val dragging = index == from
             val current = index == player.index
@@ -144,7 +146,7 @@ internal fun RyoQueue(player: RyoPlayback, actions: RyoActions) {
                         RyoCover(track, actions, Modifier.fillMaxSize())
                         if (current) {
                             Box(Modifier.matchParentSize().background(Ink.copy(.58f)))
-                            Icon(if (player.playing) icons.GraphicEq else icons.Pause, "Current song", tint = Ivory)
+                            Icon(if (player.playing) icons.GraphicEq else icons.Pause, tr("Current song"), tint = Ivory)
                         }
                     }
                     Column(Modifier.weight(1f)) {
@@ -156,7 +158,7 @@ internal fun RyoQueue(player: RyoPlayback, actions: RyoActions) {
                     }
                 }
                 QueueMenu(player, index, track, actions)
-                if (queue.size > 1) Icon(icons.DragHandle, "Drag to reorder",
+                if (queue.size > 1) Icon(icons.DragHandle, tr("Drag to reorder"),
                     Modifier.size(48.dp).pointerInput(index, queue) {
                         var center = 0f
                         detectVerticalDragGestures(onDragStart = start@{
@@ -186,30 +188,30 @@ internal fun RyoQueue(player: RyoPlayback, actions: RyoActions) {
 private fun QueueMenu(player: RyoPlayback, index: Int, track: RyoTrack, actions: RyoActions) {
     var open by remember(track.id) { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(icons.MoreVert, "Queue options for ${track.title}") }
+        IconButton({ open = true }) { Icon(icons.MoreVert, trf("Queue options for %s",track.title)) }
         DropdownMenu(open, { open = false }, shape = form.panel) {
             val next = player.playNextSlot(index)
-            if (index >= player.radioStart) DropdownMenuItem({ Text("Add to queue") }, {
+            if (index >= player.radioStart) DropdownMenuItem({ Text(tr("Add to queue")) }, {
                 open = false
                 actions.promote(index)
             }, leadingIcon = { Icon(icons.Add, null) })
-            if (index != player.index && next != null) DropdownMenuItem({ Text("Play next") }, {
+            if (index != player.index && next != null) DropdownMenuItem({ Text(tr("Play next")) }, {
                 if (next == player.radioStart) actions.promote(index) else actions.move(index, next)
                 open = false
             }, leadingIcon = { Icon(icons.QueuePlayNext, null) })
-            if (index > 0) DropdownMenuItem({ Text("Move up") }, {
+            if (index > 0) DropdownMenuItem({ Text(tr("Move up")) }, {
                 actions.move(index, index - 1)
                 open = false
             }, leadingIcon = { Icon(icons.ArrowUpward, null) })
-            if (index < player.queue.lastIndex && index + 1 != player.radioStart) DropdownMenuItem({ Text("Move down") }, {
+            if (index < player.queue.lastIndex && index + 1 != player.radioStart) DropdownMenuItem({ Text(tr("Move down")) }, {
                 actions.move(index, index + 1)
                 open = false
             }, leadingIcon = { Icon(icons.ArrowDownward, null) })
-            DropdownMenuItem({ Text("Track options") }, {
+            DropdownMenuItem({ Text(tr("Track options")) }, {
                 open = false
                 actions.options(track)
             }, leadingIcon = { Icon(icons.MoreHoriz, null) })
-            DropdownMenuItem({ Text("Remove from queue") }, {
+            DropdownMenuItem({ Text(tr("Remove from queue")) }, {
                 open = false
                 actions.remove(index)
                 if (player.queue.size == 1) actions.closePlayer()

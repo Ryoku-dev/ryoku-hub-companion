@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryotunes.library
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
@@ -174,7 +176,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                     updateDownloads()
                 } catch (_: Exception) {
                     ensureActive()
-                    failure("Choose a readable music folder that’s within the scan limit.")
+                    failure(tr("Choose a readable music folder that’s within the scan limit."))
                 } finally {
                     if (acquired) releaseRead(uri)
                 }
@@ -242,12 +244,12 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
             picked = nextPicked
             updateDownloads()
             scannedWithAccess = allowed
-            if (unavailable) failure("A folder is unavailable. Select it again to restore access.")
-            else if (mediaUnavailable) failure("Couldn’t refresh the device music index. Try again.")
+            if (unavailable) failure(tr("A folder is unavailable. Select it again to restore access."))
+            else if (mediaUnavailable) failure(tr("Couldn’t refresh the device music index. Try again."))
         } catch (_: Exception) {
             currentCoroutineContext().ensureActive()
             scannedWithAccess = null
-            failure("Couldn’t read your music. Check file access and try again.")
+            failure(tr("Couldn’t read your music. Check file access and try again."))
         }
     }
 
@@ -281,13 +283,13 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 for (track in fresh) if (track.youtubeId == null) originals.start(track)
                 updateDownloads()
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { failure("Couldn’t start the download. Check available storage.") }
+            catch (_: Exception) { failure(tr("Couldn’t start the download. Check available storage.")) }
         }
     }
 
     private fun startDownloads() {
         try { app.startForegroundService(Intent(app,MusicDownloadService::class.java)) }
-        catch (_: RuntimeException) { failure("Reopen Hub to resume your downloads.") }
+        catch (_: RuntimeException) { failure(tr("Reopen Hub to resume your downloads.")) }
     }
 
     suspend fun processDownloads(notify: (String,Int) -> Unit) = withContext(serial) {
@@ -303,7 +305,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                         }
                     }
                 } catch (cancelled: CancellationException) { ensureActive() }
-                catch (_: Exception) { failure("Couldn’t save ${track.title}. Check your connection or storage.") }
+                catch (_: Exception) { failure(trf("Couldn’t save %s. Check your connection or storage.",track.title)) }
             }
             if (downloads.first === track) downloads.remove(track.id)
             updateDownloads()
@@ -316,7 +318,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 if (track.youtubeId != null) downloads.remove(track.id) else originals.cancel(track)
                 updateDownloads()
             }
-            catch (_: Exception) { failure("Check the download in Android’s Downloads app.") }
+            catch (_: Exception) { failure(tr("Check the download in Android’s Downloads app.")) }
         }
     }
 
@@ -331,7 +333,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 }
                 change(listOf(track)) { this }
                 refresh()
-            } catch (_: Exception) { failure("Couldn’t remove the download. Check Music/RyoTunes on this phone.") }
+            } catch (_: Exception) { failure(tr("Couldn’t remove the download. Check Music/RyoTunes on this phone.")) }
         }
     }
 
@@ -361,7 +363,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
     private fun updateDownloads() {
         poll?.cancel()
         val copies = try { originals.read() } catch (_: Exception) {
-            failure("Couldn’t check downloads.")
+            failure(tr("Couldn’t check downloads."))
             Copies()
         }
         val desktop = try { DesktopCopies(app).read() } catch (_: Exception) { Copies() }
@@ -382,7 +384,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
             val progress = queued.associate { it.id to (state.downloading[it.id] ?: -1) }
             publish(state.copy(downloading = copies.progress + progress, pending = copies.pending + queued))
         }
-        if (copies.failed) failure("Couldn’t save the original. Check the connection and available storage.")
+        if (copies.failed) failure(tr("Couldn’t save the original. Check the connection and available storage."))
         if (visible && copies.progress.isNotEmpty()) poll = worker.launch {
             delay(1400)
             updateDownloads()
@@ -423,7 +425,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 } catch (_: Exception) { failed = true }
             }
             prefs.edit().putStringSet("files", files).apply()
-            if (failed) failure("Couldn’t add every song. Choose audio files you can keep on this phone.")
+            if (failed) failure(tr("Couldn’t add every song. Choose audio files you can keep on this phone."))
             refresh()
         }
     }
@@ -475,7 +477,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 current.update { publish(it, next) }
             } catch (_: Exception) {
                 ensureActive()
-                failure("Check the playlist format and scan missing or ambiguous files first.")
+                failure(tr("Check the playlist format and scan missing or ambiguous files first."))
             }
         }
     }
@@ -501,7 +503,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
             } catch (_: Exception) {
                 ensureActive()
-                failure("Choose local music with unique file names and a writable destination.")
+                failure(tr("Choose local music with unique file names and a writable destination."))
             }
         }
     }
@@ -529,7 +531,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 .putString("records", next.encode()).commit()) {
             prefs.edit().putStringSet("trees", beforeTrees).putStringSet("ownedTreeGrants", beforeGrants)
                 .putString("records", beforeRecords).apply()
-            error("Library changes were not saved")
+            error(tr("Library changes were not saved"))
         }
         saved = next
     }
@@ -540,7 +542,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                 val next = records.edit().remember(tracks)
                 save(next)
                 current.update { publish(it, next) }
-            } catch (_: Exception) { failure("Couldn’t save the change to your library.") }
+            } catch (_: Exception) { failure(tr("Couldn’t save the change to your library.")) }
         }
     }
 
@@ -558,7 +560,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                     current.update { publish(it, next) }
                 } catch (_: Exception) {
                     ensureActive()
-                    failure("Couldn’t save the change to your library.")
+                    failure(tr("Couldn’t save the change to your library."))
                 }
             }
         }
@@ -583,7 +585,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                     updateDownloads()
                 } catch (_: Exception) {
                     ensureActive()
-                    failure("Couldn’t save the change to your library.")
+                    failure(tr("Couldn’t save the change to your library."))
                 }
             }
         }

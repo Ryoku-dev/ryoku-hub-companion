@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -39,13 +41,13 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(20.dp, 8.dp, 20.dp, 0.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back") { a.back() }
+                Glyph(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back")) { a.back() }
                 Box(Modifier.weight(1f).padding(start = 8.dp)) { WorkspaceSwitch(Page.RyoTunes,a::open,compact = true) }
-                if (available) Glyph(icons.Refresh, "Refresh library") { a.music(MusicEvent.Refresh) }
+                if (available) Glyph(icons.Refresh, tr("Refresh library")) { a.music(MusicEvent.Refresh) }
             }
             if (d != null) Row(Modifier.padding(vertical = 14.dp),verticalAlignment = Alignment.CenterVertically) {
                 Icon(icons.Computer,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
-                Text("Plays on ${d.name}", Modifier.padding(start = 8.dp),style = type.titleMedium,
+                Text(trf("Plays on %s",d.name), Modifier.padding(start = 8.dp),style = type.titleMedium,
                     maxLines = 1,overflow = TextOverflow.Ellipsis)
             }
             if (d == null || !available) {
@@ -60,17 +62,17 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
                     failure != null -> OfflinePlayer(d, failure, a)
                     else -> IdlePlayer(d, m.loading)
                 }
-                if (!d.controls) Text("To control playback, turn on Desktop controls in Super + K → Phone.",
+                if (!d.controls) Text(tr("To control playback, turn on Desktop controls in Super + K → Phone."),
                     Modifier.padding(top = 10.dp), color = colors.onSurfaceVariant, style = type.bodyMedium)
                 if (m.playerError == null || m.error == null || m.items.isNotEmpty()) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                         if (m.playlist == null) {
                             val visible = Shelf.entries.filterNot { d.locked && it == Shelf.Downloads }
-                            Sections(visible.map { it.name },visible.indexOf(m.shelf).coerceAtLeast(0)) { index ->
+                            Sections(visible.map { shelfName(it) },visible.indexOf(m.shelf).coerceAtLeast(0)) { index ->
                                 a.music(MusicEvent.Browse(visible[index]))
                             }
                         } else Row(verticalAlignment = Alignment.CenterVertically) {
-                            Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back to playlists") { a.music(MusicEvent.Back) }
+                            Glyph(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back to playlists")) { a.music(MusicEvent.Back) }
                             Text(m.playlist.title, Modifier.padding(start = 12.dp).semantics { heading() },
                                 style = type.titleLarge, overflow = TextOverflow.Ellipsis, maxLines = 2)
                         }
@@ -91,12 +93,12 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
                                 m.loading -> Row(Modifier.fillMaxWidth().padding(vertical = 25.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                    Text("Loading ${m.playlist?.title ?: m.shelf.name}…", Modifier.padding(start = 12.dp),
+                                    Text(trf("Loading %s…",m.playlist?.title ?: shelfName(m.shelf)), Modifier.padding(start = 12.dp),
                                         maxLines = 1, style = type.bodyMedium, overflow = TextOverflow.Ellipsis)
                                 }
                                 m.error != null -> Column {
                                     Text(m.error, Modifier.padding(vertical = 12.dp), style = type.bodyMedium)
-                                    Action("Retry", icons.Refresh, filled = false) {
+                                    Action(tr("Retry"), icons.Refresh, filled = false) {
                                         a.music(if (m.more) MusicEvent.More else MusicEvent.Refresh)
                                     }
                                 }
@@ -111,7 +113,7 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
         m.controlError?.let { message ->
             LaunchedEffect(message) { delay(4000); a.music(MusicEvent.DismissError) }
             Snackbar(Modifier.align(Alignment.BottomCenter).padding(16.dp), shape = form.panel,
-                dismissAction = { IconButton({ a.music(MusicEvent.DismissError) }) { Icon(icons.Close, "Dismiss") } }) {
+                dismissAction = { IconButton({ a.music(MusicEvent.DismissError) }) { Icon(icons.Close, tr("Dismiss")) } }) {
                 Text(message)
             }
         }
@@ -121,10 +123,10 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
 @Composable
 private fun EmptyShelf(m: MusicState) {
     val (glyph, label) = when {
-        m.playlist != null -> Icons.AutoMirrored.Outlined.QueueMusic to "This playlist is empty"
-        m.shelf == Shelf.Liked -> icons.FavoriteBorder to "No liked songs yet"
-        m.shelf == Shelf.Downloads -> icons.Download to "No downloads on this computer"
-        else -> Icons.AutoMirrored.Outlined.QueueMusic to "No playlists yet"
+        m.playlist != null -> Icons.AutoMirrored.Outlined.QueueMusic to tr("This playlist is empty")
+        m.shelf == Shelf.Liked -> icons.FavoriteBorder to tr("No liked songs yet")
+        m.shelf == Shelf.Downloads -> icons.Download to tr("No downloads on this computer")
+        else -> Icons.AutoMirrored.Outlined.QueueMusic to tr("No playlists yet")
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(glyph, null, Modifier.size(32.dp), tint = colors.onSurfaceVariant)
@@ -139,19 +141,19 @@ private fun MusicAccess(s: HubState, a: Actions) {
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         RecordSleeve(Modifier.fillMaxWidth().height(212.dp))
         Text(when {
-            unpaired -> "Control music on your PC"
-            disabled -> "Share your music library"
-            else -> "Waiting for ${s.selected?.name}"
+            unpaired -> tr("Control music on your PC")
+            disabled -> tr("Share your music library")
+            else -> trf("Waiting for %s",s.selected?.name)
         }, Modifier.padding(top = 22.dp), style = type.headlineSmall, textAlign = TextAlign.Center)
         Text(when {
-            unpaired -> "Pair a computer to control RyoTunes and browse its library."
-            disabled -> "On ${s.desktop?.name}, press Super+K, open Phone and turn on RyoTunes library."
-            else -> s.offlineReason ?: "Looking for your computer on LAN or Tailscale…"
+            unpaired -> tr("Pair a computer to control RyoTunes and browse its library.")
+            disabled -> trf("On %s, press Super+K, open Phone and turn on RyoTunes library.",s.desktop?.name)
+            else -> s.offlineReason ?: tr("Looking for your computer on LAN or Tailscale…")
         }, Modifier.padding(top = 8.dp, bottom = 22.dp), style = type.bodyLarge, color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center)
         when {
-            unpaired -> Action("Pair a computer", icons.QrCodeScanner) { a.open(Page.Pair) }
-            !disabled && s.offlineReason != null -> Action("Try again", icons.Refresh) { a.refresh() }
+            unpaired -> Action(tr("Pair a computer"), icons.QrCodeScanner) { a.open(Page.Pair) }
+            !disabled && s.offlineReason != null -> Action(tr("Try again"), icons.Refresh) { a.refresh() }
         }
     }
 }
@@ -161,8 +163,8 @@ private fun IdlePlayer(d: Desktop, loading: Boolean) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         RecordSleeve(Modifier.size(108.dp, 92.dp))
-        Text(if (loading) "Opening RyoTunes…" else if (d.controls) "Choose a song to play on ${d.name}."
-            else "Your music library", style = type.titleLarge)
+        Text(if (loading) tr("Opening RyoTunes…") else if (d.controls) trf("Choose a song to play on %s.",d.name)
+            else tr("Your music library"), style = type.titleLarge)
     }
 }
 
@@ -172,7 +174,13 @@ private fun OfflinePlayer(d: Desktop, message: String, a: Actions) {
         RecordSleeve(Modifier.fillMaxWidth().height(160.dp))
         Text(message, Modifier.padding(vertical = 14.dp), style = type.bodyLarge, textAlign = TextAlign.Center)
         if (d.canLaunchTunes && d.controls) {
-            Action("Open RyoTunes on ${d.name}", Icons.AutoMirrored.Outlined.OpenInNew) { a.control("openTunes") }
-        } else Action("Try again", icons.Refresh, filled = false) { a.music(MusicEvent.Refresh) }
+            Action(trf("Open RyoTunes on %s",d.name), Icons.AutoMirrored.Outlined.OpenInNew) { a.control("openTunes") }
+        } else Action(tr("Try again"), icons.Refresh, filled = false) { a.music(MusicEvent.Refresh) }
     }
+}
+
+private fun shelfName(shelf: Shelf) = when (shelf) {
+    Shelf.Liked -> tr("Liked")
+    Shelf.Downloads -> tr("Downloads")
+    Shelf.Playlists -> tr("Playlists")
 }

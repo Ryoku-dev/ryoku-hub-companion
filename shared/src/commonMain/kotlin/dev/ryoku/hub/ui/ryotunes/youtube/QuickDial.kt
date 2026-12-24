@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
@@ -81,9 +83,9 @@ internal fun QuickDial(tracks: List<RyoTrack>, a: RyoSession, active: String?) {
     val pager = rememberPagerState { maxOf(1,(tracks.size + 8) / 9) }
     Column {
         Row(Modifier.padding(horizontal = 18.dp,vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Quick dial",Modifier.weight(1f),style = type.headlineSmall)
+            Text(tr("Quick dial"),Modifier.weight(1f),style = type.headlineSmall)
             if (pager.pageCount > 1) Row(Modifier.semantics {
-                stateDescription = "Page ${pager.currentPage + 1} of ${pager.pageCount}"
+                stateDescription = trf("Page %d of %d",pager.currentPage + 1,pager.pageCount)
             },horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(pager.pageCount) { i ->
                     val selected = i == pager.currentPage
@@ -111,13 +113,13 @@ internal fun QuickDial(tracks: List<RyoTrack>, a: RyoSession, active: String?) {
                                 val scale by animateFloatAsState(if (pressed) .95f else 1f,
                                     if (form.style == Design.Material) spring(.65f,760f) else tween(form.press,easing = form.curve))
                                 Box(Modifier.weight(1f).aspectRatio(1f).scale(scale).clip(form.panel)
-                                    .combinedClickable(source,LocalIndication.current,role = Role.Button,onLongClickLabel = "Track options",
-                                        onLongClick = { a.options(song) }, onClickLabel = "Play",
+                                    .combinedClickable(source,LocalIndication.current,role = Role.Button,onLongClickLabel = tr("Track options"),
+                                        onLongClick = { a.options(song) }, onClickLabel = tr("Play"),
                                         onClick = { a.listen(tracks,i) })) {
                                     RyoCover(song,a,Modifier.matchParentSize())
                                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                                         0f to Color.Transparent,.4f to Color.Transparent,1f to Ink.copy(.95f))))
-                                    if (song.id == active) Icon(icons.GraphicEq,"Current track",
+                                    if (song.id == active) Icon(icons.GraphicEq,tr("Current track"),
                                         Modifier.padding(6.dp).background(colors.primary,form.action).padding(4.dp).size(17.dp),
                                         tint = colors.onPrimary)
                                     Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {

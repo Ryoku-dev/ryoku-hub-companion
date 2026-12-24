@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -44,8 +46,8 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
     val pc = library.computer
     if (pc == null || a.youtubeAccount.desktop != pc) {
         Panel {
-            Item(icons.Computer,pc?.name ?: "Connect RyoTunes",if (pc == null) "Browse your desktop music here"
-                else "Check the connection and Music access in Super + K",a::connectDevices)
+            Item(icons.Computer,pc?.name ?: tr("Connect RyoTunes"),if (pc == null) tr("Browse your desktop music here")
+                else tr("Check the connection and Music access in Super + K"),a::connectDevices)
         }
         return
     }
@@ -72,11 +74,11 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
             Text(pc.name,Modifier.weight(1f).padding(horizontal=10.dp),style = type.titleLarge,
                 maxLines = 1,overflow = TextOverflow.Ellipsis)
             if (likes.loading || lists.loading) CircularProgressIndicator(Modifier.padding(13.dp).size(22.dp),strokeWidth = 2.dp)
-            else IconButton({ revision++ }) { Icon(icons.Refresh,"Sync desktop library") }
+            else IconButton({ revision++ }) { Icon(icons.Refresh,tr("Sync desktop library")) }
         }
         if (likes.failed && lists.failed) {
-            Text("Check your music source and sign-in on ${pc.name}.",style = type.bodyMedium,color = colors.onSurfaceVariant)
-            if (a.youtubeAccount.canOpenDesktop) TextButton({ a.youtubeAccount.openDesktop(pc) }) { Text("Open RyoTunes on PC") }
+            Text(trf("Check your music source and sign-in on %s.",pc.name),style = type.bodyMedium,color = colors.onSurfaceVariant)
+            if (a.youtubeAccount.canOpenDesktop) TextButton({ a.youtubeAccount.openDesktop(pc) }) { Text(tr("Open RyoTunes on PC")) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (kind in listOf(Shelf.Liked,Shelf.Playlists)) {
@@ -86,11 +88,11 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
                     color = if (kind==Shelf.Liked) colors.primaryContainer else colors.surfaceContainerHigh) {
                     Column(Modifier.padding(15.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Icon(icon,null,Modifier.size(25.dp))
-                        Text(if (kind==Shelf.Liked) "Liked songs" else "Playlists",style = type.titleMedium)
+                        Text(if (kind==Shelf.Liked) tr("Liked songs") else tr("Playlists"),style = type.titleMedium)
                         Text(source.page.items.firstOrNull()?.entry?.title ?: when {
-                            source.failed -> "Tap to retry"
-                            source.loading -> "Syncing…"
-                            else -> "Empty on desktop"
+                            source.failed -> tr("Tap to retry")
+                            source.loading -> tr("Syncing…")
+                            else -> tr("Empty on desktop")
                         },style = type.bodySmall,maxLines = 1,overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -106,8 +108,8 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
     ModalBottomSheet(onDismissRequest = ::dismiss,shape = form.shape(form.dialog),containerColor = colors.surface,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment = Alignment.CenterVertically) {
-            if (playlist != null) IconButton({ playlist = null }) { Icon(icons.ChevronLeft,"All playlists") }
-            Text(playlist?.title ?: if (kind == Shelf.Liked) "Liked songs" else "Playlists",
+            if (playlist != null) IconButton({ playlist = null }) { Icon(icons.ChevronLeft,tr("All playlists")) }
+            Text(playlist?.title ?: if (kind == Shelf.Liked) tr("Liked songs") else tr("Playlists"),
                 Modifier.weight(1f).padding(horizontal=6.dp),style=type.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
             if (playable.isNotEmpty() || current.page.next != null) {
                 val playlistId = playlist?.id
@@ -119,10 +121,10 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
                         }
                     }
                     dismiss()
-                }) { Icon(icons.CloudDownload,"Download playable songs on this phone") }
+                }) { Icon(icons.CloudDownload,tr("Download playable songs on this phone")) }
             }
             if (playable.isNotEmpty()) FilledTonalIconButton({ a.listen(playable); dismiss() }) {
-                Icon(icons.PlayArrow,"Play on phone")
+                Icon(icons.PlayArrow,tr("Play on phone"))
             }
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false),contentPadding = PaddingValues(vertical=14.dp)) {
@@ -136,7 +138,7 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
                     row.playable != null -> SongRow(row.playable,data,a,active) {
                         a.listen(playable,playable.indexOf(row.playable))
                     }
-                    else -> Item(icons.Computer,row.entry.title,"Play on ${pc.name}",{
+                    else -> Item(icons.Computer,row.entry.title,trf("Play on %s",pc.name),{
                         library.playOnDesktop(pc,row.entry)
                         dismiss()
                     })
@@ -146,11 +148,11 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
                 val next = current.page.next
                 when {
                     current.loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(18.dp))
-                    current.failed -> Item(icons.Refresh,"Couldn’t sync","Check RyoTunes on ${pc.name}. Tap to retry.",{
+                    current.failed -> Item(icons.Refresh,tr("Couldn’t sync"),trf("Check RyoTunes on %s. Tap to retry.",pc.name),{
                         scope.launch { request(current,0) }
                     })
-                    next != null -> Item(icons.ExpandMore,"Load more",action = { scope.launch { request(current,next) } })
-                    items.isEmpty() -> Text("Nothing here yet",Modifier.padding(20.dp),style = type.bodyLarge)
+                    next != null -> Item(icons.ExpandMore,tr("Load more"),action = { scope.launch { request(current,next) } })
+                    items.isEmpty() -> Text(tr("Nothing here yet"),Modifier.padding(20.dp),style = type.bodyLarge)
                 }
             }
         }

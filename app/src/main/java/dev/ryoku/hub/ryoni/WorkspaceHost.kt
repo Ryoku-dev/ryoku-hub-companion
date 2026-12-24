@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryoni
 
+import dev.ryoku.hub.tr
 import androidx.activity.compose.BackHandler
 import android.content.ClipboardManager
 import android.content.ClipData
@@ -79,7 +80,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
     }
     fun fail(e:Exception) {
         refreshing=false
-        error = (e as? LinkException)?.message ?: "Couldn’t reach Ryoni. Check your connection."
+        error = (e as? LinkException)?.message ?: tr("Couldn’t reach Ryoni. Check your connection.")
         if (e is LinkException && e.code in listOf(401,403)) {
             browsing=false
             creation=null
@@ -192,7 +193,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         val draft=drafts[thread.id].orEmpty()
         val files=memory.media[thread.id].orEmpty()
         fun edit(value:String) {
-            if (value.length>24000) {error="Messages can have up to 24,000 characters.";return}
+            if (value.length>24000) {error=tr("Messages can have up to 24,000 characters.");return}
             if (value.isEmpty()) drafts.remove(thread.id) else drafts[thread.id]=value
         }
         val folder=index?.projects?.firstOrNull {it.id==thread.project && !it.local}
@@ -210,7 +211,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
         fun submit(request:ThreadAction) {
             val sending=request.name in listOf("send","steer","queue")
             if (sending && files.withAttachments(request.text.trim()).length>24000) {
-                error="Use a shorter prompt or remove a file. The limit is 24,000 characters."
+                error=tr("Use a shorter prompt or remove a file. The limit is 24,000 characters.")
                 return
             }
             if (sending && (media.loading || chat?.hasDraft==true)) return
@@ -260,7 +261,7 @@ internal fun WorkspaceHost(link:LinkClient,peer:Peer,desktop:Desktop,actions:Act
                 }},retry=::again,error=error,requests=dialogs,granted=desktop.reviews,reply=::respond,
                 browse=if(folder==null) null else ({
                     if (desktop.files) browsing=true
-                    else error="Allow file sharing in Super + K → Phone to browse projects."
+                    else error=tr("Allow file sharing in Super + K → Phone to browse projects.")
                 })) {
                     AttachmentStrip(files) { item ->
                         if (!pending) {
@@ -333,7 +334,7 @@ private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,refresh:Int,
             managing?.let { target ->
                 val stale=target.thread!=bot.thread
                 ManageBot(target,reviews,pending || kit.pending,
-                    if (stale) "This conversation changed. Reopen controls to continue." else failure,
+                    if (stale) tr("This conversation changed. Reopen controls to continue.") else failure,
                     dismiss={managing=null}) { op,text,permission ->
                     if (!stale && !pending && !kit.pending) {
                         pending=true
@@ -346,7 +347,7 @@ private fun WorkspaceBots(link:LinkClient,peer:Peer,actions:Actions,refresh:Int,
                                 managing=null
                                 controller.dispatch(KitEvent.Refresh)
                             } catch(e:CancellationException) { throw e }
-                            catch(e:Exception) {failure=(e as? LinkException)?.message ?: "Couldn’t update this bot."}
+                            catch(e:Exception) {failure=(e as? LinkException)?.message ?: tr("Couldn’t update this bot.")}
                             finally {pending=false}
                         }
                     }

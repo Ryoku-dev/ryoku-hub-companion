@@ -1,5 +1,6 @@
 package dev.ryoku.hub.music
 
+import dev.ryoku.hub.tr
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -47,7 +48,7 @@ class TunePlayer : Service() {
         fun start(context: Context, file: File, title: String, artist: String, peerId: String,
                   transferId: String, positionMs: Long) {
             if (!validId.matches(peerId) || !TuneCache(context.cacheDir).accepts(file, transferId))
-                throw LinkException("Download this song again.")
+                throw LinkException(tr("Download this song again."))
             val load = Intent(context, TunePlayer::class.java).setAction("load")
                 .putExtra("id", transferId).putExtra("peer", peerId).putExtra("file", file.name)
                 .putExtra("title", title.take(256)).putExtra("artist", artist.take(256))
@@ -114,7 +115,7 @@ class TunePlayer : Service() {
                 id == state.value.transferId -> cache.discard(file)
                 !validId.matches(peer) || !cache.accepts(file, id) -> {
                     cache.discard(file)
-                    end("Download this song again.")
+                    end(tr("Download this song again."))
                 }
                 else -> load(file, Playback(
                     title = intent.getStringExtra("title").orEmpty().ifBlank { "RyoTunes" },
@@ -136,11 +137,11 @@ class TunePlayer : Service() {
         publish(track)
         val media = try { MediaPlayer() } catch (_: RuntimeException) {
             file.delete()
-            return end("This phone couldn’t start playback.")
+            return end(tr("This phone couldn’t start playback."))
         }
         player = media
         media.setOnErrorListener { failed, _, _ ->
-            if (failed === player) end("This phone couldn’t play that song.")
+            if (failed === player) end(tr("This phone couldn’t play that song."))
             true
         }
         media.setOnCompletionListener { if (it === player) end() }
@@ -154,9 +155,9 @@ class TunePlayer : Service() {
                 } finally { file.delete() }
                 val id = checkNotNull(track.transferId)
                 val peer = client.peers().firstOrNull { it.id == track.peerId }
-                    ?: return@launch end("Pair this computer again to play here.")
+                    ?: return@launch end(tr("Pair this computer again to play here."))
                 withTimeout(15_000) { media.prepareAt(track.positionMs) }
-                if (!gainFocus()) return@launch end("Another app is using audio.")
+                if (!gainFocus()) return@launch end(tr("Another app is using audio."))
                 media.setVolume(0f, 0f)
                 media.start()
                 check(media.isPlaying)
@@ -164,10 +165,10 @@ class TunePlayer : Service() {
                     client.pauseTune(peer, id)
                 } catch (_: LinkException) {
                     ensureActive()
-                    return@launch end("Couldn’t pause RyoTunes. Check your desktop and try again.")
+                    return@launch end(tr("Couldn’t pause RyoTunes. Check your desktop and try again."))
                 }
                 ensureActive()
-                if (updated !in 0L until media.duration) return@launch end("This song has finished.")
+                if (updated !in 0L until media.duration) return@launch end(tr("This song has finished."))
                 if (abs(media.currentPosition - updated) > 200) media.seekTo(updated, MediaPlayer.SEEK_CLOSEST)
                 media.setVolume(1f, 1f)
                 publish(track.copy(positionMs = updated, durationMs = media.duration.toLong(),
@@ -177,16 +178,16 @@ class TunePlayer : Service() {
                     client.finishTune(peer, id)
                 } catch (failure: LinkException) {
                     ensureActive()
-                    if (failure.code == 401 || failure.code == 403) end("Playback permission was removed.")
-                    else playback.update { it.copy(error = "Playing here. Couldn’t confirm the transfer.") }
+                    if (failure.code == 401 || failure.code == 403) end(tr("Playback permission was removed."))
+                    else playback.update { it.copy(error = tr("Playing here. Couldn’t confirm the transfer.")) }
                 }
             } catch (_: TimeoutCancellationException) {
-                end("This song took too long to load.")
+                end(tr("This song took too long to load."))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 ensureActive()
-                end("This phone couldn’t play that song.")
+                end(tr("This phone couldn’t play that song."))
             }
         }
     }
@@ -236,7 +237,7 @@ class TunePlayer : Service() {
         if (track.preparing || track.playing) return
         resumeOnGain = false
         if (!gainFocus()) {
-            playback.update { it.copy(error = "Another app is using audio.") }
+            playback.update { it.copy(error = tr("Another app is using audio.")) }
             return
         }
         media.start()

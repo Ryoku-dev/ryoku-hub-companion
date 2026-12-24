@@ -43,7 +43,7 @@ internal object GithubReleases {
     internal fun select(data: String, installed: String): OfferedBuild? {
         try {
             val releases = JSONArray(data)
-            var highest = parse(installed) ?: throw LinkException("Couldn’t identify this version of Hub.")
+            var highest = parse(installed) ?: throw LinkException(tr("Couldn’t identify this version of Hub."))
             var selected: JSONObject? = null
             for (i in 0 until releases.length()) {
                 val release = releases.getJSONObject(i)
@@ -71,11 +71,11 @@ internal object GithubReleases {
             if (!validOffer(offer)) invalid()
             return offer
         } catch (_: JSONException) {
-            throw LinkException("Couldn’t read Ryoku Hub releases on GitHub.")
+            throw LinkException(tr("Couldn’t read Ryoku Hub releases on GitHub."))
         }
     }
 
-    private fun invalid(): Nothing = throw LinkException("GitHub has no verified size or SHA-256 for this update.")
+    private fun invalid(): Nothing = throw LinkException(tr("GitHub has no verified size or SHA-256 for this update."))
 
     internal fun assetUrl(offer: OfferedBuild): URL {
         val label = filename.matchEntire(offer.name)?.groupValues?.get(1)
@@ -87,7 +87,7 @@ internal object GithubReleases {
         val uri = try { URI(location.orEmpty()) } catch (_: URISyntaxException) { null }
         if (uri?.scheme != "https" || uri.rawAuthority != "release-assets.githubusercontent.com" ||
             uri.rawFragment != null || uri.rawPath.isNullOrEmpty())
-            throw LinkException("GitHub redirected to an unexpected address.")
+            throw LinkException(tr("GitHub redirected to an unexpected address."))
         return uri.toURL()
     }
 
@@ -111,11 +111,11 @@ internal object GithubReleases {
                 when (connection.responseCode) {
                     200 -> return connection.inputStream.use { copy(it, out, bytes) }
                     301, 302, 303, 307, 308 -> {
-                        if (bytes == null || hop == 2) throw LinkException("Unexpected redirect from GitHub.")
+                        if (bytes == null || hop == 2) throw LinkException(tr("Unexpected redirect from GitHub."))
                         url = redirect(connection.getHeaderField("Location"))
                     }
-                    403, 429 -> throw LinkException("GitHub declined the request. Try again later.")
-                    else -> throw LinkException("Couldn’t get this release from GitHub.")
+                    403, 429 -> throw LinkException(tr("GitHub declined the request. Try again later."))
+                    else -> throw LinkException(tr("Couldn’t get this release from GitHub."))
                 }
             } finally {
                 connection.disconnect()
@@ -131,13 +131,13 @@ internal object GithubReleases {
         var total = 0L
         while (true) {
             if (Thread.currentThread().isInterrupted || System.nanoTime() - start > duration * 1_000_000_000L)
-                throw LinkException("The GitHub request timed out.")
+                throw LinkException(tr("The GitHub request timed out."))
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            if (total > limit) throw LinkException("GitHub returned more data than expected.")
+            if (total > limit) throw LinkException(tr("GitHub returned more data than expected."))
             out.write(buffer, 0, count)
         }
-        if (bytes != null && total != bytes) throw LinkException("The APK download was incomplete.")
+        if (bytes != null && total != bytes) throw LinkException(tr("The APK download was incomplete."))
     }
 }

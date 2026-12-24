@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.tr
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
@@ -30,7 +31,7 @@ internal fun transfer(
         if (n < 0) break
         sent += n
         checkSize(sent)
-        if (size >= 0 && sent > size) throw LinkException("The file changed during transfer.")
+        if (size >= 0 && sent > size) throw LinkException(tr("The file changed during transfer."))
         output.write(buffer, 0, n)
         val now = System.nanoTime()
         if (now >= reportAt && sent != size) {
@@ -38,21 +39,21 @@ internal fun transfer(
             reportAt = now + 80_000_000L
         }
     }
-    if (size >= 0 && sent != size) throw LinkException("Incomplete transfer. Please send the file again.")
+    if (size >= 0 && sent != size) throw LinkException(tr("Incomplete transfer. Please send the file again."))
     checkActive()
     progress(sent, if (size < 0) sent else size)
 }
 
 private fun Uri.requireContent() {
     if (scheme != ContentResolver.SCHEME_CONTENT || authority.isNullOrEmpty()) {
-        throw LinkException("Choose a file from the system picker.")
+        throw LinkException(tr("Choose a file from the system picker."))
     }
 }
 
 data class UploadInfo(val name: String, val size: Long) {
     internal fun validate(expected: UploadInfo?) {
         if (size >= 0) checkSize(size)
-        if (expected != null && this != expected) throw LinkException("The file changed. Choose it again to review it.")
+        if (expected != null && this != expected) throw LinkException(tr("The file changed. Choose it again to review it."))
     }
 }
 
@@ -79,7 +80,7 @@ internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress
         connection.setRequestProperty("Content-Type", "application/octet-stream")
         if (size >= 0) connection.setFixedLengthStreamingMode(size)
         else connection.setChunkedStreamingMode(64 * 1024)
-        val source = resolver.openInputStream(uri) ?: throw LinkException("Can’t read the selected file.")
+        val source = resolver.openInputStream(uri) ?: throw LinkException(tr("Can’t read the selected file."))
         source.use { input ->
             connection.outputStream.use { output ->
                 try {
@@ -97,7 +98,7 @@ internal enum class DownloadSource(val acknowledge: Boolean) {
     Inbox(true), Kit(false);
 
     fun path(id: String): String {
-        if (!validId.matches(id)) throw LinkException("Invalid file. Refresh and try again.")
+        if (!validId.matches(id)) throw LinkException(tr("Invalid file. Refresh and try again."))
         return if (this == Inbox) "files/$id" else "kit/downloads/$id/file"
     }
 }
@@ -115,7 +116,7 @@ internal suspend fun Bridge.download(
     val path = source.path(file.id)
     val saved = request(path, "GET") { input, check ->
         fun copy(uri: Uri) {
-            val output = resolver.openOutputStream(uri, "wt") ?: throw LinkException("Unable to save that file.")
+            val output = resolver.openOutputStream(uri, "wt") ?: throw LinkException(tr("Unable to save that file."))
             output.use { transfer(input, it, file.size, check, progress) }
         }
         if (destination != null) return@request destination.also { copy(it) }
@@ -128,12 +129,12 @@ internal suspend fun Bridge.download(
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw LinkException("Unable to save this file in Downloads.")
+            ?: throw LinkException(tr("Unable to save this file in Downloads."))
         try {
             copy(uri)
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
-            if (resolver.update(uri, values, null, null) != 1) throw LinkException("Unable to finish saving.")
+            if (resolver.update(uri, values, null, null) != 1) throw LinkException(tr("Unable to finish saving."))
             uri
         } catch (error: Exception) {
             runCatching { resolver.delete(uri, null, null) }

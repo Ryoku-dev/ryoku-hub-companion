@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
@@ -110,12 +111,12 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
             if (code !in 200..299) {
                 val message = runCatching { connection.errorStream?.use { it.json(4096).optString("error") } }.getOrNull()
                 throw LinkException(when {
-                    path == "pair" && method == "POST" && code == 401 -> "That code has expired or been used. Show a new code on your computer."
-                    code == 401 -> "This computer removed your phone. Pair it again."
-                    code == 403 -> "Unlock your computer and allow this feature in Ryoku Settings."
-                    code == 413 -> "This item is too large to share."
-                    code == 404 -> "That item is no longer available."
-                    else -> message?.takeIf { it.isNotBlank() }?.take(180) ?: "The computer couldn’t finish that request."
+                    path == "pair" && method == "POST" && code == 401 -> tr("That code has expired or been used. Show a new code on your computer.")
+                    code == 401 -> tr("This computer removed your phone. Pair it again.")
+                    code == 403 -> tr("Unlock your computer and allow this feature in Ryoku Settings.")
+                    code == 413 -> tr("This item is too large to share.")
+                    code == 404 -> tr("That item is no longer available.")
+                    else -> message?.takeIf { it.isNotBlank() }?.take(180) ?: tr("The computer couldn’t finish that request.")
                 }, code)
             }
             task.resume(connection.inputStream.use { read(it, check) })
@@ -133,7 +134,7 @@ internal fun InputStream.json(limit: Int = 2 * 1024 * 1024): JSONObject {
     while (true) {
         val n = read(buffer)
         if (n < 0) break
-        if (n + output.size() > limit) throw LinkException("The response from the computer is too large.")
+        if (n + output.size() > limit) throw LinkException(tr("The response from the computer is too large."))
         output.write(buffer, 0, n)
     }
     return JSONObject(output.toString("UTF-8"))

@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
@@ -87,7 +88,7 @@ internal fun Glyph(icon: ImageVector, label: String, onClick: () -> Unit) {
 internal fun Header(title: String, back: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (back != null) Glyph(Icons.AutoMirrored.Outlined.ArrowBack, "Back", back)
+        if (back != null) Glyph(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back"), back)
         Text(title, Modifier.weight(1f), style = if (back != null) type.titleLarge else type.headlineLarge)
         trailing()
     }
@@ -132,7 +133,7 @@ internal fun Toggle(icon: ImageVector, text: String, detail: String, checked: Bo
             val pos by animateFloatAsState(if (checked) 1f else 0f,tween(form.duration,easing = form.curve))
             val shape = if (form.style == Design.Lithic) form.panel else CircleShape
             Box(Modifier.size(w.dp,24.dp).semantics {
-                stateDescription = if (checked) "On" else "Off"; role = Role.Switch
+                stateDescription = if (checked) tr("On") else tr("Off"); role = Role.Switch
             }.background(if (checked) colors.primary else colors.outline, shape)) {
                 Box(Modifier.offset(x = (3 + (w-24)*pos).dp,y = 3.dp).size(18.dp)
                     .background(if (checked) colors.onPrimary else colors.surface,shape))

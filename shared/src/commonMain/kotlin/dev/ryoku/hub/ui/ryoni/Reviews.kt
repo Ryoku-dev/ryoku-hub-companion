@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -36,28 +38,28 @@ fun ReviewPane(items:List<Review>,threads:List<ThreadItem>,granted:Boolean,enabl
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(Modifier.fillMaxWidth().heightIn(min=42.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text("Review",Modifier.weight(1f),style=type.titleLarge)
+                Text(tr("Review"),Modifier.weight(1f),style=type.titleLarge)
                 val waiting=items.size+threads.size+questions
-                if (waiting>0) Text("$waiting waiting",style=type.labelLarge,color=colors.primary)
+                if (waiting>0) Text(trf("%d waiting",waiting),style=type.labelLarge,color=colors.primary)
             }
         }
         if (questions>0) item {
-            Panel { Item(icons.Checklist,"Task questions","$questions waiting for an answer",tasks) }
+            Panel { Item(icons.Checklist,tr("Task questions"),trf("%d waiting for an answer",questions),tasks) }
         }
         if (!granted) item { AccessHint() }
         if (items.isEmpty() && threads.isEmpty() && questions==0) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 56.dp),horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(icons.DoneAll,null,Modifier.size(38.dp),tint = colors.primary)
-                Text("You’re caught up",style = type.titleLarge,modifier = Modifier.padding(top = 12.dp))
+                Text(tr("You’re caught up"),style = type.titleLarge,modifier = Modifier.padding(top = 12.dp))
             }
         }
         for ((origin,rows) in groups) {
-            item { Section(origin.ifBlank { "Requests" }+"  ·  "+rows.size) }
+            item { Section(origin.ifBlank { tr("Requests") }+"  ·  "+rows.size) }
             items(rows,key = {it.id}) { item ->
                 Box(Modifier.animateItem()) { ReviewCard(item,granted,enabled,reply,showOrigin=false) }
             }
         }
-        if (threads.isNotEmpty()) item { Text("In threads",style = type.titleMedium,modifier = Modifier.padding(top = 10.dp)) }
+        if (threads.isNotEmpty()) item { Text(tr("In threads"),style = type.titleMedium,modifier = Modifier.padding(top = 10.dp)) }
         items(threads,key = {it.id}) { thread ->
             Panel(Modifier.animateItem()) { Item(icons.Forum,thread.title,thread.model,{open(thread)}) }
         }
@@ -66,7 +68,7 @@ fun ReviewPane(items:List<Review>,threads:List<ThreadItem>,granted:Boolean,enabl
 
 @Composable
 internal fun AccessHint() {
-    Text("To reply here, open Super + K → Phone → Access → Tools on your desktop and turn on Ryoni approvals.",
+    Text(tr("To reply here, open Super + K → Phone → Access → Tools on your desktop and turn on Ryoni approvals."),
         color = colors.onSurfaceVariant,style = type.bodyMedium)
 }
 
@@ -93,7 +95,7 @@ fun ReviewCard(item:Review,granted:Boolean,enabled:Boolean,reply:(Review,Reply)-
                 if (summary.isNotBlank()) Text(summary,style=type.bodyMedium,maxLines=2,
                     overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            Icon(icons.ChevronRight,"Open request")
+            Icon(icons.ChevronRight,tr("Open request"))
         }
     }
     if (opened) ReviewDialog(item,granted,enabled,{opened=false}) { response ->
@@ -120,7 +122,7 @@ private fun ReviewDialog(item:Review,granted:Boolean,enabled:Boolean,dismiss:()-
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(item.origin,style = type.labelLarge,modifier = Modifier.weight(1f),color = colors.primary,maxLines = 2)
-                    IconButton(dismiss) { Icon(icons.Close,"Close") }
+                    IconButton(dismiss) { Icon(icons.Close,tr("Close")) }
                 }
                 Column(Modifier.weight(1f,fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -147,13 +149,13 @@ private fun ReviewDialog(item:Review,granted:Boolean,enabled:Boolean,dismiss:()-
                 if (active) Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically) {
                     if (item.kind=="confirm") {
-                        OutlinedButton({send(Reply.Confirm(false))},enabled = enabled,shape = form.action) { Text("Deny") }
+                        OutlinedButton({send(Reply.Confirm(false))},enabled = enabled,shape = form.action) { Text(tr("Deny")) }
                         Spacer(Modifier.width(12.dp))
-                        Button({send(Reply.Confirm(true))},enabled = ready,shape = form.action) { Text("Allow") }
+                        Button({send(Reply.Confirm(true))},enabled = ready,shape = form.action) { Text(tr("Allow")) }
                     } else {
-                        if (item.thread.isNotEmpty()) TextButton({send(Reply.Cancel)},enabled = enabled) { Text("Cancel request") }
+                        if (item.thread.isNotEmpty()) TextButton({send(Reply.Cancel)},enabled = enabled) { Text(tr("Cancel request")) }
                         Button({ send(if (item.kind=="ask") Reply.Answers(answers.toMap()) else Reply.Text(value)) },
-                            enabled = ready,shape = form.action) { Text("Send") }
+                            enabled = ready,shape = form.action) { Text(tr("Send")) }
                     }
                 }
             }
@@ -164,7 +166,7 @@ private fun ReviewDialog(item:Review,granted:Boolean,enabled:Boolean,dismiss:()-
 @Composable
 private fun AnswerField(value:String,change:(String)->Unit) {
     OutlinedTextField(value,change,Modifier.fillMaxWidth(),shape = form.action,maxLines = 6,
-        isError = value.encodeToByteArray().size>12000,placeholder = { Text("Your answer") })
+        isError = value.encodeToByteArray().size>12000,placeholder = { Text(tr("Your answer")) })
 }
 
 @Composable

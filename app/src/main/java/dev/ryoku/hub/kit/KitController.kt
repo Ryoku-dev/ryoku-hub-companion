@@ -1,5 +1,6 @@
 package dev.ryoku.hub.kit
 
+import dev.ryoku.hub.tr
 import dev.ryoku.hub.link.LinkClient
 import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.link.Peer
@@ -76,7 +77,7 @@ internal class KitController(
     }
 
     private fun failure(error: LinkException) = if (error.code == 403)
-        "Unlock your computer and allow ${state.tab.name} in Super + K → Phone → Tools." else error.message
+        if (state.tab == KitTab.Bots) tr("Unlock your computer and allow Bots in Super + K → Phone → Tools.") else tr("Unlock your computer and allow Downloads in Super + K → Phone → Tools.") else error.message
 
     private fun allowed() = if (state.tab == KitTab.Downloads) downloads else bots
 

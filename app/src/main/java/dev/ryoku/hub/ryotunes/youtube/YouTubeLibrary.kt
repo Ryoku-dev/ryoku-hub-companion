@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryotunes.youtube
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import dev.ryoku.hub.library.library
 import dev.ryoku.hub.ui.*
 import java.io.IOException
@@ -72,13 +74,13 @@ internal fun libraryFailure(status: Int,body: String): Exception {
     val details = error?.optJSONArray("details")
     val disabled = (0 until (details?.length() ?: 0)).any { details?.optJSONObject(it)?.optString("reason") == "SERVICE_DISABLED" }
     return YouTubeLibraryDenied(when {
-        reason == "youtubeSignupRequired" -> "Create a YouTube channel for this Google account or switch accounts."
-        reason == "accessNotConfigured" || disabled -> "Ryoku Hub needs the YouTube Data API enabled in Google Cloud."
-        reason == "quotaExceeded" || reason == "dailyLimitExceeded" -> "YouTube’s daily request limit was reached. Try again tomorrow."
-        reason == "unsupportedSupervisedAccount" -> "This account doesn’t allow YouTube access. Switch accounts to continue."
-        reason == "insufficientPermissions" -> "Allow read access to your YouTube library when you choose your account."
+        reason == "youtubeSignupRequired" -> tr("Create a YouTube channel for this Google account or switch accounts.")
+        reason == "accessNotConfigured" || disabled -> tr("Ryoku Hub needs the YouTube Data API enabled in Google Cloud.")
+        reason == "quotaExceeded" || reason == "dailyLimitExceeded" -> tr("YouTube’s daily request limit was reached. Try again tomorrow.")
+        reason == "unsupportedSupervisedAccount" -> tr("This account doesn’t allow YouTube access. Switch accounts to continue.")
+        reason == "insufficientPermissions" -> tr("Allow read access to your YouTube library when you choose your account.")
         status == 401 -> return YouTubeAccessExpired()
-        else -> "YouTube didn’t grant access to this library."
+        else -> tr("YouTube didn’t grant access to this library.")
     })
 }
 
@@ -90,9 +92,9 @@ private fun song(id: String,title: String,artist: String,ms: Long): RyoTrack? {
 }
 
 private fun countLabel(n: Int) = when (n) {
-    -1 -> "Playlist"
+    -1 -> tr("Playlist")
     1 -> "1 track"
-    else -> "$n tracks"
+    else -> trf("%d tracks",n)
 }
 
 internal fun parseLibrary(response: JSONObject,lists: Boolean): YouTubeLibrary {

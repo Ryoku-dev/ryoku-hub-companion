@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -44,13 +46,13 @@ internal fun Markup(doc: MarkupDocument, s: HubState, a: Actions) {
             Column(Modifier.systemBarsPadding().padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(::close, enabled = !busy) { Icon(icons.Close, "Close markup") }
+                    IconButton(::close, enabled = !busy) { Icon(icons.Close, tr("Close markup")) }
                     Text(doc.name, Modifier.weight(1f).padding(horizontal = 8.dp), style = type.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     IconButton({ doc.lines.removeLastOrNull() }, enabled = edited && !busy) {
-                        Icon(Icons.AutoMirrored.Outlined.Undo, "Undo last stroke")
+                        Icon(Icons.AutoMirrored.Outlined.Undo, tr("Undo last stroke"))
                     }
-                    IconButton({ clear = true }, enabled = edited && !busy) { Icon(icons.DeleteSweep, "Clear marks") }
+                    IconButton({ clear = true }, enabled = edited && !busy) { Icon(icons.DeleteSweep, tr("Clear marks")) }
                 }
                 Drawing(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp), doc, ink, !busy)
                 if (busy) Transfer(s, a)
@@ -60,21 +62,21 @@ internal fun Markup(doc: MarkupDocument, s: HubState, a: Actions) {
                     Button(a::sendMarkup, Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth()
                         .heightIn(min = 56.dp), shape = form.action, enabled = edited && s.desktop?.files == true) {
                         Icon(icons.Upload, null)
-                        Text("Send copy to ${s.selected?.name.orEmpty()}", Modifier.padding(start = 10.dp),
+                        Text(trf("Send copy to %s",s.selected?.name.orEmpty()), Modifier.padding(start = 10.dp),
                             style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
-        if (discard) Confirm("Discard markup?", "Your original stays in Downloads.", "Discard", { discard = false }, accept = a::discardMarkup)
-        if (clear) Confirm("Clear all marks?", "This removes every stroke.", "Clear", { clear = false }) { doc.lines.clear() }
+        if (discard) Confirm(tr("Discard markup?"), tr("Your original stays in Downloads."), tr("Discard"), { discard = false }, accept = a::discardMarkup)
+        if (clear) Confirm(tr("Clear all marks?"), tr("This removes every stroke."), tr("Clear"), { clear = false }) { doc.lines.clear() }
     }
 }
 
 @Composable
 private fun Pens(ink: Color, choose: (Color) -> Unit) {
-    val palette = listOf("Vermilion" to Sun, "Jade" to Jade, "Ivory" to Ivory, "Ink" to Ink,
-        "Accent" to colors.primary).distinctBy { it.second }
+    val palette = listOf(tr("Vermilion") to Sun, tr("Jade") to Jade, tr("Ivory") to Ivory, tr("Ink") to Ink,
+        tr("Accent") to colors.primary).distinctBy { it.second }
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         for ((name, color) in palette) {
             Box(Modifier.size(52.dp).clip(form.action).selectable(ink == color, role = Role.RadioButton) { choose(color) }
@@ -92,7 +94,7 @@ private fun Pens(ink: Color, choose: (Color) -> Unit) {
 private fun Drawing(modifier: Modifier, doc: MarkupDocument, ink: Color, enabled: Boolean) {
     val image = doc.image
     var draft by remember(doc) { mutableStateOf<MarkupStroke?>(null, neverEqualPolicy()) }
-    Canvas(modifier.semantics { contentDescription = "Draw on ${doc.name}" }.pointerInput(doc, ink, enabled) {
+    Canvas(modifier.semantics { contentDescription = trf("Draw on %s",doc.name) }.pointerInput(doc, ink, enabled) {
         if (!enabled) return@pointerInput
         awaitEachGesture {
             val down = awaitFirstDown()

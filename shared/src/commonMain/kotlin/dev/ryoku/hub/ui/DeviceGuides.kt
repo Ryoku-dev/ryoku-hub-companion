@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -61,8 +63,8 @@ internal fun RemoteTools(desktop: Desktop?, a: Actions) {
                         .background(colors.surfaceContainer,design.panel).size(34.dp),tint = accent)
                 }
             }
-            Text(if (pad) "Trackpad" else "Mirror screen",style = type.titleMedium,color = accent)
-            Text(if (pad) (if (enabled) "Mouse & keyboard" else "Set up access") else "Both directions",
+            Text(if (pad) tr("Trackpad") else tr("Mirror screen"),style = type.titleMedium,color = accent)
+            Text(if (pad) (if (enabled) tr("Mouse & keyboard") else tr("Set up access")) else tr("Both directions"),
                 style = type.bodySmall,color = accent)
         }
     }
@@ -97,14 +99,14 @@ internal fun Network(s: HubState, a: Actions) {
     val d = s.desktop
     var tail by remember { mutableStateOf(true) }
     ScrollPage {
-        Header("Connection",a::back)
-        Sections(listOf("Local network","Tailscale"),if (tail) 1 else 0) { tail = it == 1 }
-        val name = s.selected?.name ?: "your computer"
+        Header(tr("Connection"),a::back)
+        Sections(listOf(tr("Local network"),"Tailscale"),if (tail) 1 else 0) { tail = it == 1 }
+        val name = s.selected?.name ?: tr("your computer")
         if (s.selected != null) Panel {
             Item(if (d != null) icons.Link else icons.LinkOff,name,when {
-                s.switching -> "Checking the connection…"
-                d == null -> "Offline"
-                else -> "Connected via ${d.route}"
+                s.switching -> tr("Checking the connection…")
+                d == null -> tr("Offline")
+                else -> trf("Connected via %s",d.route)
             })
         }
         AnimatedContent(tail, transitionSpec = {
@@ -112,25 +114,25 @@ internal fun Network(s: HubState, a: Actions) {
         }) { vpn ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (vpn) {
-                    Text("Away from home",style = type.headlineSmall)
-                    Steps("Join the same tailnet" to "Open Tailscale on your phone and computer. Sign in to the same network and turn both connections on.",
-                        "Choose Tailscale on Ryoku" to "In Super + K → Phone, choose Pair phone. Select the Tailscale address and show the code.",
-                        "Scan once" to "Scan the QR on this phone within two minutes. If you’ve already paired, try the connection below instead.")
-                    Action("Open or install Tailscale",Icons.AutoMirrored.Outlined.OpenInNew,filled = false,onClick = a::openTailscale)
+                    Text(tr("Away from home"),style = type.headlineSmall)
+                    Steps(tr("Join the same tailnet") to tr("Open Tailscale on your phone and computer. Sign in to the same network and turn both connections on."),
+                        tr("Choose Tailscale on Ryoku") to tr("In Super + K → Phone, choose Pair phone. Select the Tailscale address and show the code."),
+                        tr("Scan once") to tr("Scan the QR on this phone within two minutes. If you’ve already paired, try the connection below instead."))
+                    Action(tr("Open or install Tailscale"),Icons.AutoMirrored.Outlined.OpenInNew,filled = false,onClick = a::openTailscale)
                 } else {
-                    Text("On the same network",style = type.headlineSmall)
-                    Steps("Join the same router" to "Use Wi-Fi on this phone. Your computer can use Wi-Fi or Ethernet.",
-                        "Get a code" to "Open Super + K → Phone on your computer. Start sharing, choose Local network and show the QR code.")
+                    Text(tr("On the same network"),style = type.headlineSmall)
+                    Steps(tr("Join the same router") to tr("Use Wi-Fi on this phone. Your computer can use Wi-Fi or Ethernet."),
+                        tr("Get a code") to tr("Open Super + K → Phone on your computer. Start sharing, choose Local network and show the QR code."))
                 }
                 val here = d != null && (d.route == "Tailscale") == vpn
                 if (s.selected != null && !here && (!vpn || d?.tailscale != false)) {
-                    Action(if (vpn) "Connect via Tailscale" else "Connect via LAN",icons.Link,
+                    Action(if (vpn) tr("Connect via Tailscale") else tr("Connect via LAN"),icons.Link,
                         enabled = !s.switching && s.progress == null) { a.tryNetwork(vpn) }
                 }
-                if (vpn && d?.tailscale == false) Text("Ryoku hasn’t reported a Tailscale address yet. Check Tailscale on the computer.",
+                if (vpn && d?.tailscale == false) Text(tr("Ryoku hasn’t reported a Tailscale address yet. Check Tailscale on the computer."),
                     color = colors.onSurfaceVariant,style = type.bodyMedium)
-                Action("Pair a computer",icons.QrCodeScanner,filled = s.selected == null) { a.open(Page.Pair) }
-                Text("Hub uses the last working address and tries the other paired routes if it disconnects.",
+                Action(tr("Pair a computer"),icons.QrCodeScanner,filled = s.selected == null) { a.open(Page.Pair) }
+                Text(tr("Hub uses the last working address and tries the other paired routes if it disconnects."),
                     style = type.bodySmall,color = colors.onSurfaceVariant)
             }
         }
@@ -143,8 +145,8 @@ internal fun Mirror(s: HubState, a: Actions) {
         mutableStateOf(s.desktop?.let { !it.sharing.phone && (it.screen || !it.mirror) } ?: true)
     }
     ScrollPage {
-        Header("Mirror screen",a::back)
-        Sections(listOf("Desktop to phone","Phone to desktop"),if (desktop) 0 else 1) { desktop = it == 0 }
+        Header(tr("Mirror screen"),a::back)
+        Sections(listOf(tr("Desktop to phone"),tr("Phone to desktop")),if (desktop) 0 else 1) { desktop = it == 0 }
         if (desktop) {
             ShareDesktop(s,a)
             return@ScrollPage
@@ -158,10 +160,10 @@ internal fun Mirror(s: HubState, a: Actions) {
         if (d.mirror) a.PhoneMirror(d)
         else {
             Panel {
-                Item(icons.DesktopAccessDisabled,"Allow phone mirroring",
-                    "On ${d.name}, open Super + K → Phone → Mirror screen. Turn on Mirror phone for this device.")
+                Item(icons.DesktopAccessDisabled,tr("Allow phone mirroring"),
+                    trf("On %s, open Super + K → Phone → Mirror screen. Turn on Mirror phone for this device.",d.name))
             }
-            Action("Check access",icons.Refresh,onClick = a::refresh)
+            Action(tr("Check access"),icons.Refresh,onClick = a::refresh)
         }
     }
 }

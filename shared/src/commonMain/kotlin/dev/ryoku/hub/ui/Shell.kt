@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -77,11 +78,11 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                     if (tabs) {
                         if (s.playback != null && s.page != Page.DesktopMusic) PhonePlayer(s.playback,a)
                         BottomNavigation(s.page,listOf(
-                            Destination(Page.Home,"Desktop",icons.Home),
-                            Destination(Page.Files,"Files",icons.Folder,s.desktop?.inbox?.size ?: 0),
-                            Destination(Page.DesktopMusic,"Music",icons.GraphicEq),
-                            Destination(Page.Remote,"Control",icons.Tune),
-                            Destination(Page.Kit,"Kit",icons.Widgets)
+                            Destination(Page.Home,tr("Desktop"),icons.Home),
+                            Destination(Page.Files,tr("Files"),icons.Folder,s.desktop?.inbox?.size ?: 0),
+                            Destination(Page.DesktopMusic,tr("Music"),icons.GraphicEq),
+                            Destination(Page.Remote,tr("Control"),icons.Tune),
+                            Destination(Page.Kit,tr("Kit"),icons.Widgets)
                         ),open = a::open)
                     }
                 }
@@ -106,7 +107,7 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
 internal fun Confirm(title: String, body: String, button: String, dismiss: () -> Unit, enabled: Boolean = true, accept: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss, title = { Text(title) },text = { Text(body) },
         shape = form.shape(form.dialog),
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(dismiss) { Text(tr("Cancel")) } },
         confirmButton = { Button({ accept(); dismiss() }, enabled = enabled, shape = form.action) { Text(button) } })
 }
 
@@ -141,7 +142,9 @@ internal fun <T> BottomNavigation(current: T, items: List<Destination<T>>, compa
                     if (material) spring(.8f, 380f) else tween(form.duration, easing = form.curve))
                 val fill by animateColorAsState(if (active) colors.primaryContainer else Color.Transparent, tween(form.press))
                 val tint by animateColorAsState(if (active) colors.onPrimaryContainer else colors.onSurfaceVariant, tween(form.press))
-                Row(Modifier.weight(1f + 1.4f * grow).fillMaxHeight().clip(shape).background(fill, shape)
+                // a translated label longer than any English one widens its pill
+                val room = (item.label.length / 9f).coerceIn(1f, 2f)
+                Row(Modifier.weight(1f + 1.4f * room * grow).fillMaxHeight().clip(shape).background(fill, shape)
                     .selectable(active, role = Role.Tab) {
                         if (!active) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         open(item.id)
@@ -151,7 +154,7 @@ internal fun <T> BottomNavigation(current: T, items: List<Destination<T>>, compa
                         Icon(item.icon, null, Modifier.size(22.dp), tint = tint)
                     }
                     if (grow > .01f) Text(item.label, Modifier.padding(start = 8.dp * grow).alpha(grow),
-                        color = tint, style = type.labelLarge, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                        color = tint, style = type.labelLarge, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

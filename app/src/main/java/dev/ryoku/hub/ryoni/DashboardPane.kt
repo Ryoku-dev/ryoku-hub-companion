@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryoni
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.runtime.*
 import dev.ryoku.hub.link.*
 import dev.ryoku.hub.ui.*
@@ -33,7 +35,7 @@ internal fun JSONObject.summary():UsageSummary {
             UsageSource(it.optString("provider"),row.optLong("tokens"),row.cost())
         }.sortedByDescending {it.tokens},rows("limits") {
             val at=it.optLong("resetsAt")
-            val reset=if (at<=0) "" else "Resets "+stamp(at)
+            val reset=if (at<=0) "" else trf("Resets %s",stamp(at))
             fun number(key:String)=it.optDouble(key).takeIf {value->value.isFinite()}
             val used=number("used")
             val limit=number("limit")
@@ -42,10 +44,10 @@ internal fun JSONObject.summary():UsageSummary {
             val percent=number("usedPercent") ?: if(used!=null && limit!=null && limit>0) used*100/limit else null
             val quantity=when {
                 unit=="percent" && percent!=null -> ""
-                remaining!=null -> (decimal.format(remaining)+" "+unit).trimEnd()+" left"
+                remaining!=null -> trf("%s left",(decimal.format(remaining)+" "+unit).trimEnd())
                 used!=null && limit!=null -> decimal.format(used)+" / "+decimal.format(limit)+" "+unit
-                used!=null -> decimal.format(used)+" "+unit+" used"
-                limit!=null -> decimal.format(limit)+" "+unit+" limit"
+                used!=null -> trf("%s %s used",decimal.format(used),unit)
+                limit!=null -> trf("%s %s limit",decimal.format(limit),unit)
                 else -> ""
             }
             UsageLimit(it.optString("provider")+" · "+it.optString("label"),
@@ -67,7 +69,7 @@ internal fun DashboardPane(link:LinkClient,peer:Peer,refresh:Int,index:WorkIndex
         catch (e:CancellationException) {throw e}
         catch (e:Exception) {
             usage=null
-            error=(e as? LinkException)?.message ?: "Couldn’t read usage from Ryoni."
+            error=(e as? LinkException)?.message ?: tr("Couldn’t read usage from Ryoni.")
         }
     }
     UsageDashboard(usage,error,{retry++},index.threads.count {it.state=="working"},reviews,

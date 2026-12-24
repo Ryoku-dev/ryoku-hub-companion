@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -43,14 +45,14 @@ fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,r
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("Dashboard",Modifier.weight(1f),style=type.titleLarge)
-                if (data!=null) Text("Last ${data.days} days",style=type.labelLarge,color=colors.onSurfaceVariant)
+                Text(tr("Dashboard"),Modifier.weight(1f),style=type.titleLarge)
+                if (data!=null) Text(trf("Last %d days",data.days),style=type.labelLarge,color=colors.onSurfaceVariant)
             }
         }
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                for ((tab,label,count) in listOf(Triple(WorkTab.Threads,"Running",working),Triple(WorkTab.Review,"Review",reviews),
-                    Triple(WorkTab.Tasks,"Open tasks",tasks))) {
+                for ((tab,label,count) in listOf(Triple(WorkTab.Threads,tr("Running"),working),Triple(WorkTab.Review,tr("Review"),reviews),
+                    Triple(WorkTab.Tasks,tr("Open tasks"),tasks))) {
                     Surface(onClick={open(tab)},modifier=Modifier.weight(1f),shape=form.panel,
                         color=if(tab==WorkTab.Review && count>0) colors.tertiaryContainer else colors.surfaceContainer) {
                         Column(Modifier.padding(12.dp)) {
@@ -69,25 +71,25 @@ fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,r
         item {
             Surface(shape=form.panel,color=colors.surfaceContainerLow) {
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text("Token usage",style=type.labelLarge,color=colors.primary)
+                    Text(tr("Token usage"),style=type.labelLarge,color=colors.primary)
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(data.total.compactCount(),Modifier.weight(1f),style=type.headlineLarge)
                         Column(horizontalAlignment=Alignment.End) {
                             Text(data.cost,style=type.titleMedium)
-                            Text("Estimated cost",style=type.labelSmall,color=colors.onSurfaceVariant)
+                            Text(tr("Estimated cost"),style=type.labelSmall,color=colors.onSurfaceVariant)
                         }
                     }
                     if (data.daily.isNotEmpty()) UsageChart(data.daily)
                     HorizontalDivider()
-                    for ((title,value) in listOf("Input" to data.input,"Output" to data.output,"Cache reads" to data.cacheRead,
-                        "Cache writes" to data.cacheWrite,
-                        "Calls" to data.calls,"Conversations" to data.chats.toLong())) {
+                    for ((title,value) in listOf(tr("Input") to data.input,tr("Output") to data.output,tr("Cache reads") to data.cacheRead,
+                        tr("Cache writes") to data.cacheWrite,
+                        tr("Calls") to data.calls,tr("Conversations") to data.chats.toLong())) {
                         Row {
                             Text(title,Modifier.weight(1f),style=type.bodyMedium,color=colors.onSurfaceVariant)
                             Text(value.compactCount(),style=type.titleSmall)
                         }
                     }
-                    if (data.limited) Text("Some sessions have no usage data.",style=type.bodySmall)
+                    if (data.limited) Text(tr("Some sessions have no usage data."),style=type.bodySmall)
                 }
             }
         }
@@ -96,27 +98,27 @@ fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,r
                 Panel {
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text("Prowl",style=type.titleMedium)
-                        Text(stats.saved.compactCount()+" tokens saved",style=type.titleLarge,color=colors.primary)
-                        Text("${stats.indexed} indexed projects  ·  ${stats.queries.compactCount()} queries",style=type.bodyMedium)
-                        Text(stats.answers.compactCount()+" answer tokens"+if(stats.incomplete) "  ·  Partial data" else "",
+                        Text(trf("%s tokens saved",stats.saved.compactCount()),style=type.titleLarge,color=colors.primary)
+                        Text(trf("%d indexed projects  ·  %s queries",stats.indexed,stats.queries.compactCount()),style=type.bodyMedium)
+                        Text(trf("%s answer tokens",stats.answers.compactCount())+if(stats.incomplete) tr("  ·  Partial data") else "",
                             style=type.bodySmall,color=colors.onSurfaceVariant)
                     }
                 }
             }
         }
-        if (data.limits.isNotEmpty()) item { Section("Plan usage") }
+        if (data.limits.isNotEmpty()) item { Section(tr("Plan usage")) }
         items(data.limits) { limit ->
             Column(Modifier.padding(horizontal=6.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Row {
                     Text(limit.title,Modifier.weight(1f),style=type.titleSmall)
-                    if (limit.used!=null) Text("${(100f-limit.used).roundToLong()}% left",style=type.labelMedium)
+                    if (limit.used!=null) Text(trf("%d%% left",(100f-limit.used).roundToLong()),style=type.labelMedium)
                 }
                 if (limit.used!=null) LinearProgressIndicator(progress={1f-limit.used/100f},modifier=Modifier.fillMaxWidth())
                 if (limit.balance.isNotBlank()) Text(limit.balance,style=type.bodyMedium)
                 if (limit.reset!="") Text(limit.reset,style=type.bodySmall,color=colors.onSurfaceVariant)
             }
         }
-        for ((title,rows) in listOf("Recent tasks" to data.recent,"Upcoming automations" to data.upcoming)) {
+        for ((title,rows) in listOf(tr("Recent tasks") to data.recent,tr("Upcoming automations") to data.upcoming)) {
             if (rows.isEmpty()) continue
             item { Section(title) }
             items(rows) { row ->
@@ -131,7 +133,7 @@ fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,r
                 }
             }
         }
-        if (data.providers.isNotEmpty()) item { Section("Providers") }
+        if (data.providers.isNotEmpty()) item { Section(tr("Providers")) }
         items(data.providers) { row ->
             Column(Modifier.padding(horizontal=6.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -149,8 +151,8 @@ fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,r
 private fun UsageChart(days:List<UsageDay>) {
     var cost by remember {mutableStateOf(false)}
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        FilterChip(!cost,{cost=false},label={Text("Tokens")},shape=form.action)
-        FilterChip(cost,{cost=true},label={Text("Cost")},shape=form.action)
+        FilterChip(!cost,{cost=false},label={Text(tr("Tokens"))},shape=form.action)
+        FilterChip(cost,{cost=true},label={Text(tr("Cost"))},shape=form.action)
     }
     val values=remember(days,cost){days.map { if(cost) it.amount else it.tokens.toDouble() }}
     val peak=values.maxOrNull()?.takeIf {it>0} ?: 1.0
@@ -172,9 +174,9 @@ private fun UsageChart(days:List<UsageDay>) {
         }
     }
     Row(verticalAlignment=Alignment.CenterVertically) {
-        IconButton({selected--},enabled=selected>0) { Icon(icons.ChevronLeft,"Previous day") }
+        IconButton({selected--},enabled=selected>0) { Icon(icons.ChevronLeft,tr("Previous day")) }
         Text(active.date+"  ·  "+active.tokens.compactCount()+"  ·  "+active.cost,Modifier.weight(1f),
             style=type.labelLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
-        IconButton({selected++},enabled=selected<days.lastIndex) { Icon(icons.ChevronRight,"Next day") }
+        IconButton({selected++},enabled=selected<days.lastIndex) { Icon(icons.ChevronRight,tr("Next day")) }
     }
 }

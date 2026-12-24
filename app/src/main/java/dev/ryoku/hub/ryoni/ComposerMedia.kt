@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryoni
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -43,8 +45,8 @@ internal data class Attachment(val name:String, val mime:String, val data:String
 internal class MediaTools(val photo:()->Unit, val file:()->Unit, val dictate:(()->Unit)?, val loading:Boolean)
 private const val imageLimit = 2_000_000
 private const val textLimit = 12_000
-private const val textError = "Attach up to 12,000 characters of text."
-private const val photoError = "Attach up to two images per message."
+private val textError get() = tr("Attach up to 12,000 characters of text.")
+private val photoError get() = tr("Attach up to two images per message.")
 private val documents = arrayOf("text/*","application/json","application/xml","application/yaml",
     "application/javascript","application/x-sh","application/octet-stream","image/*")
 
@@ -60,7 +62,7 @@ internal fun List<Attachment>.withAttachments(text:String) = buildString {
 internal fun List<Attachment>.adding(file:Attachment):List<Attachment> {
     if (file.data.isNotEmpty() && count { it.data.isNotEmpty() }>=2) throw LinkException(photoError)
     if (sumOf { it.text.length }+file.text.length>textLimit) throw LinkException(textError)
-    if (any { it.data==file.data && it.text==file.text && it.name==file.name }) throw LinkException("Already attached.")
+    if (any { it.data==file.data && it.text==file.text && it.name==file.name }) throw LinkException(tr("Already attached."))
     return this+file
 }
 
@@ -77,7 +79,7 @@ internal fun InputStream.readAttachmentText():String {
     }
     val text=String(chars,0,used).removePrefix("\uFEFF")
     if (text.length>textLimit) throw LinkException(textError)
-    if (text.isBlank() || text.any { it.isISOControl() && it !in "\t\n\r" }) throw LinkException("Choose a plain text file.")
+    if (text.isBlank() || text.any { it.isISOControl() && it !in "\t\n\r" }) throw LinkException(tr("Choose a plain text file."))
     return text
 }
 
@@ -87,7 +89,7 @@ private fun attachImage(name:String, raw:ByteArray):Attachment {
     val bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(raw))) { decoder,info,_ ->
         val w=info.size.width
         val h=info.size.height
-        if (w !in 1..32768 || h !in 1..32768 || w.toLong()*h>64_000_000L) throw LinkException("Choose a smaller image.")
+        if (w !in 1..32768 || h !in 1..32768 || w.toLong()*h>64_000_000L) throw LinkException(tr("Choose a smaller image."))
         animated=info.isAnimated
         mime=info.mimeType
         decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
@@ -97,13 +99,13 @@ private fun attachImage(name:String, raw:ByteArray):Attachment {
     val bytes=try {
         if (animated) {
             if (raw.size>imageLimit || mime !in listOf("image/gif","image/webp","image/png"))
-                throw LinkException("Choose a GIF or WebP animation under 2 MB.")
+                throw LinkException(tr("Choose a GIF or WebP animation under 2 MB."))
             raw
         } else {
             val out=ByteArrayOutputStream()
             fun encode(format:Bitmap.CompressFormat,quality:Int,type:String):Boolean {
                 out.reset()
-                if (!bitmap.compress(format,quality,out)) throw LinkException("Couldn’t prepare this image.")
+                if (!bitmap.compress(format,quality,out)) throw LinkException(tr("Couldn’t prepare this image."))
                 mime=type
                 return out.size()<=imageLimit
             }
@@ -114,7 +116,7 @@ private fun attachImage(name:String, raw:ByteArray):Attachment {
                 val type=if (alpha) "image/webp" else "image/jpeg"
                 for (quality in listOf(92,80,65)) if (encode(format,quality,type)) break
             }
-            if (out.size()>imageLimit) throw LinkException("Choose a smaller image.")
+            if (out.size()>imageLimit) throw LinkException(tr("Choose a smaller image."))
             out.toByteArray()
         }
     } finally { bitmap.recycle() }
@@ -123,19 +125,19 @@ private fun attachImage(name:String, raw:ByteArray):Attachment {
 }
 
 private suspend fun Context.readAttachment(uri:Uri, photo:Boolean, files:List<Attachment>) = withContext(Dispatchers.IO) {
-    if (!uri.externalContent(this@readAttachment)) throw LinkException("Choose a file from your phone.")
+    if (!uri.externalContent(this@readAttachment)) throw LinkException(tr("Choose a file from your phone."))
     val info=contentResolver.uploadInfo(uri)
     val name=attachmentName(info.name)
     val mime=contentResolver.getType(uri).orEmpty().substringBefore(';').lowercase()
     val image=photo || mime.startsWith("image/")
     if (image) {
         if (files.count { it.data.isNotEmpty() }>=2) throw LinkException(photoError)
-        if (info.size>cardLimit) throw LinkException("Choose an image under 16 MB.")
+        if (info.size>cardLimit) throw LinkException(tr("Choose an image under 16 MB."))
     } else {
-        if (mime.isNotBlank() && !mime.startsWith("text/") && mime !in documents) throw LinkException("Choose an image or plain text file.")
+        if (mime.isNotBlank() && !mime.startsWith("text/") && mime !in documents) throw LinkException(tr("Choose an image or plain text file."))
         if (info.size>textLimit*3+3) throw LinkException(textError)
     }
-    val input=contentResolver.openInputStream(uri) ?: throw LinkException("Can’t read this attachment.")
+    val input=contentResolver.openInputStream(uri) ?: throw LinkException(tr("Can’t read this attachment."))
     input.use {
         if (image) attachImage(name,it.cardBytes { ensureActive() })
         else Attachment(name,"text/plain","",null,it.readAttachmentText())
@@ -158,9 +160,9 @@ internal fun rememberMedia(thread:String,files:List<Attachment>,update:(List<Att
                 val file=context.readAttachment(uri,photo,current)
                 onFiles(current.adding(file))
             } catch (e:CancellationException) { throw e }
-            catch (e:LinkException) { error(e.message ?: "Can’t read this file.") }
-            catch (_:Exception) { error("Choose a readable image or UTF-8 text file.") }
-            catch (_:OutOfMemoryError) { error("Choose a smaller image.") }
+            catch (e:LinkException) { error(e.message ?: tr("Can’t read this file.")) }
+            catch (_:Exception) { error(tr("Choose a readable image or UTF-8 text file.")) }
+            catch (_:OutOfMemoryError) { error(tr("Choose a smaller image.")) }
             finally { loading=false }
         }
     }
@@ -169,7 +171,7 @@ internal fun rememberMedia(thread:String,files:List<Attachment>,update:(List<Att
     val voice=rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         if (result.resultCode==Activity.RESULT_OK) {
             val words=result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
-            if (words.isNullOrBlank()) error("Didn’t catch that. Try speaking again.") else insert(words)
+            if (words.isNullOrBlank()) error(tr("Didn’t catch that. Try speaking again.")) else insert(words)
         }
     }
     val recognition=remember(context) {
@@ -182,8 +184,8 @@ internal fun rememberMedia(thread:String,files:List<Attachment>,update:(List<Att
     fun launch(block:()->Unit) {
         if (loading) return
         try { block() }
-        catch (_:android.content.ActivityNotFoundException) { error("This feature is unavailable on this phone.") }
-        catch (_:SecurityException) { error("Android blocked access. Check your settings.") }
+        catch (_:android.content.ActivityNotFoundException) { error(tr("This feature is unavailable on this phone.")) }
+        catch (_:SecurityException) { error(tr("Android blocked access. Check your settings.")) }
     }
     MediaTools(
         photo={ if (current.count { it.data.isNotEmpty() }>=2) error(photoError)
@@ -210,12 +212,12 @@ internal fun AttachmentStrip(files:List<Attachment>,remove:(Attachment)->Unit) {
                         file.preview?.let { Image(it,null,Modifier.size(52.dp).clip(shape),contentScale = ContentScale.Crop) }
                         Column(Modifier.widthIn(max=140.dp).padding(start=4.dp)) {
                             Text(file.name,style = type.labelLarge,maxLines = 1,overflow = TextOverflow.Ellipsis)
-                            Text(if (file.preview==null) file.text.trim().take(100) else "View image",
+                            Text(if (file.preview==null) file.text.trim().take(100) else tr("View image"),
                                 style = type.bodySmall,maxLines = 2,overflow = TextOverflow.Ellipsis)
                         }
                     }
                     IconButton({remove(file)}) {
-                        Text("×",Modifier.clearAndSetSemantics { contentDescription="Remove "+file.name },style = type.headlineSmall)
+                        Text("×",Modifier.clearAndSetSemantics { contentDescription=trf("Remove %s",file.name) },style = type.headlineSmall)
                     }
                 }
             }
@@ -231,8 +233,8 @@ internal fun AttachmentStrip(files:List<Attachment>,remove:(Attachment)->Unit) {
                     else SelectionContainer { Text(file.text,Modifier.verticalScroll(rememberScrollState()),style = type.bodyMedium) }
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton({selected=null;remove(file)}) { Text("Remove") }
-                    Button({selected=null}) { Text("Done") }
+                    TextButton({selected=null;remove(file)}) { Text(tr("Remove")) }
+                    Button({selected=null}) { Text(tr("Done")) }
                 }
             }
         }

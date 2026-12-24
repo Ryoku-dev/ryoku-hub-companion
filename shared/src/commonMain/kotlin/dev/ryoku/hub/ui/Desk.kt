@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -30,7 +31,7 @@ internal fun DeskSurface(s: HubState, a: Actions, edit: (() -> Unit)? = null, sh
             Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Mark(28)
-                    Text(d?.name ?: "Reconnecting…",Modifier.padding(start = 12.dp),maxLines = 1,
+                    Text(d?.name ?: tr("Reconnecting…"),Modifier.padding(start = 12.dp),maxLines = 1,
                         overflow = TextOverflow.Ellipsis,color = Ivory,style = type.titleMedium)
                 }
                 AnimatedContent(time,transitionSpec = {
@@ -49,10 +50,10 @@ internal fun DeskSurface(s: HubState, a: Actions, edit: (() -> Unit)? = null, sh
                         d.vitals?.let { Meters(it) }
                         if (d.controls) {
                             if (d.hasPlayer) Player(d,s.cover,a) else if (d.canLaunchTunes)
-                                Item(icons.GraphicEq,"Open RyoTunes",action = { a.control("openTunes") })
+                                Item(icons.GraphicEq,tr("Open RyoTunes"),action = { a.control("openTunes") })
                             Volume(d,a)
-                        } else if (d.vitals == null) Text("Enable Preview or Controls in Super + K → Phone.")
-                        if (d.input) Action("Trackpad",icons.TouchApp,filled = false) { a.open(Page.Trackpad) }
+                        } else if (d.vitals == null) Text(tr("Enable Preview or Controls in Super + K → Phone."))
+                        if (d.input) Action(tr("Trackpad"),icons.TouchApp,filled = false) { a.open(Page.Trackpad) }
                     }
                 }
             }
@@ -71,8 +72,8 @@ internal fun DeskSurface(s: HubState, a: Actions, edit: (() -> Unit)? = null, sh
         }
         Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(horizontal = 18.dp,vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween) {
-            Glyph(icons.Close,"Exit desk mode",a::back)
-            edit?.let { Glyph(icons.Tune,"Customize desk",it) }
+            Glyph(icons.Close,tr("Exit desk mode"),a::back)
+            edit?.let { Glyph(icons.Tune,tr("Customize desk"),it) }
         }
     }
 }

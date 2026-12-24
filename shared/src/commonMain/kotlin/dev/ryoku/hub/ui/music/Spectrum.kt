@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -64,8 +65,8 @@ internal fun Spectrum(media: MusicMedia?, playing: Boolean) {
         val path = remember { Path() }
         val peaks = remember { PeakCaps() }
         Row(Modifier.fillMaxWidth().height(62.dp).padding(top = 6.dp).clip(form.panel)
-            .semantics { stateDescription = if (curve) "Spectrum curve" else "Spectrum bars" }
-            .clickable(role = Role.Button, onClickLabel = "Switch visualizer") { curve = !curve },
+            .semantics { stateDescription = if (curve) tr("Spectrum curve") else tr("Spectrum bars") }
+            .clickable(role = Role.Button, onClickLabel = tr("Switch visualizer")) { curve = !curve },
             verticalAlignment = Alignment.CenterVertically) {
             Crossfade(curve, Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp),
                 animationSpec = tween(form.press)) { smooth ->
@@ -121,7 +122,7 @@ internal fun Spectrum(media: MusicMedia?, playing: Boolean) {
                     }
                 }
             }
-            Icon(if (curve) icons.Equalizer else icons.GraphicEq, "Switch visualizer",
+            Icon(if (curve) icons.Equalizer else icons.GraphicEq, tr("Switch visualizer"),
                 Modifier.padding(start = 14.dp, end = 4.dp).size(21.dp), tint = colors.onSurfaceVariant)
         }
     }

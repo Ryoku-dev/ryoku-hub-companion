@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -20,19 +22,19 @@ import androidx.compose.ui.unit.*
 @Composable
 internal fun ConnectionHint(s: HubState, a: Actions) {
     if (s.selected == null) {
-        Section("Getting started")
+        Section(tr("Getting started"))
         Panel {
-            Item(icons.QrCodeScanner, "Connect your desktop", "Pair over the local network or Tailscale.", { a.open(Page.Pair) })
-            Item(icons.Palette, "Appearance",s.look.name, { a.open(Page.Appearance) })
+            Item(icons.QrCodeScanner, tr("Connect your desktop"), tr("Pair over the local network or Tailscale."), { a.open(Page.Pair) })
+            Item(icons.Palette, tr("Appearance"),s.look.name, { a.open(Page.Appearance) })
         }
     } else {
         Panel {
-            Item(icons.Wifi, "Check your connection",s.offlineReason ?: "Looking for your computer…")
+            Item(icons.Wifi, tr("Check your connection"),s.offlineReason ?: tr("Looking for your computer…"))
         }
-        Action("Connect with Tailscale", icons.Hub, filled = false) { a.open(Page.Network) }
+        Action(tr("Connect with Tailscale"), icons.Hub, filled = false) { a.open(Page.Network) }
         if (s.offlineReason != null) {
-            Action("Try again", icons.Refresh) { a.refresh() }
-            Action("Scan a new code",icons.QrCodeScanner,filled = false) { a.open(Page.Pair) }
+            Action(tr("Try again"), icons.Refresh) { a.refresh() }
+            Action(tr("Scan a new code"),icons.QrCodeScanner,filled = false) { a.open(Page.Pair) }
         }
     }
 }
@@ -43,15 +45,15 @@ internal fun Player(d: Desktop, cover: ImageBitmap?, a: Actions, full: Boolean =
     val material = form.style == Design.Material
     val controls = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (big || full) IconButton({ a.control("previous") }) { Icon(icons.SkipPrevious,"Previous") }
+            if (big || full) IconButton({ a.control("previous") }) { Icon(icons.SkipPrevious,tr("Previous")) }
             val radius by animateDpAsState(if (d.playing) 14.dp else 27.dp,spring(.6f,800f))
             FilledIconButton({ a.control("playPause") },Modifier.size(50.dp),
                 shape = if (material) androidx.compose.foundation.shape.RoundedCornerShape(radius) else form.action) {
                 Crossfade(d.playing,animationSpec = tween(form.press)) { playing ->
-                    Icon(if (playing) icons.Pause else icons.PlayArrow,if (playing) "Pause" else "Play")
+                    Icon(if (playing) icons.Pause else icons.PlayArrow,if (playing) tr("Pause") else tr("Play"))
                 }
             }
-            IconButton({ a.control("next") }) { Icon(icons.SkipNext,"Next") }
+            IconButton({ a.control("next") }) { Icon(icons.SkipNext,tr("Next")) }
         }
     }
     val shape = if (material) form.shape(25) else form.panel
@@ -60,13 +62,13 @@ internal fun Player(d: Desktop, cover: ImageBitmap?, a: Actions, full: Boolean =
         if (cover != null) Image(cover,null,Modifier.matchParentSize().blur(40.dp).alpha(.17f),contentScale = ContentScale.Crop)
         Column(Modifier.padding(10.dp),horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).clip(form.panel).clickable(onClickLabel = "Open RyoTunes") {
+                Row(Modifier.weight(1f).clip(form.panel).clickable(onClickLabel = tr("Open RyoTunes")) {
                     a.controlDesktop()
                 },verticalAlignment = Alignment.CenterVertically) {
                     Album(Modifier.size(64.dp),cover)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(d.track.ifBlank { "Nothing playing" }, style = type.titleMedium, maxLines = 1,overflow = TextOverflow.Ellipsis)
-                        Text(d.artist.ifBlank { "Desktop audio" },style = type.bodyMedium,color = colors.onSurfaceVariant,
+                        Text(d.track.ifBlank { tr("Nothing playing") }, style = type.titleMedium, maxLines = 1,overflow = TextOverflow.Ellipsis)
+                        Text(d.artist.ifBlank { tr("Desktop audio") },style = type.bodyMedium,color = colors.onSurfaceVariant,
                             maxLines = 1,overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -82,18 +84,18 @@ internal fun Remote(s: HubState, a: Actions) {
     var locking by remember { mutableStateOf(false) }
     ScrollPage {
         val d = s.desktop
-        Header("Control") {
+        Header(tr("Control")) {
             if (d != null) FilledTonalButton({ a.open(Page.Desk) }, shape = form.action) {
                 Icon(icons.Dock,null,Modifier.size(19.dp))
-                Text("Desk mode",Modifier.padding(start = 8.dp))
+                Text(tr("Desk mode"),Modifier.padding(start = 8.dp))
             }
         }
         RemoteTools(d,a)
         if (d == null) ConnectionHint(s,a)
-        else if (!d.controls) Panel { Item(icons.Lock, "Controls paused", "On the computer, open Super + K → Phone. Enable Desktop controls and, if needed, Allow controls while locked for this phone.") }
+        else if (!d.controls) Panel { Item(icons.Lock, tr("Controls paused"), tr("On the computer, open Super + K → Phone. Enable Desktop controls and, if needed, Allow controls while locked for this phone.")) }
         else {
             if (d.wallpaper != null) Box(Modifier.fillMaxWidth().aspectRatio(1.89f).clip(form.panel)) {
-                Image(d.wallpaper,"Desktop wallpaper",Modifier.matchParentSize(),contentScale = ContentScale.Crop)
+                Image(d.wallpaper,tr("Desktop wallpaper"),Modifier.matchParentSize(),contentScale = ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                     .45f to Color.Transparent,1f to Ink.copy(.86f))))
                 Row(Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(16.dp),
@@ -103,24 +105,24 @@ internal fun Remote(s: HubState, a: Actions) {
                     TextButton({ a.control("nextWallpaper") },shape = form.action,
                         colors = ButtonDefaults.textButtonColors(containerColor = Ink.copy(.7f),contentColor = Ivory)) {
                         Icon(icons.Wallpaper,null,Modifier.size(18.dp))
-                        Text("Next wallpaper", Modifier.padding(start = 7.dp))
+                        Text(tr("Next wallpaper"), Modifier.padding(start = 7.dp))
                     }
                 }
             }
-            if (d.locked) Text("Computer locked · Limited controls")
-            Section("Sound")
+            if (d.locked) Text(tr("Computer locked · Limited controls"))
+            Section(tr("Sound"))
             Volume(d,a)
             if (d.hasPlayer) Player(d,s.cover,a,full = true)
             else Panel {
-                if (d.canLaunchTunes) Item(icons.MusicNote,"Open RyoTunes","On ${d.name}",{ a.control("openTunes") })
-                else Item(icons.Headphones,"No music playing","Start playback on ${d.name} to control it here.")
+                if (d.canLaunchTunes) Item(icons.MusicNote,tr("Open RyoTunes"),trf("On %s",d.name),{ a.control("openTunes") })
+                else Item(icons.Headphones,tr("No music playing"),trf("Start playback on %s to control it here.",d.name))
             }
-            Section("Computer")
+            Section(tr("Computer"))
             Panel {
-                if (d.wallpaper == null) Item(icons.Wallpaper,"Next wallpaper",action = { a.control("nextWallpaper") })
-                if (!d.locked) Item(icons.Lock,"Lock computer",action = { locking = true })
+                if (d.wallpaper == null) Item(icons.Wallpaper,tr("Next wallpaper"),action = { a.control("nextWallpaper") })
+                if (!d.locked) Item(icons.Lock,tr("Lock computer"),action = { locking = true })
             }
-            if (locking && !d.locked) Confirm("Lock ${d.name}?", "Only controls allowed while locked will stay available.", "Lock",
+            if (locking && !d.locked) Confirm(trf("Lock %s?",d.name), tr("Only controls allowed while locked will stay available."), tr("Lock"),
                 { locking = false }) { a.control("lock") }
         }
     }
@@ -130,36 +132,36 @@ internal fun Remote(s: HubState, a: Actions) {
 internal fun Settings(s: HubState, a: Actions) {
     var removing by remember { mutableStateOf<Computer?>(null) }
     ScrollPage {
-        Header("Settings",a::back)
+        Header(tr("Settings"),a::back)
         Panel {
-            Item(icons.Info,"About Ryoku Hub",
-                if (s.release.offer != null) "Android build available" else "Version ${s.release.version} · Updates",
+            Item(icons.Info,tr("About Ryoku Hub"),
+                if (s.release.offer != null) tr("Android build available") else trf("Version %s · Updates",s.release.version),
                 { a.open(Page.About) })
-            Item(icons.Hub,"LAN and Tailscale",s.desktop?.let { "Using ${it.route}" } ?: "Connect away from home",
+            Item(icons.Hub,tr("LAN and Tailscale"),s.desktop?.let { trf("Using %s",it.route) } ?: tr("Connect away from home"),
                 { a.open(Page.Network) })
         }
-        Section("Computers")
+        Section(tr("Computers"))
         Panel {
             for (peer in s.computers) {
                 val active = peer == s.selected
                 Item(if (active) icons.CheckCircle else icons.Computer,peer.name,
-                    if (active) s.desktop?.let { "Connected via ${it.route}" } ?: "Selected" else "Tap to switch",{ a.select(peer.id) }) {
-                    IconButton({ removing = peer }) { Icon(icons.LinkOff,"Forget ${peer.name}") }
+                    if (active) s.desktop?.let { trf("Connected via %s",it.route) } ?: tr("Selected") else tr("Tap to switch"),{ a.select(peer.id) }) {
+                    IconButton({ removing = peer }) { Icon(icons.LinkOff,trf("Forget %s",peer.name)) }
                 }
             }
-            Item(icons.Add, "Pair a computer", action = { a.open(Page.Pair) })
+            Item(icons.Add, tr("Pair a computer"), action = { a.open(Page.Pair) })
         }
-        Section("Preferences")
+        Section(tr("Preferences"))
         Panel {
-            Item(icons.Palette,"Appearance",s.look.name + if (s.follow) " · Follow desktop" else "",{ a.open(Page.Appearance) })
+            Item(icons.Palette,tr("Appearance"),s.look.name + if (s.follow) tr(" · Follow desktop") else "",{ a.open(Page.Appearance) })
         }
         if (s.selected != null) {
             Connections(s,a)
-            Text("On your computer, press Super + K and open Phone to choose what to share.",
+            Text(tr("On your computer, press Super + K and open Phone to choose what to share."),
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
         removing?.let { peer ->
-            Confirm("Forget ${peer.name}?", "You’ll need to pair again. Pending files may be lost. If offline, also remove this phone on the computer.", "Forget",
+            Confirm(trf("Forget %s?",peer.name), tr("You’ll need to pair again. Pending files may be lost. If offline, also remove this phone on the computer."), tr("Forget"),
                 { removing = null }) { a.forget(peer.id) }
         }
     }

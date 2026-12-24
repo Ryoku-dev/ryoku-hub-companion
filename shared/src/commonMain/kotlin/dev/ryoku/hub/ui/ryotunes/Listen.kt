@@ -17,7 +17,7 @@ internal fun ShelfTitle(shelf: RyoShelf,open: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(start = 18.dp,end = 14.dp,top = 9.dp,bottom = 13.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(shelf.label,Modifier.weight(1f).semantics { heading() },style = type.headlineSmall)
-        Icon(icons.ChevronRight,"All ${shelf.label.lowercase()}",tint = colors.onSurfaceVariant)
+        Icon(icons.ChevronRight,shelf.allLabel,tint = colors.onSurfaceVariant)
     }
 }
 

@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -27,7 +29,7 @@ internal fun DownloadQueue(s: HubState, a: Actions) {
     val tooLong = url.encodeToByteArray().size > 4096
     val canSend = url.startsWith("https://",ignoreCase = true) && !tooLong && url.none { it.isWhitespace() }
     var confirm by remember(url) { mutableStateOf(false) }
-    if (confirm) Confirm("Download on your computer?",if (url.length > 160) url.take(159) + "…" else url,"Download",{ confirm = false },enabled && canSend) {
+    if (confirm) Confirm(tr("Download on your computer?"),if (url.length > 160) url.take(159) + "…" else url,tr("Download"),{ confirm = false },enabled && canSend) {
         focus.clearFocus()
         a.kit(KitEvent.Queue)
     }
@@ -36,13 +38,13 @@ internal fun DownloadQueue(s: HubState, a: Actions) {
         item("input") {
             OutlinedTextField(k.url,{ a.kit(KitEvent.Link(it)) },Modifier.fillMaxWidth(), enabled = !k.pending,
                 singleLine = true, shape = form.panel, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                label = { Text("Download link") }, placeholder = { Text("https://") },
+                label = { Text(tr("Download link")) }, placeholder = { Text("https://") },
                 trailingIcon = {
                     IconButton({ confirm = true },enabled = enabled && canSend) {
-                        Icon(icons.Download,"Download on computer")
+                        Icon(icons.Download,tr("Download on computer"))
                     }
                 })
-            if (k.url.isNotBlank() && !canSend) Text(if (tooLong) "That link is too long." else "Paste one public HTTPS link.",style = type.bodySmall,
+            if (k.url.isNotBlank() && !canSend) Text(if (tooLong) tr("That link is too long.") else tr("Paste one public HTTPS link."),style = type.bodySmall,
                 color = colors.onSurfaceVariant,modifier = Modifier.padding(top = 8.dp))
         }
         if (k.pending || k.loading) item("progress") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -51,19 +53,19 @@ internal fun DownloadQueue(s: HubState, a: Actions) {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp),horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DownloadArt()
-                Text("Your queue is clear",style = type.headlineSmall)
-                Text("Share or paste a link. Ryoget downloads it on your computer, then you can save a copy here.",
+                Text(tr("Your queue is clear"),style = type.headlineSmall)
+                Text(tr("Share or paste a link. Ryoget downloads it on your computer, then you can save a copy here."),
                     style = type.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }
         if (k.jobs.isNotEmpty()) item("summary") {
             val speed = k.jobs.sumOf { it.speed }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp),verticalAlignment = Alignment.CenterVertically) {
-                Text("Desktop queue",Modifier.weight(1f),style = type.titleLarge)
-                if (speed > 0) Text("${fileSize(speed)}/s",style = type.labelLarge,color = colors.primary)
+                Text(tr("Desktop queue"),Modifier.weight(1f),style = type.titleLarge)
+                if (speed > 0) Text(trf("%s/s",fileSize(speed)),style = type.labelLarge,color = colors.primary)
             }
             if (s.desktop?.files == false) Text(
-                "To keep a copy here, allow Files in Super + K → Phone → Access.",style = type.bodySmall,
+                tr("To keep a copy here, allow Files in Super + K → Phone → Access."),style = type.bodySmall,
                 color = colors.onSurfaceVariant,modifier = Modifier.padding(top = 6.dp))
             if (k.rates.size >= 2 && k.rates.any { it > 0 }) SpeedTrace(k.rates)
         }
@@ -81,8 +83,8 @@ internal fun DownloadQueue(s: HubState, a: Actions) {
                         }
                         if (job.state in listOf("queued","active","paused","resolving")) {
                             IconButton({ a.kit(KitEvent.Pause(job)) },enabled = enabled) {
-                                if (job.state == "paused") Icon(icons.PlayArrow,"Resume ${job.name}")
-                                else Icon(icons.Pause,"Pause ${job.name}")
+                                if (job.state == "paused") Icon(icons.PlayArrow,trf("Resume %s",job.name))
+                                else Icon(icons.Pause,trf("Pause %s",job.name))
                             }
                         } else Icon(when (job.state) {
                             "done" -> icons.CheckCircle
@@ -120,18 +122,18 @@ private fun DownloadActions(file: Incoming, saved: String?, enabled: Boolean, a:
                     Icon(icons.SaveAlt,null,Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                 }
-                Text("Save to phone",textAlign = TextAlign.Center)
+                Text(tr("Save to phone"),textAlign = TextAlign.Center)
             }
         } else IconButton({ a.saveDownload(file.id) },enabled = enabled) {
-            Icon(icons.SaveAlt,"Save another copy")
+            Icon(icons.SaveAlt,tr("Save another copy"))
         }
         if (apk) {
             Button({ a.saveDownload(file.id,install = true) },enabled = enabled,shape = form.action,
                 modifier = Modifier.weight(1f),contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("Install on phone",textAlign = TextAlign.Center)
+                Text(tr("Install on phone"),textAlign = TextAlign.Center)
             }
         } else if (saved != null) FilledTonalButton({ a.openFile(saved) },shape = form.action,
-            modifier = Modifier.weight(1f)) { Text("Open file") }
+            modifier = Modifier.weight(1f)) { Text(tr("Open file")) }
     }
 }
 
@@ -171,14 +173,14 @@ private fun SpeedTrace(rates: List<Long>) {
 
 private fun downloadDetail(job: Download, saved: Boolean): String = buildList {
     add(when (job.state) {
-        "active" -> "Downloading"
-        "error" -> "Failed"
-        "done" -> if (saved) "On both devices" else "On computer"
+        "active" -> tr("Downloading")
+        "error" -> tr("Failed")
+        "done" -> if (saved) tr("On both devices") else tr("On computer")
         else -> job.state.replaceFirstChar { it.uppercaseChar() }
     })
     if (job.size > 0) add(if (job.done >= job.size) fileSize(job.size) else "${fileSize(job.done)} / ${fileSize(job.size)}")
     else if (job.done > 0) add(fileSize(job.done))
-    if (job.speed > 0) add("${fileSize(job.speed)}/s")
+    if (job.speed > 0) add(trf("%s/s",fileSize(job.speed)))
 }.joinToString(" · ")
 
 @Composable

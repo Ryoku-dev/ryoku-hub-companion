@@ -26,6 +26,6 @@ internal suspend fun readCode(context: Context, uri: Uri): String = withContext(
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        throw LinkException("Couldn’t read that code. Choose a clear image of the entire QR code.")
+        throw LinkException(tr("Couldn’t read that code. Choose a clear image of the entire QR code."))
     }
 }

@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -125,10 +126,10 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
         }
         if (handoff != null) handoff() else RyoBar(a)
         BottomNavigation(tab,listOf(
-            Destination(MusicTab.Listen,"Listen",icons.Headphones),
-            Destination(MusicTab.Search,"Search",icons.Search),
-            Destination(MusicTab.Library,"Library",icons.LibraryMusic),
-            Destination(MusicTab.Downloads,"Downloads",icons.Download,data.pending.size)
+            Destination(MusicTab.Listen,tr("Listen"),icons.Headphones),
+            Destination(MusicTab.Search,tr("Search"),icons.Search),
+            Destination(MusicTab.Library,tr("Library"),icons.LibraryMusic),
+            Destination(MusicTab.Downloads,tr("Downloads"),icons.Download,data.pending.size)
         )) { destination ->
             shelf = null
             key = null
@@ -147,27 +148,27 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
             Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
             IconButton(a::connectDevices) {
                 BadgedBox(badge = { if (offers > 0) Badge { Text(offers.toString()) } }) {
-                    Icon(icons.SpeakerGroup,"Connect devices")
+                    Icon(icons.SpeakerGroup,tr("Connect devices"))
                 }
             }
-            if (!compact) IconButton(more) { Icon(icons.Radio,"Live radio",Modifier.size(25.dp)) }
+            if (!compact) IconButton(more) { Icon(icons.Radio,tr("Live radio"),Modifier.size(25.dp)) }
             Box {
-                Glyph(icons.Add,"Add music") { menu = true }
+                Glyph(icons.Add,tr("Add music")) { menu = true }
                 DropdownMenu(menu,{ menu = false },shape = form.panel) {
                     fun pick(action: () -> Unit) { menu = false; action() }
-                    DropdownMenuItem({ Text("Add playlist by link") },{ pick { a.sheets.importing = true } },
+                    DropdownMenuItem({ Text(tr("Add playlist by link")) },{ pick { a.sheets.importing = true } },
                         leadingIcon = { Icon(icons.Link,null) })
-                    if (compact) DropdownMenuItem({ Text("Live radio") },{ pick(more) },
+                    if (compact) DropdownMenuItem({ Text(tr("Live radio")) },{ pick(more) },
                         leadingIcon = { Icon(icons.Radio,null) })
-                    DropdownMenuItem({ Text("Search library") },{ pick(search) },
+                    DropdownMenuItem({ Text(tr("Search library")) },{ pick(search) },
                         leadingIcon = { Icon(icons.Search,null) })
-                    DropdownMenuItem({ Text("Pick audio files") },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
-                    DropdownMenuItem({ Text("Scan folder") },{ pick(a::pickFolder) },leadingIcon = { Icon(icons.Folder,null) })
-                    DropdownMenuItem({ Text("Import M3U") },{ pick(a::pickPlaylist) },leadingIcon = { Icon(icons.LibraryMusic,null) })
-                    if (!a.access) DropdownMenuItem({ Text("Scan this phone") },{ pick(a::allowMusic) },
+                    DropdownMenuItem({ Text(tr("Pick audio files")) },{ pick(a::pickMusic) },leadingIcon = { Icon(icons.FolderOpen,null) })
+                    DropdownMenuItem({ Text(tr("Scan folder")) },{ pick(a::pickFolder) },leadingIcon = { Icon(icons.Folder,null) })
+                    DropdownMenuItem({ Text(tr("Import M3U")) },{ pick(a::pickPlaylist) },leadingIcon = { Icon(icons.LibraryMusic,null) })
+                    if (!a.access) DropdownMenuItem({ Text(tr("Scan this phone")) },{ pick(a::allowMusic) },
                         leadingIcon = { Icon(icons.PhoneAndroid,null) })
-                    DropdownMenuItem({ Text("New playlist") },{ pick { a.sheets.naming = true } },leadingIcon = { Icon(icons.LibraryAdd,null) })
-                    DropdownMenuItem({ Text("Refresh library") },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
+                    DropdownMenuItem({ Text(tr("New playlist")) },{ pick { a.sheets.naming = true } },leadingIcon = { Icon(icons.LibraryAdd,null) })
+                    DropdownMenuItem({ Text(tr("Refresh library")) },{ pick(a::refresh) },leadingIcon = { Icon(icons.Refresh,null) })
                 }
             }
         }
@@ -188,13 +189,13 @@ private fun Library(index: RyoIndex,a: RyoSession,data: RyoLibrary,active: Strin
                 }
             }
             Panel {
-                Item(icons.Search,"Search library",action = { open(RyoShelf.Search,null) }) {}
+                Item(icons.Search,tr("Search library"),action = { open(RyoShelf.Search,null) }) {}
                 Entry(RyoShelf.Liked,Icons.Filled.Favorite)
                 Entry(RyoShelf.Lists,icons.LibraryMusic)
                 Entry(RyoShelf.Recent,icons.History)
                 Entry(RyoShelf.Top,Icons.AutoMirrored.Outlined.TrendingUp)
             }
-            Section("On this phone")
+            Section(tr("On this phone"))
             Panel {
                 Entry(RyoShelf.Songs,icons.MusicNote)
                 Entry(RyoShelf.Albums,icons.Album)
@@ -204,9 +205,9 @@ private fun Library(index: RyoIndex,a: RyoSession,data: RyoLibrary,active: Strin
                 Entry(RyoShelf.Added,icons.Schedule)
             }
         }
-        item { if (!a.access) Action("Scan this phone", icons.PhoneAndroid, onClick = a::allowMusic)
-            else Action("Pick audio files",icons.FolderOpen,filled = false,onClick = a::pickMusic) }
-        item { Action("Scan folder",icons.Folder,filled = false,onClick = a::pickFolder) }
+        item { if (!a.access) Action(tr("Scan this phone"), icons.PhoneAndroid, onClick = a::allowMusic)
+            else Action(tr("Pick audio files"),icons.FolderOpen,filled = false,onClick = a::pickMusic) }
+        item { Action(tr("Scan folder"),icons.Folder,filled = false,onClick = a::pickFolder) }
     }
 }
 
@@ -220,7 +221,7 @@ internal fun MusicSearch(query: String, hint: String, set: (String) -> Unit, foc
         placeholder = { Text(hint,maxLines = 1) },
         leadingIcon = { Icon(icons.Search,null) },
         trailingIcon = {
-            if (query.isNotEmpty()) IconButton({ set("") }) { Icon(icons.Clear,"Clear search") }
+            if (query.isNotEmpty()) IconButton({ set("") }) { Icon(icons.Clear,tr("Clear search")) }
         },keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { manager.clearFocus(); submit?.invoke() }))
     if (focus) LaunchedEffect(Unit) { requester.requestFocus() }
@@ -232,7 +233,7 @@ private fun Collections(shelf: RyoShelf,groups: List<RyoGroup>,a: RyoSession,bac
     val matches = remember(groups,query) { groups.filter { it.title.contains(query,true) } }
     Column(Modifier.padding(horizontal = 18.dp)) {
         Header(shelf.label,back)
-        if (keepFilter(query,groups.size,6)) MusicSearch(query,"Filter ${shelf.label.lowercase()}",{ query = it })
+        if (keepFilter(query,groups.size,6)) MusicSearch(query,shelf.filterLabel,{ query = it })
         LazyColumn(contentPadding = PaddingValues(vertical = 10.dp)) {
             items(matches,key = { it.id }) { item ->
                 Row(Modifier.fillMaxWidth().clip(form.panel).clickable { pick(item.id) }.padding(vertical = 7.dp),
@@ -259,7 +260,7 @@ private fun Collections(shelf: RyoShelf,groups: List<RyoGroup>,a: RyoSession,bac
 internal fun EmptySongs(a: RyoSession,searching: Boolean) {
     Column(Modifier.fillMaxWidth().padding(vertical = 32.dp),horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(if (searching) icons.SearchOff else icons.MusicNote,null,Modifier.size(42.dp),tint = colors.primary)
-        Text(if (searching) "No matches" else "No songs here yet",Modifier.padding(14.dp),style = type.titleMedium)
-        if (!searching) OutlinedButton(a::pickMusic,shape = form.action) { Text("Pick audio files") }
+        Text(if (searching) tr("No matches") else tr("No songs here yet"),Modifier.padding(14.dp),style = type.titleMedium)
+        if (!searching) OutlinedButton(a::pickMusic,shape = form.action) { Text(tr("Pick audio files")) }
     }
 }

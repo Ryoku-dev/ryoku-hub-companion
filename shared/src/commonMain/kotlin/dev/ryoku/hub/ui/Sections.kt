@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlin.math.abs
 
@@ -56,7 +57,8 @@ internal fun Sections(labels: List<String>, selected: Int, onSelect: (Int) -> Un
                 if (!selectedHere) onSelect(index)
             }.padding(vertical = 4.dp).clip(shape).background(fill).indication(source, LocalIndication.current)
                 .padding(horizontal = 3.dp, vertical = 10.dp),contentAlignment = Alignment.Center) {
-                Text(label, style = type.labelLarge, color = if (fill.luminance() > .18f) Color.Black else Color.White)
+                Text(label, style = type.labelLarge, color = if (fill.luminance() > .18f) Color.Black else Color.White,
+                    textAlign = TextAlign.Center)
             }
         }
     }
@@ -85,8 +87,8 @@ private fun LithicSections(track: Modifier, labels: List<String>, selected: Int,
                         if (selected != index) onSelect(index)
                     } else Modifier
                     Box(Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).then(choose)
-                        .padding(vertical = 12.dp),contentAlignment = Alignment.Center) {
-                        Text(label, style = type.labelLarge, color = tint)
+                        .padding(horizontal = 3.dp,vertical = 12.dp),contentAlignment = Alignment.Center) {
+                        Text(label, style = type.labelLarge, color = tint,textAlign = TextAlign.Center)
                     }
                 }
             }

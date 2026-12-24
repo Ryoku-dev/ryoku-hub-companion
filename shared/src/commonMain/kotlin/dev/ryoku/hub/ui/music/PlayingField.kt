@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -49,9 +51,9 @@ internal fun PlayingField(m: MusicState, now: NowPlaying, controls: Boolean, a: 
                     key(now.id) {
                         var drag by remember { mutableStateOf<Float?>(null) }
                         val shown = drag ?: (m.pending as? MusicEvent.Volume)?.percent?.toFloat() ?: level.toFloat()
-                        Text("Computer volume ${shown.toInt()}%")
+                        Text(trf("Computer volume %d%%",shown.toInt()))
                         Slider(value = shown, onValueChange = { drag = it }, valueRange = 0f..100f,
-                            modifier = Modifier.semantics { contentDescription = "Computer volume" },
+                            modifier = Modifier.semantics { contentDescription = tr("Computer volume") },
                             enabled = m.pending == null, onValueChangeFinished = {
                                 drag?.toInt()?.takeIf { it != level }?.let { a.music(MusicEvent.Volume(it)) }
                                 drag = null
@@ -70,7 +72,7 @@ private fun TrackIdentity(now: NowPlaying, image: ImageBitmap?) {
     val curve = form.curve
     val engraved = form.style == Design.Lithic
     val accent = musicAccent()
-    val label = if (expanded) "Collapse artwork" else "Expand artwork"
+    val label = if (expanded) tr("Collapse artwork") else tr("Expand artwork")
     AnimatedContent(expanded, Modifier.fillMaxWidth().clip(form.panel)
         .clickable(role = Role.Button, onClickLabel = label) { expanded = !expanded },
         transitionSpec = {
@@ -81,7 +83,7 @@ private fun TrackIdentity(now: NowPlaying, image: ImageBitmap?) {
         }) { large ->
         if (large) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                val title = if (now.playing) "Now playing" else "Paused"
+                val title = if (now.playing) tr("Now playing") else tr("Paused")
                 Text(if (engraved) title.uppercase() else title,
                     Modifier.weight(1f), style = if (engraved) type.labelSmall else type.labelLarge)
                 Icon(icons.CloseFullscreen, null, Modifier.size(20.dp))
@@ -99,7 +101,7 @@ private fun TrackIdentity(now: NowPlaying, image: ImageBitmap?) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).background(if (now.playing) accent else colors.outline, form.action))
-                    Text(if (now.playing) "Playing" else "Paused", Modifier.weight(1f).padding(start = 7.dp),
+                    Text(if (now.playing) tr("Playing") else tr("Paused"), Modifier.weight(1f).padding(start = 7.dp),
                         color = colors.onSurfaceVariant, style = type.labelMedium)
                     Icon(icons.OpenInFull, null, Modifier.size(17.dp), tint = colors.onSurfaceVariant)
                 }
@@ -131,19 +133,19 @@ private fun Transport(playing: Boolean, enabled: Boolean, a: Actions) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)) {
         IconButton({ a.music(MusicEvent.Previous) }, enabled = enabled) {
-            Icon(icons.SkipPrevious, "Previous song", Modifier.size(32.dp))
+            Icon(icons.SkipPrevious, tr("Previous song"), Modifier.size(32.dp))
         }
         Box(Modifier.size(86.dp, 56.dp).clip(shape).background(colors.primary)
             .clickable(interaction, LocalIndication.current, enabled, role = Role.Button) {
                 a.music(MusicEvent.Toggle)
             }, contentAlignment = Alignment.Center) {
             Crossfade(playing, Modifier.offset(y = sink), animationSpec = tween(form.press)) {
-                Icon(if (it) icons.Pause else icons.PlayArrow, if (it) "Pause" else "Play",
+                Icon(if (it) icons.Pause else icons.PlayArrow, if (it) tr("Pause") else tr("Play"),
                     Modifier.size(32.dp), tint = colors.onPrimary)
             }
         }
         IconButton({ a.music(MusicEvent.Next) }, enabled = enabled) {
-            Icon(icons.SkipNext, "Next song", Modifier.size(32.dp))
+            Icon(icons.SkipNext, tr("Next song"), Modifier.size(32.dp))
         }
     }
 }
@@ -164,7 +166,7 @@ private fun SeekBar(now: NowPlaying, pending: MusicEvent?, controls: Boolean, a:
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(trackTime(scrub?.let { (it * now.durationMs).toLong() } ?: position), style = type.labelMedium)
-        Slider(value, { scrub = it }, Modifier.weight(1f).semantics { contentDescription = "Seek on computer" },
+        Slider(value, { scrub = it }, Modifier.weight(1f).semantics { contentDescription = tr("Seek on computer") },
             enabled = controls && pending == null, interactionSource = interaction, onValueChangeFinished = {
                 scrub?.let { a.music(MusicEvent.Seek((it * now.durationMs).toLong())) }
                 scrub = null

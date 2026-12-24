@@ -1,5 +1,6 @@
 package dev.ryoku.hub.stream
 
+import dev.ryoku.hub.tr
 import android.graphics.SurfaceTexture
 import android.os.SystemClock
 import android.view.Surface
@@ -45,7 +46,7 @@ internal fun DesktopVideo(
                                     delay(1000)
                                     val last = activity.get()
                                     if (last != 0L && SystemClock.elapsedRealtime() - last >= 6000L) {
-                                        reportError("The video connection stalled. Start a new session.")
+                                        reportError(tr("The video connection stalled. Start a new session."))
                                         video.cancel()
                                         break
                                     }
@@ -60,13 +61,13 @@ internal fun DesktopVideo(
                                                 activity.set(SystemClock.elapsedRealtime())
                                             }) { w,h -> launch { reportSize(w,h) } }
                                         } catch (_: EOFException) {
-                                            throw LinkException("Screen sharing ended on your computer.")
+                                            throw LinkException(tr("Screen sharing ended on your computer."))
                                         }
                                     }
                                 }
                             } catch (e: LinkException) {
                                 ensureActive()
-                                reportError(e.message ?: "Screen sharing stopped.")
+                                reportError(e.message ?: tr("Screen sharing stopped."))
                             } finally {
                                 watchdog.cancel()
                                 surface.release()

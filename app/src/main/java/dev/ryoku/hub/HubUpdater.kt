@@ -79,7 +79,7 @@ internal class HubUpdater(
                                     temp.outputStream().use { transfer(input,it,offer.bytes,active) { _, _ -> } }
                                 }
                             }
-                            if (temp.sha256() != offer.digest) throw LinkException("The APK changed. Check again.")
+                            if (temp.sha256() != offer.digest) throw LinkException(tr("The APK changed. Check again."))
                             ensureActive()
                             if (!temp.renameTo(target)) throw IOException()
                         } finally { temp.delete() }
@@ -96,10 +96,10 @@ internal class HubUpdater(
                 }
             } catch (error: IOException) {
                 ensureActive()
-                publish(label.copy(error = (error as? LinkException)?.message ?: "Couldn’t download this update. Check the connection and free space."))
+                publish(label.copy(error = (error as? LinkException)?.message ?: tr("Couldn’t download this update. Check the connection and free space.")))
             } catch (_: SecurityException) {
                 ensureActive()
-                publish(label.copy(error = "Android couldn't verify this APK."))
+                publish(label.copy(error = tr("Android couldn't verify this APK.")))
             }
         }
     }
@@ -114,7 +114,7 @@ internal class HubUpdater(
                     else current.copy(offer = latest.name, bytes = latest.bytes))
             } catch (error: IOException) {
                 ensureActive()
-                publish(current.copy(error = (error as? LinkException)?.message ?: "Can’t reach GitHub. Try again later."))
+                publish(current.copy(error = (error as? LinkException)?.message ?: tr("Can’t reach GitHub. Try again later.")))
             }
         }
     }
@@ -125,12 +125,12 @@ internal class HubUpdater(
     private fun inspect(file: File): String? {
         val manager = app.packageManager
         val incoming = manager.getPackageArchiveInfo(file.path,PackageManager.GET_SIGNING_CERTIFICATES)
-            ?: throw LinkException("This APK is damaged or unsigned.")
+            ?: throw LinkException(tr("This APK is damaged or unsigned."))
         val local = manager.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
         val actual = incoming.signingInfo?.apkContentsSigners?.toSet()
         val expected = local.signingInfo?.apkContentsSigners?.toSet()
         if (incoming.packageName != app.packageName || actual.isNullOrEmpty() || actual != expected)
-            throw LinkException("This APK doesn’t match the app and signing key installed on this phone.")
+            throw LinkException(tr("This APK doesn’t match the app and signing key installed on this phone."))
         if (incoming.longVersionCode <= local.longVersionCode) return null
         return incoming.versionName ?: "build ${incoming.longVersionCode}"
     }

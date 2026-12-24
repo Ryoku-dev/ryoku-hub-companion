@@ -1,5 +1,6 @@
 package dev.ryoku.hub.stream
 
+import dev.ryoku.hub.tr
 import android.media.MediaCodec
 import android.media.MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency
 import android.media.MediaFormat
@@ -35,9 +36,9 @@ internal fun decode(input: InputStream, surface: Surface, check: () -> Unit, siz
             decoder.submit(units,offset)
         }
     } catch (_: IllegalArgumentException) {
-        throw LinkException("This device can’t decode that resolution. Try Balanced.")
+        throw LinkException(tr("This device can’t decode that resolution. Try Balanced."))
     } catch (_: IllegalStateException) {
-        throw LinkException("The video decoder stopped. Try a lower resolution.")
+        throw LinkException(tr("The video decoder stopped. Try a lower resolution."))
     } finally {
         decoder?.close()
     }
@@ -47,7 +48,7 @@ private class AvcDecoder(val width: Int, val height: Int) : MediaCodec.Callback(
     private val codec = try {
         MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     } catch (_: IOException) {
-        throw LinkException("H.264 decoding is unavailable on this phone.")
+        throw LinkException(tr("H.264 decoding is unavailable on this phone."))
     }
     private val output = HandlerThread("Hub video", Process.THREAD_PRIORITY_DISPLAY)
     private val slots = LinkedBlockingQueue<Int>()
@@ -69,10 +70,10 @@ private class AvcDecoder(val width: Int, val height: Int) : MediaCodec.Callback(
 
     fun submit(unit: AccessUnits, offset: Int) {
         val slot = slots.poll(1,TimeUnit.SECONDS)
-        if (slot == null || slot < 0) throw LinkException("The video decoder stalled. Try a lower resolution.")
-        val buffer = codec.getInputBuffer(slot) ?: throw LinkException("Video decoding is unavailable.")
+        if (slot == null || slot < 0) throw LinkException(tr("The video decoder stalled. Try a lower resolution."))
+        val buffer = codec.getInputBuffer(slot) ?: throw LinkException(tr("Video decoding is unavailable."))
         val length = unit.size - offset
-        if (length > buffer.capacity()) throw LinkException("This frame is too large. Try a lower resolution.")
+        if (length > buffer.capacity()) throw LinkException(tr("This frame is too large. Try a lower resolution."))
         buffer.clear()
         buffer.put(unit.bytes,offset,length)
         codec.queueInputBuffer(slot,0,length,System.nanoTime()/1000,0)

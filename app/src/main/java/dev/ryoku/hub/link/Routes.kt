@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.tr
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.IOException
@@ -44,5 +45,5 @@ internal suspend fun <T> readSavedRoutes(hosts: List<String>, read: suspend (Str
             last = error
         }
     }
-    throw last ?: LinkException("No matching address. Scan a new code in Super + K → Phone.")
+    throw last ?: LinkException(tr("No matching address. Scan a new code in Super + K → Phone."))
 }

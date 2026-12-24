@@ -22,7 +22,7 @@ import java.util.UUID
 import kotlin.math.sqrt
 
 internal object MarkupImages {
-    suspend fun open(context: Context, file: Exchange): MarkupDocument = imageWork("Couldn’t open this image for markup.") {
+    suspend fun open(context: Context, file: Exchange): MarkupDocument = imageWork(tr("Couldn’t open this image for markup.")) {
         val uri = Uri.parse(file.uri ?: throw IOException())
         if (uri.scheme != "content") throw IOException()
         val source = ImageDecoder.createSource(context.contentResolver, uri)
@@ -41,10 +41,10 @@ internal object MarkupImages {
 
     suspend fun render(context: Context, doc: MarkupDocument): File {
         val lines = doc.strokes
-        if (lines.isEmpty()) throw LinkException("Draw on the image first.")
+        if (lines.isEmpty()) throw LinkException(tr("Draw on the image first."))
         var pending: File? = null
         try {
-            val output = imageWork("Couldn’t save your markup. Check available space.") {
+            val output = imageWork(tr("Couldn’t save your markup. Check available space.")) {
                 val bitmap = doc.image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true) ?: throw IOException()
                 try {
                     val canvas = Canvas(bitmap)
@@ -83,9 +83,9 @@ internal object MarkupImages {
         } catch (_: IllegalArgumentException) {
             throw LinkException(message)
         } catch (_: SecurityException) {
-            throw LinkException("Image access was lost. Receive it again.")
+            throw LinkException(tr("Image access was lost. Receive it again."))
         } catch (_: OutOfMemoryError) {
-            throw LinkException("This image is too large for markup on this phone.")
+            throw LinkException(tr("This image is too large for markup on this phone."))
         }
     }
 }

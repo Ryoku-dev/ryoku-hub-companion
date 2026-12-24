@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
@@ -26,8 +28,8 @@ internal fun Trackpad(s: HubState, a: Actions) {
     val ime = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Header("Trackpad",a::back) {
-            if (desktop?.input == true) Glyph(icons.Keyboard,"Show keyboard") {
+        Header(tr("Trackpad"),a::back) {
+            if (desktop?.input == true) Glyph(icons.Keyboard,tr("Show keyboard")) {
                 focus.requestFocus()
                 ime?.show()
             }
@@ -37,14 +39,14 @@ internal fun Trackpad(s: HubState, a: Actions) {
             return@Column
         }
         if (!desktop.input) {
-            Panel { Item(icons.Lock,"Allow trackpad and keyboard",
-                "On ${desktop.name}, open Super + K → Phone and turn on Trackpad and keyboard while the computer is unlocked.") }
+            Panel { Item(icons.Lock,tr("Allow trackpad and keyboard"),
+                trf("On %s, open Super + K → Phone and turn on Trackpad and keyboard while the computer is unlocked.",desktop.name)) }
             return@Column
         }
         s.pad.error?.let { message ->
             Panel {
                 Item(icons.ErrorOutline,message) {
-                    IconButton({ a.pad(PadEvent.Dismiss) }) { Icon(icons.Close,"Dismiss") }
+                    IconButton({ a.pad(PadEvent.Dismiss) }) { Icon(icons.Close,tr("Dismiss")) }
                 }
             }
         }
@@ -71,7 +73,7 @@ internal fun RowScope.ClickButton(right: Boolean, a: Actions) {
     },Modifier.weight(1f).heightIn(min=50.dp),shape = form.action,
         contentPadding = PaddingValues(horizontal = 6.dp,vertical = 9.dp)) {
         if (!right) Icon(icons.Mouse,null,Modifier.size(19.dp))
-        Text(if (right) "Right click" else "Left click",Modifier.padding(horizontal = 8.dp),style = type.labelLarge)
+        Text(if (right) tr("Right click") else tr("Left click"),Modifier.padding(horizontal = 8.dp),style = type.labelLarge)
         if (right) Icon(icons.Mouse,null,Modifier.size(19.dp))
     }
 }
@@ -95,13 +97,13 @@ internal fun TypeOnComputer(name: String, pad: PadState, focus: FocusRequester, 
         singleLine = true, shape = form.panel,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { enterText() }),
-        placeholder = { Text(if (acknowledged) "Typed on $name" else "Type on $name",
+        placeholder = { Text(if (acknowledged) trf("Typed on %s",name) else trf("Type on %s",name),
             overflow = TextOverflow.Ellipsis,maxLines = 1) },
         leadingIcon = { Icon(if (acknowledged) icons.Check else icons.Keyboard,null) },
         trailingIcon = {
             IconButton(::enterText,enabled = ready) {
                 if (pad.typing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(Icons.AutoMirrored.Outlined.Send,"Send text")
+                else Icon(Icons.AutoMirrored.Outlined.Send,tr("Send text"))
             }
         })
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -115,16 +117,16 @@ internal fun TypeOnComputer(name: String, pad: PadState, focus: FocusRequester, 
                 }
             }
         }
-        Key("Escape","Esc")
-        Key("Tab","Tab")
-        Key("BackSpace","Backspace",Icons.AutoMirrored.Outlined.Backspace)
-        Key("Return","Enter",Icons.AutoMirrored.Outlined.KeyboardReturn)
-        Key("Left","Left",Icons.AutoMirrored.Outlined.KeyboardArrowLeft)
-        Key("Up","Up",icons.KeyboardArrowUp)
-        Key("Down","Down",icons.KeyboardArrowDown)
-        Key("Right","Right",Icons.AutoMirrored.Outlined.KeyboardArrowRight)
-        Key("Home","Home")
-        Key("End","End")
-        Key("Delete","Del")
+        Key("Escape",tr("Esc"))
+        Key("Tab",tr("Tab"))
+        Key("BackSpace",tr("Backspace"),Icons.AutoMirrored.Outlined.Backspace)
+        Key("Return",tr("Enter"),Icons.AutoMirrored.Outlined.KeyboardReturn)
+        Key("Left",tr("Left"),Icons.AutoMirrored.Outlined.KeyboardArrowLeft)
+        Key("Up",tr("Up"),icons.KeyboardArrowUp)
+        Key("Down",tr("Down"),icons.KeyboardArrowDown)
+        Key("Right",tr("Right"),Icons.AutoMirrored.Outlined.KeyboardArrowRight)
+        Key("Home",tr("Home"))
+        Key("End",tr("End"))
+        Key("Delete",tr("Del"))
     }
 }

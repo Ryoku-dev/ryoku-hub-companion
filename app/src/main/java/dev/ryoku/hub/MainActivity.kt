@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
     private val notify = registerForActivityResult(RequestPermission()) { model.connectionAllowed(it) }
     private val take = registerForActivityResult(TakePicture()) { model.cameraResult(it) }
     private val photoPermission = registerForActivityResult(RequestPermission()) { granted ->
-        if (granted) openCamera() else model.cameraError("Camera access is off. You can decline the request.")
+        if (granted) openCamera() else model.cameraError(tr("Camera access is off. You can decline the request."))
     }
     private val image = registerForActivityResult(OpenDocument()) { uri ->
         if (uri != null) model.decodeCode(uri)
@@ -82,14 +82,15 @@ class MainActivity : ComponentActivity() {
         try {
             take.launch(uri)
         } catch (_: ActivityNotFoundException) {
-            model.cameraError("Install a camera app to take a photo.")
+            model.cameraError(tr("Install a camera app to take a photo."))
         } catch (_: SecurityException) {
-            model.cameraError("Camera access was denied.")
+            model.cameraError(tr("Camera access was denied."))
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        loadTranslations(resources)
         enableEdgeToEdge()
         // The floating nav bar draws the page colour under 3-button navigation; no grey scrim strip.
         window.isNavigationBarContrastEnforced = false

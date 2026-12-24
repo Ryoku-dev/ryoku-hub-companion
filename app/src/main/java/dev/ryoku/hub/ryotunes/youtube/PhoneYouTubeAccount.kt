@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryotunes.youtube
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.activity.ComponentActivity
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
@@ -31,18 +33,18 @@ internal fun signInFailure(status: Int?,detail: String?): Pair<GoogleAccess,Stri
     if (status == CommonStatusCodes.DEVELOPER_ERROR || setupCode || "developer console is not set up" in reason ||
         "not registered to use oauth" in reason) {
         val code = if (setupCode) 28444 else status
-        return GoogleAccess.Unregistered to "Google sign-in isn’t set up for this build. Install microG to sign in." +
-            (code?.let { " (Google error $it)" } ?: "")
+        return GoogleAccess.Unregistered to tr("Google sign-in isn’t set up for this build. Install microG to sign in.") +
+            (code?.let { " " + trf("(Google error %s)",it) } ?: "")
     }
     if (status == CommonStatusCodes.CANCELED && "reauth failed" in reason) {
-        return GoogleAccess.Available to "Google couldn’t verify the selected account (error 16). Try another account. If all fail, Ryoku needs to check this build’s registration."
+        return GoogleAccess.Available to tr("Google couldn’t verify the selected account (error 16). Try another account. If all fail, Ryoku needs to check this build’s registration.")
     }
     return GoogleAccess.Available to when (status) {
-        CommonStatusCodes.CANCELED -> "Google sign-in didn’t finish. Choose an account and allow read access."
-        CommonStatusCodes.SIGN_IN_REQUIRED,CommonStatusCodes.INVALID_ACCOUNT -> "Add a Google account in Android Settings or choose another account."
-        CommonStatusCodes.NETWORK_ERROR,CommonStatusCodes.TIMEOUT -> "Check your connection and try again."
-        CommonStatusCodes.INTERNAL_ERROR -> "Google sign-in isn’t available here. Install microG to sign in." + (status?.let { " (Google error $it)" } ?: "")
-        else -> "Google couldn’t sign you in. Try again." + (status?.let { " (Google error $it)" } ?: "")
+        CommonStatusCodes.CANCELED -> tr("Google sign-in didn’t finish. Choose an account and allow read access.")
+        CommonStatusCodes.SIGN_IN_REQUIRED,CommonStatusCodes.INVALID_ACCOUNT -> tr("Add a Google account in Android Settings or choose another account.")
+        CommonStatusCodes.NETWORK_ERROR,CommonStatusCodes.TIMEOUT -> tr("Check your connection and try again.")
+        CommonStatusCodes.INTERNAL_ERROR -> tr("Google sign-in isn’t available here. Install microG to sign in.") + (status?.let { " " + trf("(Google error %s)",it) } ?: "")
+        else -> tr("Google couldn’t sign you in. Try again.") + (status?.let { " " + trf("(Google error %s)",it) } ?: "")
     }
 }
 
@@ -77,7 +79,7 @@ internal class PhoneYouTubeAccount(
         val data = result.data
         authorizing = false
         if (data == null || data.hasExtra(StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION)) {
-            message = if (data == null) "Google sign-in didn’t finish." else "Couldn’t open the Google account picker. Try again."
+            message = if (data == null) tr("Google sign-in didn’t finish.") else tr("Couldn’t open the Google account picker. Try again.")
             return@registerForActivityResult
         }
         try {
@@ -94,9 +96,9 @@ internal class PhoneYouTubeAccount(
         }
         message = when (google) {
             GoogleAccess.Missing -> if (browserClientId.isNotEmpty())
-                "Google sign-in needs Play services or microG on this phone. You can sign in with your browser instead."
-                else "Google sign-in needs Google Play services. Install microG to sign in instead."
-            GoogleAccess.UpdateRequired -> "Enable or update Google Play services to sign in."
+                tr("Google sign-in needs Play services or microG on this phone. You can sign in with your browser instead.")
+                else tr("Google sign-in needs Google Play services. Install microG to sign in instead.")
+            GoogleAccess.UpdateRequired -> tr("Enable or update Google Play services to sign in.")
             else -> null
         }
         return google == GoogleAccess.Available
@@ -138,8 +140,8 @@ internal class PhoneYouTubeAccount(
                     !result.hasResolution() -> accept(result)
                     !interactive || pending == null -> {
                         authorizing = false
-                        message = if (interactive) "Couldn’t open the Google account picker. Try again."
-                            else "Choose your Google account again to refresh access."
+                        message = if (interactive) tr("Couldn’t open the Google account picker. Try again.")
+                            else tr("Choose your Google account again to refresh access.")
                     }
                     else -> try {
                         consent.launch(IntentSenderRequest.Builder(pending).build())
@@ -147,7 +149,7 @@ internal class PhoneYouTubeAccount(
                 }
             }.addOnFailureListener(::failed).addOnCanceledListener {
                 authorizing = false
-                message = "Google sign-in didn’t finish."
+                message = tr("Google sign-in didn’t finish.")
             }
         } catch (error: RuntimeException) { failed(error) }
     }
@@ -155,7 +157,7 @@ internal class PhoneYouTubeAccount(
     private fun accept(result: AuthorizationResult) {
         val token = libraryToken(result.accessToken,result.grantedScopes)
         if (token == null) {
-            message = "Allow read access to see your YouTube library."
+            message = tr("Allow read access to see your YouTube library.")
         } else {
             browserSession = false
             acceptToken(token)
@@ -177,14 +179,14 @@ internal class PhoneYouTubeAccount(
 
     private fun browserSignIn() {
         authorizing = true
-        message = "Opening your browser to sign in with Google."
+        message = tr("Opening your browser to sign in with Google.")
         activity.lifecycleScope.launch {
             try {
                 acceptBrowser(browser.signIn(browserClientId))
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 authorizing = false
-                message = error.message ?: "Google couldn’t sign you in. Try again."
+                message = error.message ?: tr("Google couldn’t sign you in. Try again.")
             }
         }
     }
@@ -200,11 +202,11 @@ internal class PhoneYouTubeAccount(
                 browser.clearRefresh()
                 prefs.edit().remove("linked").apply()
                 authorizing = false
-                message = "Sign in again to refresh your YouTube access."
+                message = tr("Sign in again to refresh your YouTube access.")
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 authorizing = false
-                message = "Check your connection and try again."
+                message = tr("Check your connection and try again.")
             }
         }
     }
@@ -213,7 +215,7 @@ internal class PhoneYouTubeAccount(
         val token = libraryToken(grant.access,grant.granted)
         authorizing = false
         if (token == null) {
-            message = "Allow read access to see your YouTube library."
+            message = tr("Allow read access to see your YouTube library.")
             return
         }
         grant.refresh?.let { browser.saveRefresh(it) }
@@ -265,7 +267,7 @@ internal class PhoneYouTubeAccount(
         } catch (error: YouTubeAccessExpired) {
             if (token == access) {
                 signOut()
-                message = "Sign in again to refresh your YouTube access."
+                message = tr("Sign in again to refresh your YouTube access.")
             }
             throw error
         }

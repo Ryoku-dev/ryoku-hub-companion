@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -34,13 +36,13 @@ internal fun MusicRow(
             else -> Color.Transparent
         }, tween(form.press, easing = form.curve))
     val detail = when {
-        item.playlist && item.count >= 0 -> if (item.count == 1) "1 song" else "${item.count} songs"
+        item.playlist && item.count >= 0 -> if (item.count == 1) tr("1 song") else trf("%d songs",item.count)
         else -> item.artist
     }
     Column(modifier.fillMaxWidth().padding(bottom = if (joined) 2.dp else 0.dp)) {
         Row(Modifier.fillMaxWidth().clip(shape).background(bg).semantics { selected = current }
             .clickable(enabled = enabled, role = Role.Button,
-                onClickLabel = if (item.playlist) "Browse playlist" else "Play on computer", onClick = choose)
+                onClickLabel = if (item.playlist) tr("Browse playlist") else tr("Play on computer"), onClick = choose)
             .padding(horizontal = if (joined || current) 12.dp else 6.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Album(Modifier.size(50.dp), image, item.playlist)

@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryotunes.youtube
 
+import dev.ryoku.hub.tr
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -108,7 +109,7 @@ internal suspend fun homeFeed(charts: YouTubePage,feed: YouTubePage,
         val songs = browse(card.id).songs
         if (songs.isNotEmpty()) return YouTubePage(songs,shelves,card.title)
     }
-    val page = YouTubePage(feed.songs.ifEmpty { charts.songs },shelves,"Quick picks")
+    val page = YouTubePage(feed.songs.ifEmpty { charts.songs },shelves,tr("Quick picks"))
     if (page.empty) throw IOException("No music feed")
     return page
 }

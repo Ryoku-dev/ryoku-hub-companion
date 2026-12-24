@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.ui.graphics.ImageBitmap
 
 data class DeskItem(val key: String, val name: String, val page: Page? = null) {
@@ -7,14 +8,14 @@ data class DeskItem(val key: String, val name: String, val page: Page? = null) {
     val id get() = key.substringAfter(':')
 }
 
-val deskTools = listOf(
-    DeskItem("tool:trackpad", "Trackpad", Page.Trackpad),
-    DeskItem("tool:files", "Files", Page.Files),
-    DeskItem("tool:mirror", "Mirror", Page.Mirror),
-    DeskItem("tool:kit", "Kit", Page.Kit),
+val deskTools get() = listOf(
+    DeskItem("tool:trackpad", tr("Trackpad"), Page.Trackpad),
+    DeskItem("tool:files", tr("Files"), Page.Files),
+    DeskItem("tool:mirror", tr("Mirror"), Page.Mirror),
+    DeskItem("tool:kit", tr("Kit"), Page.Kit),
     DeskItem("tool:tunes", "RyoTunes", Page.RyoTunes),
     DeskItem("tool:ryoni", "Ryoni", Page.Ryoni),
-    DeskItem("tool:binder", "Binder", Page.Binder)
+    DeskItem("tool:binder", tr("Binder"), Page.Binder)
 )
 
 data class DeskPack(

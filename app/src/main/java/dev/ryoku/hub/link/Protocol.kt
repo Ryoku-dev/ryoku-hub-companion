@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.tr
 import java.io.IOException
 import java.net.URI
 
@@ -58,7 +59,7 @@ private val validPin = Regex("[a-f0-9]{64}")
 internal class Invitation(val host: String, val port: Int, val pin: String, val code: String)
 
 internal fun invitation(input: String): Invitation {
-    fun invalid(): Nothing = throw LinkException("Scan a fresh Ryoku Hub code from your computer.")
+    fun invalid(): Nothing = throw LinkException(tr("Scan a fresh Ryoku Hub code from your computer."))
     if (input.length > 1024) invalid()
     val uri = runCatching { URI(input.trim()) }.getOrNull() ?: invalid()
     if (uri.scheme != "ryokuhub" || uri.rawAuthority != "pair" ||
@@ -82,6 +83,6 @@ internal fun safeName(name: String): String {
 }
 
 internal fun checkSize(size: Long) {
-    if (size > MAX_FILE) throw LinkException("Choose a file up to 512 MB.")
-    if (size < 0) throw LinkException("Missing file size. Refresh and try again.")
+    if (size > MAX_FILE) throw LinkException(tr("Choose a file up to 512 MB."))
+    if (size < 0) throw LinkException(tr("Missing file size. Refresh and try again."))
 }

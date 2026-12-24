@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryotunes
 
+import dev.ryoku.hub.tr
 import android.Manifest
 import android.app.Application
 import android.content.ActivityNotFoundException
@@ -17,6 +18,14 @@ import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
 
 class HubApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        dev.ryoku.hub.loadTranslations(resources)
+    }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (dev.ryoku.hub.loadTranslations(resources,newConfig)) dev.ryoku.hub.ryotunes.widget.RyoWidget.redraw(this)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal val collection by lazy { RyoCollection(this,scope) }
     internal val player by lazy { RyoPlayer(this,scope,collection::played) }
@@ -42,7 +51,7 @@ internal class PhoneMusic(
 
     private val request = activity.registerForActivityResult(RequestPermission()) { granted ->
         prefs.edit().putBoolean("denied",!granted).apply()
-        if (!granted) sheets.message = "You can still pick individual songs."
+        if (!granted) sheets.message = tr("You can still pick individual songs.")
         refresh()
     }
     private val audio = activity.registerForActivityResult(OpenMultipleDocuments()) {
@@ -71,8 +80,8 @@ internal class PhoneMusic(
 
     private inline fun launch(block: () -> Unit) {
         try { block() }
-        catch (_: ActivityNotFoundException) { sheets.message = "No app is available for this action." }
-        catch (_: SecurityException) { sheets.message = "Android blocked access. Check permissions in Settings." }
+        catch (_: ActivityNotFoundException) { sheets.message = tr("No app is available for this action.") }
+        catch (_: SecurityException) { sheets.message = tr("Android blocked access. Check permissions in Settings.") }
     }
 
     override fun chooseOutput() = launch {
@@ -86,7 +95,7 @@ internal class PhoneMusic(
     override fun shareList(name: String, tracks: List<RyoTrack>) = launch { activity.shareMusicList(name,tracks) }
     override fun sendToDesktop(track: RyoTrack) {
         sheets.reset()
-        if (hub.state.desktop?.locked == true) { sheets.message = "Unlock the computer for handoff."; return }
+        if (hub.state.desktop?.locked == true) { sheets.message = tr("Unlock the computer for handoff."); return }
         if (track.canContinue) desktopLibrary.resume(track)
         else if (!track.online) hub.offer(listOf(Uri.parse(track.uri)),null,external = false,song = track)
     }
@@ -98,14 +107,14 @@ internal class PhoneMusic(
         val rows = exporting
         exporting = null
         if (uri != null && rows != null) catalog.exportPlaylist(uri,rows)
-        else if (uri != null) sheets.message = "Choose the playlist again."
+        else if (uri != null) sheets.message = tr("Choose the playlist again.")
     }
     override fun pickFolder() = launch { treePicker.launch(null) }
     override fun pickPlaylist() = launch { listPicker.launch(arrayOf("*/*")) }
     override fun excludeFolder(path: String?) = catalog.excludeFolder(path)
     override fun forgetFolder(uri: String) = catalog.forgetFolder(uri)
     override fun exportPlaylist(tracks: List<RyoTrack>) {
-        if (tracks.isEmpty() || tracks.any { it.online }) { sheets.message = "Select a local playlist."; return }
+        if (tracks.isEmpty() || tracks.any { it.online }) { sheets.message = tr("Select a local playlist."); return }
         exporting = tracks.toList()
         launch { saveList.launch("playlist.m3u8") }
     }

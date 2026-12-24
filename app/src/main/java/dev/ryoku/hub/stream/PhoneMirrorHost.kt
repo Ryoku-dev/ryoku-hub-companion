@@ -1,5 +1,6 @@
 package dev.ryoku.hub.stream
 
+import dev.ryoku.hub.tr
 import android.app.Activity
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -54,14 +55,14 @@ internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, a
                 choosing = true
             } catch (e: LinkException) {
                 problem = when (e.code) {
-                    403 -> "Unlock Ryoku and allow Mirror phone in Super + K → Phone."
-                    404 -> "Update Ryoku on your computer to share without debugging."
+                    403 -> tr("Unlock Ryoku and allow Mirror phone in Super + K → Phone.")
+                    404 -> tr("Update Ryoku on your computer to share without debugging.")
                     else -> e.message
                 }
             } catch (_: android.content.ActivityNotFoundException) {
-                problem = "Screen sharing is unavailable on this phone."
+                problem = tr("Screen sharing is unavailable on this phone.")
             } catch (_: SecurityException) {
-                problem = "Android has restricted screen sharing on this phone."
+                problem = tr("Android has restricted screen sharing on this phone.")
             } finally { checking = false }
         }
     }
@@ -111,14 +112,14 @@ internal class PhoneMirrorSession(private val request: suspend (Boolean) -> JSON
             if (current != generation) return
             val result = PhoneMirrorState.entries.firstOrNull { it.wire.isNotEmpty() && it.wire == wire }
             if (result == null || start != (result == PhoneMirrorState.Started))
-                throw LinkException("Update Ryoku on your computer to check mirroring.")
+                throw LinkException(tr("Update Ryoku on your computer to check mirroring."))
             state = result
             error = null
         } catch (e: LinkException) {
             if (current != generation) return
             error = when (e.code) {
-                403 -> "Unlock your computer and allow Mirror phone in Super + K → Phone → Access → Remote."
-                404 -> "Update Ryoku on your computer to check mirroring."
+                403 -> tr("Unlock your computer and allow Mirror phone in Super + K → Phone → Access → Remote.")
+                404 -> tr("Update Ryoku on your computer to check mirroring.")
                 else -> e.message
             }
             state = PhoneMirrorState.Error

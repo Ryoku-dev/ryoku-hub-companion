@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -30,9 +31,9 @@ fun CardViewfinder(
         val gap = Arrangement.spacedBy(14.dp)
         val controls = @Composable { placement: Modifier ->
             Column(placement,verticalArrangement = gap,horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (ready) "Fit all four edges inside the guide. Tap to focus." else "Opening camera…",style = type.bodyMedium,
+                Text(if (ready) tr("Fit all four edges inside the guide. Tap to focus.") else tr("Opening camera…"),style = type.bodyMedium,
                     textAlign = TextAlign.Center,color = colors.onSurfaceVariant)
-                Action(if (taking) "Capturing…" else "Capture card",icons.PhotoCamera,
+                Action(if (taking) tr("Capturing…") else tr("Capture card"),icons.PhotoCamera,
                     enabled = ready && !taking,onClick = capture)
             }
         }

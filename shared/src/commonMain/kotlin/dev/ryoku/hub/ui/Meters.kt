@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -17,7 +19,7 @@ import androidx.compose.ui.unit.*
 
 private fun gb(value: Long): String {
     val tenth = (value.coerceAtLeast(0) * 10.0 / 1073741824).toLong()
-    return "${tenth / 10}.${tenth % 10} GiB"
+    return trf("%d.%d GiB",tenth / 10,tenth % 10)
 }
 
 private fun percent(value: Long, total: Long) =
@@ -30,23 +32,23 @@ internal fun Meters(stats: Vitals) {
     val disk = percent(stats.diskUsed,stats.diskTotal)
     val stack = LocalDensity.current.fontScale > 1.2f
     Column(Modifier.fillMaxWidth().clip(form.panel)
-        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-        .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide system details" else "Show system details") {
+        .semantics { stateDescription = if (expanded) tr("Expanded") else tr("Collapsed") }
+        .clickable(role = Role.Button, onClickLabel = if (expanded) tr("Hide system details") else tr("Show system details")) {
             expanded = !expanded
         }.padding(top = 4.dp, bottom = 11.dp)) {
         if (stack) {
             Resource("CPU", reading(stats.cpu))
-            Resource("Memory", reading(memory))
-            Resource("Storage", reading(disk))
+            Resource(tr("Memory"), reading(memory))
+            Resource(tr("Storage"), reading(disk))
         } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Meter("CPU", stats.cpu, stats.history)
-            Meter("Memory", memory)
-            Meter("Storage", disk)
+            Meter(tr("Memory"), memory)
+            Meter(tr("Storage"), disk)
         }
         AnimatedVisibility(expanded) {
             Column(Modifier.fillMaxWidth().padding(top = 18.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (memory >= 0) Resource("RAM in use", gb(stats.memoryUsed) + " / " + gb(stats.memoryTotal))
-                if (disk >= 0) Resource("Free on disk",gb(stats.diskTotal-stats.diskUsed) + " / " + gb(stats.diskTotal))
+                if (memory >= 0) Resource(tr("RAM in use"), gb(stats.memoryUsed) + " / " + gb(stats.memoryTotal))
+                if (disk >= 0) Resource(tr("Free on disk"),gb(stats.diskTotal-stats.diskUsed) + " / " + gb(stats.diskTotal))
             }
         }
     }

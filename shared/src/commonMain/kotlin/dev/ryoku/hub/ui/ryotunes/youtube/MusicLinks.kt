@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,18 +45,18 @@ internal fun PlaylistImport(a: RyoSession) {
     val id = a.playlistId(link)
     fun dismiss() { a.sheets.importing = false }
     AlertDialog(onDismissRequest = ::dismiss, shape = form.shape(form.dialog),
-        title = { Text("Add playlist by link") },text = {
+        title = { Text(tr("Add playlist by link")) },text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(link,{
                     link = it.take(2048)
                     error = null
                     tracks = emptyList()
-                }, label = { Text("YouTube playlist link") },shape = form.action,enabled = !loading,
+                }, label = { Text(tr("YouTube playlist link")) },shape = form.action,enabled = !loading,
                     singleLine = true,isError = link.isNotBlank() && id == null)
-                if (link.isNotBlank() && id == null) Text("Use a YouTube or YouTube Music playlist link.",color = colors.error)
+                if (link.isNotBlank() && id == null) Text(tr("Use a YouTube or YouTube Music playlist link."),color = colors.error)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (tracks.isNotEmpty()) {
-                    OutlinedTextField(name,{ name = it.take(100) },label = { Text("Playlist name") },
+                    OutlinedTextField(name,{ name = it.take(100) },label = { Text(tr("Playlist name")) },
                         shape = form.action,singleLine = true)
                     Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PlaylistSleeve(name,tracks,a,Modifier.width(88.dp),record = true)
@@ -63,13 +65,13 @@ internal fun PlaylistImport(a: RyoSession) {
                 }
                 error?.let { Text(it,color = colors.error) }
             }
-        },dismissButton = { TextButton(::dismiss) { Text("Cancel") } },
+        },dismissButton = { TextButton(::dismiss) { Text(tr("Cancel")) } },
         confirmButton = {
             Button({
                 if (tracks.isNotEmpty()) {
                     a.create(name.trim(),tracks)
                     dismiss()
-                    a.sheets.message = "Added ${name.trim()} to Playlists"
+                    a.sheets.message = trf("Added %s to Playlists",name.trim())
                 } else if (id != null) scope.launch {
                     loading = true
                     error = null
@@ -77,16 +79,16 @@ internal fun PlaylistImport(a: RyoSession) {
                         val first = a.youtube(YouTubeSection.Collection,id)
                         val songs = if (first.continuation == null) first.songs else a.youtubeCollection(id)
                         ensureActive()
-                        if (songs.isEmpty()) error = "No playable songs. Check that the playlist is public or unlisted."
+                        if (songs.isEmpty()) error = tr("No playable songs. Check that the playlist is public or unlisted.")
                         else {
-                            name = first.heading.ifBlank { "YouTube playlist" }.take(100)
+                            name = first.heading.ifBlank { tr("YouTube playlist") }.take(100)
                             tracks = songs
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { error = "Couldn’t reach the playlist. Try again." }
+                    catch (_: Exception) { error = tr("Couldn’t reach the playlist. Try again.") }
                     finally { loading = false }
                 }
             }, enabled = !loading && id != null && (tracks.isEmpty() || name.isNotBlank()),
-                shape = form.action) { Text(if (tracks.isEmpty()) "Preview" else "Add playlist") }
+                shape = form.action) { Text(if (tracks.isEmpty()) tr("Preview") else tr("Add playlist")) }
         })
 }

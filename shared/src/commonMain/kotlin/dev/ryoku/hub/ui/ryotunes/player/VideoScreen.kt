@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -44,7 +45,7 @@ internal fun RowScope.SongVideoToggle(video: Boolean, switch: () -> Unit) {
                                 switch()
                             }
                         }.heightIn(min = 40.dp),contentAlignment = Alignment.Center) {
-                        Text(label,maxLines = 1,style = type.labelLarge,color = tint)
+                        Text(if (label == "Video") tr("Video") else tr("Song"),maxLines = 1,style = type.labelLarge,color = tint)
                     }
                 }
             }
@@ -99,20 +100,20 @@ fun RyoVideoFrame(
                             color = Color.White,maxLines = 1,overflow = TextOverflow.Ellipsis,style = type.titleMedium)
                         Row(Modifier.align(Alignment.Center),verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            IconButton(a::previous) { Icon(icons.SkipPrevious,"Previous",tint = Color.White) }
+                            IconButton(a::previous) { Icon(icons.SkipPrevious,tr("Previous"),tint = Color.White) }
                             IconButton({ a.seek((player.positionMs - 10_000).coerceAtLeast(0)) }) {
-                                Icon(icons.Replay10,"Rewind 10 seconds",tint = Color.White)
+                                Icon(icons.Replay10,tr("Rewind 10 seconds"),tint = Color.White)
                             }
                             if (player.loading) Spacer(Modifier.size(60.dp))
                             else IconButton(a::toggle,Modifier.size(60.dp).background(Color.Black.copy(.4f),form.action)) {
                                 Icon(if (player.playing) icons.Pause else icons.PlayArrow,
-                                    if (player.playing) "Pause" else "Play",Modifier.size(38.dp),tint = Color.White)
+                                    if (player.playing) tr("Pause") else tr("Play"),Modifier.size(38.dp),tint = Color.White)
                             }
                             IconButton({ a.seek((player.positionMs + 10_000).coerceAtMost(player.durationMs)) }) {
-                                Icon(icons.Forward10,"Forward 10 seconds",tint = Color.White)
+                                Icon(icons.Forward10,tr("Forward 10 seconds"),tint = Color.White)
                             }
                             IconButton(a::next,enabled = player.canSkip) {
-                                Icon(icons.SkipNext,"Next",tint = Color.White.copy(if (player.canSkip) 1f else .38f))
+                                Icon(icons.SkipNext,tr("Next"),tint = Color.White.copy(if (player.canSkip) 1f else .38f))
                             }
                         }
                         val duration = player.durationMs
@@ -135,12 +136,12 @@ fun RyoVideoFrame(
                     }
                     IconButton(resize,Modifier.align(if (fullscreen) Alignment.TopEnd else Alignment.BottomEnd)) {
                         Icon(if (fullscreen) icons.FullscreenExit else icons.Fullscreen,
-                            if (fullscreen) "Exit full screen" else "Full screen",Modifier.size(28.dp),tint = Color.White)
+                            if (fullscreen) tr("Exit full screen") else tr("Full screen"),Modifier.size(28.dp),tint = Color.White)
                     }
                 }
             }
             if (skip != 0) Icon(if (skip > 0) icons.Forward10 else icons.Replay10,
-                if (skip > 0) "Forward 10 seconds" else "Back 10 seconds",
+                if (skip > 0) tr("Forward 10 seconds") else tr("Back 10 seconds"),
                 Modifier.align(if (skip > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(22.dp)
                     .background(Color.Black.copy(.5f),form.action).padding(10.dp).size(32.dp),tint = Color.White)
         }

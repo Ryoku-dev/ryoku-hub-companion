@@ -28,9 +28,9 @@ internal class HubAlerts(private val context: Context) {
 
     init {
         manager.createNotificationChannels(listOf(
-            NotificationChannel(LINK, "Desktop connection", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(REQUESTS, "Ryoni requests", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel(OFFERS, "Incoming files and photos", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(LINK, tr("Desktop connection"), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(REQUESTS, tr("Ryoni requests"), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(OFFERS, tr("Incoming files and photos"), NotificationManager.IMPORTANCE_HIGH)
         ))
     }
 
@@ -49,7 +49,7 @@ internal class HubAlerts(private val context: Context) {
         return notification(LINK, SESSION)
             .setContentTitle(name).setContentText(detail)
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
-            .addAction(0,"Disconnect",PendingIntent.getService(context,0,stop,PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0,tr("Disconnect"),PendingIntent.getService(context,0,stop,PendingIntent.FLAG_IMMUTABLE))
             .build()
     }
 
@@ -59,8 +59,8 @@ internal class HubAlerts(private val context: Context) {
             reviews=events.reviews
             if (reviews.isEmpty()) manager.cancel(REVIEWS)
             else if (added) manager.notify(REVIEWS,notification(REQUESTS,REVIEWS,SHOW_REVIEWS,peer.id)
-                .setContentTitle("Ryoni needs you")
-                .setContentText("Review requests on "+peer.name)
+                .setContentTitle(tr("Ryoni needs you"))
+                .setContentText(trf("Review requests on %s",peer.name))
                 .setAutoCancel(true).build())
         }
         val capture = events.capture
@@ -68,8 +68,8 @@ internal class HubAlerts(private val context: Context) {
             camera = capture?.id
             if (capture == null) manager.cancel(CAMERA)
             else manager.notify(CAMERA, notification(OFFERS, CAMERA, SHOW_CAMERA)
-                .setContentTitle("Take a photo for ${peer.name}")
-                .setContentText("Review before sending to ${capture.folder}")
+                .setContentTitle(trf("Take a photo for %s",peer.name))
+                .setContentText(trf("Review before sending to %s",capture.folder))
                 .setTimeoutAfter(300_000).setAutoCancel(true).build())
         }
         val files = events.inbox.map { it.id }
@@ -80,13 +80,13 @@ internal class HubAlerts(private val context: Context) {
             else {
                 val tune = events.inbox.singleOrNull()?.tune
                 val title = when {
-                    tune != null -> "Continue listening on your phone"
-                    files.size == 1 -> "File from ${peer.name}"
-                    else -> "${files.size} files from ${peer.name}"
+                    tune != null -> tr("Continue listening on your phone")
+                    files.size == 1 -> trf("File from %s",peer.name)
+                    else -> trf("%d files from %s",files.size,peer.name)
                 }
                 manager.notify(FILES, notification(OFFERS, FILES, SHOW_FILES)
                     .setContentTitle(title).setSilent(!added)
-                    .setContentText(tune?.title ?: events.inbox.singleOrNull()?.name ?: "Tap to choose what to save")
+                    .setContentText(tune?.title ?: events.inbox.singleOrNull()?.name ?: tr("Tap to choose what to save"))
                     .setAutoCancel(true).build())
             }
         }

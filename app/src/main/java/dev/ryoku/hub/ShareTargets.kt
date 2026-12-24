@@ -52,8 +52,8 @@ internal suspend fun Context.previewFiles(files: List<Uri>) = withContext(Dispat
     files.mapIndexed { index, uri ->
         ensureActive()
         val info = try { contentResolver.uploadInfo(uri) }
-            catch (_: Exception) { return@mapIndexed Outgoing("File ${index+1}",-1,issue = "Can’t read this file. Choose it again.") }
-        if (info.size > MAX_FILE) return@mapIndexed Outgoing(info.name,info.size,issue = "Over the 512 MB limit")
+            catch (_: Exception) { return@mapIndexed Outgoing(trf("File %d",index+1),-1,issue = tr("Can’t read this file. Choose it again.")) }
+        if (info.size > MAX_FILE) return@mapIndexed Outgoing(info.name,info.size,issue = tr("Over the 512 MB limit"))
         val thumbnail = if (index < 12) try {
             val media = contentResolver.getType(uri)?.substringBefore('/')
             if (media == "image" || media == "video")

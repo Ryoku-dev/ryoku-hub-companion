@@ -1,5 +1,6 @@
 package dev.ryoku.hub.binder
 
+import dev.ryoku.hub.tr
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -14,7 +15,7 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 internal suspend fun Context.openCard(uri: Uri): CardImage = withContext(Dispatchers.IO) {
-    val raw = contentResolver.openInputStream(uri)?.use { it.cardBytes() } ?: throw LinkException("Can’t open this image.")
+    val raw = contentResolver.openInputStream(uri)?.use { it.cardBytes() } ?: throw LinkException(tr("Can’t open this image."))
     val type = java.net.URLConnection.guessContentTypeFromStream(raw.inputStream())
     if (type == "image/png" || type == "image/gif")
         return@withContext CardImage(raw,picture(raw,1800))
@@ -45,5 +46,5 @@ internal suspend fun Context.shareCard(bytes: ByteArray, animated: Boolean) {
         clipData = ClipData.newRawUri("Ryoku card",uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    startActivity(Intent.createChooser(share,"Share your card"))
+    startActivity(Intent.createChooser(share,tr("Share your card")))
 }

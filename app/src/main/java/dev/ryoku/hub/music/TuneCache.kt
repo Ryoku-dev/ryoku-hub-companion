@@ -1,5 +1,6 @@
 package dev.ryoku.hub.music
 
+import dev.ryoku.hub.tr
 import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.link.validId
 import java.io.File
@@ -13,7 +14,7 @@ internal class TuneCache(private val cache: File) {
     fun target(id: String): File {
         require(validId.matches(id))
         if ((!directory.mkdirs() && !directory.isDirectory) || !privateDirectory())
-            throw LinkException("Free up some space to play this song.")
+            throw LinkException(tr("Free up some space to play this song."))
         return File(directory, "$id-${UUID.randomUUID()}.audio")
     }
 

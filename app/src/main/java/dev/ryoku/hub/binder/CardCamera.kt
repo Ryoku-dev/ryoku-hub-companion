@@ -1,5 +1,6 @@
 package dev.ryoku.hub.binder
 
+import dev.ryoku.hub.tr
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Size
@@ -48,7 +49,7 @@ internal fun CardCamera(modifier: Modifier, onCapture: (Bitmap) -> Unit, onError
     var ready by remember(camera) { mutableStateOf(false) }
     var taking by remember { mutableStateOf(false) }
     var focus by remember(camera) { mutableStateOf<Offset?>(null) }
-    val unavailable = "Camera unavailable. Open a card image instead."
+    val unavailable = tr("Camera unavailable. Open a card image instead.")
     DisposableEffect(camera,view) {
         val stream = Observer<PreviewView.StreamState> { ready = it == PreviewView.StreamState.STREAMING }
         val point = Observer<TapToFocusInfo> {
@@ -81,7 +82,7 @@ internal fun CardCamera(modifier: Modifier, onCapture: (Bitmap) -> Unit, onError
         fun finish(bitmap: Bitmap?) {
             scope.launch {
                 taking = false
-                if (bitmap != null) captured(bitmap) else error("Couldn’t take the photo. Try again.")
+                if (bitmap != null) captured(bitmap) else error(tr("Couldn’t take the photo. Try again."))
             }
         }
         try {

@@ -1,5 +1,6 @@
 package dev.ryoku.hub.music
 
+import dev.ryoku.hub.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -49,7 +50,7 @@ internal class TuneSession(private val context: Context, callback: MediaSession.
             .build())
         val builder = Notification.Builder(context, "tunes")
             .setSmallIcon(R.drawable.ic_link).setContentTitle(track.title)
-            .setContentText(if (track.preparing) "Connecting to RyoTunes…" else track.artist)
+            .setContentText(if (track.preparing) tr("Connecting to RyoTunes…") else track.artist)
             .setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true).setShowWhen(false).setOngoing(track.playing || track.preparing)
             .setCategory(Notification.CATEGORY_TRANSPORT)
@@ -63,11 +64,11 @@ internal class TuneSession(private val context: Context, callback: MediaSession.
         }
         val style = Notification.MediaStyle().setMediaSession(session.sessionToken)
         if (!track.preparing) {
-            if (track.playing) action(android.R.drawable.ic_media_pause, "Pause", "pause")
-            else action(android.R.drawable.ic_media_play, "Play", "play")
+            if (track.playing) action(android.R.drawable.ic_media_pause, tr("Pause"), "pause")
+            else action(android.R.drawable.ic_media_play, tr("Play"), "play")
             style.setShowActionsInCompactView(0, 1)
         } else style.setShowActionsInCompactView(0)
-        action(android.R.drawable.ic_menu_close_clear_cancel, "Stop", "stop")
+        action(android.R.drawable.ic_menu_close_clear_cancel, tr("Stop"), "stop")
         return builder.setStyle(style).build()
     }
 

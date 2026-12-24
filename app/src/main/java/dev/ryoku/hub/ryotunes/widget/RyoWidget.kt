@@ -38,6 +38,9 @@ class RyoWidget : AppWidgetProvider() {
             request(context)
         }
 
+        /** The widget's text was set for the old language. */
+        internal fun redraw(context: Context) { request(context) }
+
         private fun request(context: Context): Job {
             val app = context.applicationContext as HubApp
             val snapshot = latest

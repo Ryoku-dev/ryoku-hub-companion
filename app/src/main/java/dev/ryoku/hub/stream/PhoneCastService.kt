@@ -1,5 +1,6 @@
 package dev.ryoku.hub.stream
 
+import dev.ryoku.hub.tr
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
@@ -44,7 +45,7 @@ class PhoneCastService : Service() {
             try {
                 ContextCompat.startForegroundService(context,intent)
             } catch (_: RuntimeException) {
-                status.value = PhoneCastState(peer.id,error = "Open Hub and start sharing again.")
+                status.value = PhoneCastState(peer.id,error = tr("Open Hub and start sharing again."))
             }
         }
 
@@ -89,11 +90,11 @@ class PhoneCastService : Service() {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
                 if (!getSystemService(PowerManager::class.java).isInteractive ||
                     getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
-                    throw LinkException("Unlock your phone and start sharing again.")
+                    throw LinkException(tr("Unlock your phone and start sharing again."))
                 }
                 val source = getSystemService(MediaProjectionManager::class.java)
                     .getMediaProjection(Activity.RESULT_OK,consent)
-                    ?: throw LinkException("Start sharing again and choose what to show.")
+                    ?: throw LinkException(tr("Start sharing again and choose what to show."))
                 projection = source
                 val encoder = CastEncoder(source,resources.configuration.densityDpi)
                 capture = encoder
@@ -101,7 +102,7 @@ class PhoneCastService : Service() {
                 source.registerCallback(callback,Handler(mainLooper))
                 val client = LinkClient(this@PhoneCastService)
                 val peer = client.peers().firstOrNull { it.id == id && it.pin == intent.getStringExtra("pin") }
-                    ?: throw LinkException("Pair this computer again.")
+                    ?: throw LinkException(tr("Pair this computer again."))
                 val job = coroutineContext.job
                 withContext(Dispatchers.IO) {
                     client.castVideo(peer) { write ->
@@ -117,13 +118,13 @@ class PhoneCastService : Service() {
                     }
                 }
             } catch (e: LinkException) {
-                error = if (status.value.live && e.code == 0) "The desktop window closed or the connection was lost." else e.message
+                error = if (status.value.live && e.code == 0) tr("The desktop window closed or the connection was lost.") else e.message
             } catch (_: SecurityException) {
-                error = "Android stopped sharing. Choose what to share again."
+                error = tr("Android stopped sharing. Choose what to share again.")
             } catch (_: CancellationException) {
                 return@launch
             } catch (_: Exception) {
-                error = "Couldn’t capture this screen. Try sharing the full display."
+                error = tr("Couldn’t capture this screen. Try sharing the full display.")
             } finally {
                 if (isActive) stopSelf()
             }
@@ -146,18 +147,18 @@ class PhoneCastService : Service() {
 
     private fun notice(desktop: String?): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel("cast","Screen sharing",NotificationManager.IMPORTANCE_LOW))
+            NotificationChannel("cast",tr("Screen sharing"),NotificationManager.IMPORTANCE_LOW))
         val stop = Intent(this,PhoneCastService::class.java).setAction("stop")
         return NotificationCompat.Builder(this,"cast")
             .setSmallIcon(R.drawable.ic_link)
-            .setContentTitle("Sharing your screen")
+            .setContentTitle(tr("Sharing your screen"))
             .setContentText(desktop)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(PendingIntent.getActivity(this,NOTICE,Intent(this,MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE))
-            .addAction(0,"Stop sharing",PendingIntent.getService(this,NOTICE,stop,PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0,tr("Stop sharing"),PendingIntent.getService(this,NOTICE,stop,PendingIntent.FLAG_IMMUTABLE))
             .build()
     }
 

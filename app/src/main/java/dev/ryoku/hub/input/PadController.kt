@@ -1,5 +1,6 @@
 package dev.ryoku.hub.input
 
+import dev.ryoku.hub.tr
 import dev.ryoku.hub.link.LinkClient
 import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.link.Peer
@@ -49,9 +50,9 @@ internal class PadController(
                     withTimeout(2400) { client.onDesktop(peer) { json("input", next.body()) } }
                     null
                 } catch (_: TimeoutCancellationException) {
-                    "Input timed out. Check the computer before trying again."
+                    tr("Input timed out. Check the computer before trying again.")
                 } catch (e: LinkException) {
-                    e.message ?: "Input unavailable."
+                    e.message ?: tr("Input unavailable.")
                 }
                 if (error != null) {
                     pending.clear()

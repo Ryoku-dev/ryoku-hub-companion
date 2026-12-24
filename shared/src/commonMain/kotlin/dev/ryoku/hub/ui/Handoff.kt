@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -27,19 +29,19 @@ internal fun CameraOffer(request: CaptureRequest, available: Boolean, a: Actions
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Icon(icons.PhotoCamera, null, Modifier.size(27.dp), tint = colors.primary)
                 Column(Modifier.weight(1f)) {
-                    Text("Photo request", style = type.titleLarge)
-                    Text("Save to ${request.folder}", style = type.bodyMedium, maxLines = 2,
+                    Text(tr("Photo request"), style = type.titleLarge)
+                    Text(trf("Save to %s",request.folder), style = type.bodyMedium, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically) {
                 TextButton(a::declinePhoto, shape = form.action, modifier = Modifier.weight(.4f, fill = false)) {
-                    Text("Decline", style = type.labelLarge)
+                    Text(tr("Decline"), style = type.labelLarge)
                 }
                 Button(a::takePhoto, enabled = available, shape = form.action, modifier = Modifier
                     .weight(.6f, fill = false).heightIn(min = 48.dp), contentPadding = PaddingValues(14.dp, 10.dp)) {
-                    Text("Take photo", style = type.labelLarge)
+                    Text(tr("Take photo"), style = type.labelLarge)
                 }
             }
         }
@@ -53,8 +55,8 @@ internal fun StayConnected(a: Actions) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Icon(icons.Notifications, null, Modifier.size(24.dp), tint = colors.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Stay connected", style = type.titleMedium)
-            Text("Get files, camera requests and Ryoni alerts when Hub is closed.", style = type.bodyMedium, color = colors.onSurfaceVariant)
+            Text(tr("Stay connected"), style = type.titleMedium)
+            Text(tr("Get files, camera requests and Ryoni alerts when Hub is closed."), style = type.bodyMedium, color = colors.onSurfaceVariant)
         }
         Icon(icons.ChevronRight, null, tint = colors.onSurfaceVariant)
     }
@@ -63,19 +65,19 @@ internal fun StayConnected(a: Actions) {
 @Composable
 internal fun ClipBar(s: HubState, a: Actions) {
     var confirming by remember(s.selected) { mutableStateOf(false) }
-    if (confirming) Confirm("Sync clipboard with ${s.desktop?.name}?",
-        "New text moves both ways while Hub is open or when you return within two minutes. Only use this with a computer you trust.",
-        "Turn on", { confirming = false }) { a.sync(true) }
+    if (confirming) Confirm(trf("Sync clipboard with %s?",s.desktop?.name),
+        tr("New text moves both ways while Hub is open or when you return within two minutes. Only use this with a computer you trust."),
+        tr("Turn on"), { confirming = false }) { a.sync(true) }
     val enhanced = s.autoCopy == AutoCopy.Active
     val tint = if (s.syncing || enhanced) colors.primary else colors.onSurfaceVariant
     val state = when {
-        enhanced -> "Auto-copy"
-        s.syncing -> "Sync on"
-        else -> "Sync off"
+        enhanced -> tr("Auto-copy")
+        s.syncing -> tr("Sync on")
+        else -> tr("Sync off")
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Clipboard", Modifier.weight(1f).semantics { heading() }, style = type.headlineSmall)
+            Text(tr("Clipboard"), Modifier.weight(1f).semantics { heading() }, style = type.headlineSmall)
             TextButton({
                 when {
                     s.autoCopy != AutoCopy.Off -> a.open(Page.Settings)
@@ -110,7 +112,7 @@ private fun CopyTargets(wallpaper: ImageBitmap?, syncing: Boolean, copied: Boole
                 CopyRow(Modifier.fillMaxWidth(), true, copy)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
                 CopyRow(Modifier.fillMaxWidth(), false, copy)
-                if (copied != null) Text(if (copied) "Ready to paste on desktop" else "Ready to paste on phone",
+                if (copied != null) Text(if (copied) tr("Ready to paste on desktop") else tr("Ready to paste on phone"),
                     Modifier.padding(14.dp),style = type.bodyMedium)
             }
         } else Box {
@@ -125,7 +127,7 @@ private fun CopyTargets(wallpaper: ImageBitmap?, syncing: Boolean, copied: Boole
                         AnimatedContent(arrived, transitionSpec = {
                             (fadeIn() + slideInVertically { it/2 }) togetherWith fadeOut(tween(90))
                         }) { done ->
-                            Text(if (done) "Ready to paste" else if (send) "To desktop" else "To phone",
+                            Text(if (done) tr("Ready to paste") else if (send) tr("To desktop") else tr("To phone"),
                                 style = type.labelLarge,color = if (done) musicAccent() else colors.onSurface,
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         }
@@ -156,7 +158,7 @@ private fun CopyTargets(wallpaper: ImageBitmap?, syncing: Boolean, copied: Boole
 }
 
 private fun Modifier.copyTo(send: Boolean, copy: (Boolean) -> Unit) =
-    clickable(role = Role.Button, onClickLabel = if (send) "Copy phone text to desktop" else "Copy desktop text to phone") {
+    clickable(role = Role.Button, onClickLabel = if (send) tr("Copy phone text to desktop") else tr("Copy desktop text to phone")) {
         copy(send)
     }
 
@@ -165,6 +167,6 @@ private fun CopyRow(modifier: Modifier, send: Boolean, copy: (Boolean) -> Unit) 
     Row(modifier.copyTo(send, copy).heightIn(min = 62.dp).padding(horizontal = 10.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally)) {
         Icon(if (send) icons.Computer else icons.PhoneAndroid, null, Modifier.size(23.dp), tint = colors.primary)
-        Text(if (send) "To desktop" else "To phone", style = type.labelLarge)
+        Text(if (send) tr("To desktop") else tr("To phone"), style = type.labelLarge)
     }
 }

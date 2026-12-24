@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -30,9 +32,9 @@ internal fun ShareReview(s: HubState, a: Actions) {
     if (peer == null) {
         val link = s.sharedMusic ?: return
         AlertDialog(onDismissRequest = a::dismissShare,shape = form.shape(form.dialog),
-            title = { Text("Open in RyoTunes?") },text = { Text(link) },
-            confirmButton = { TextButton(a::openSharedMusic) { Text("Open") } },
-            dismissButton = { TextButton(a::dismissShare) { Text("Cancel") } })
+            title = { Text(tr("Open in RyoTunes?")) },text = { Text(link) },
+            confirmButton = { TextButton(a::openSharedMusic) { Text(tr("Open")) } },
+            dismissButton = { TextButton(a::dismissShare) { Text(tr("Cancel")) } })
         return
     }
     val share = s.share ?: return
@@ -53,7 +55,7 @@ internal fun ShareReview(s: HubState, a: Actions) {
                     if (s.shareText) item { Text(share,Modifier.padding(18.dp),style = type.titleMedium) }
                     else if (s.outgoing.isEmpty()) item {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text("Preparing preview…",Modifier.padding(18.dp),style = type.bodyMedium)
+                        Text(tr("Preparing preview…"),Modifier.padding(18.dp),style = type.bodyMedium)
                     } else items(s.outgoing) { file -> Attachment(file,s.outgoing.size == 1,a.tunes) }
                 }
                 Column(Modifier.padding(horizontal = 18.dp,vertical = 10.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -61,23 +63,23 @@ internal fun ShareReview(s: HubState, a: Actions) {
                     else {
                         val issue = when {
                             s.notice != null -> s.notice
-                            desktop == null -> "Waiting for ${peer.name} on LAN or Tailscale…"
-                            allowed != true -> "Unlock ${peer.name} and allow sharing in Super + K → Phone."
+                            desktop == null -> trf("Waiting for %s on LAN or Tailscale…",peer.name)
+                            allowed != true -> trf("Unlock %s and allow sharing in Super + K → Phone.",peer.name)
                             else -> null
                         }
                         if (issue != null) Text(issue,style = type.bodyMedium,color = colors.onSurfaceVariant)
                         val label = when {
-                            s.shareText -> "Copy to desktop"
-                            s.outgoing.size > 1 -> "Send ${s.outgoing.size} files"
-                            else -> "Send file"
+                            s.shareText -> tr("Copy to desktop")
+                            s.outgoing.size > 1 -> trf("Send %d files",s.outgoing.size)
+                            else -> tr("Send file")
                         }
                         Action(label,if (s.shareText) icons.ContentCopy else icons.UploadFile,
                             enabled = s.shareReady && !choosing,onClick = a::confirmShare)
                         if (!choosing && s.sharedMusic != null)
-                            Action("Open in RyoTunes",icons.Headphones,filled = false,onClick = a::openSharedMusic)
+                            Action(tr("Open in RyoTunes"),icons.Headphones,filled = false,onClick = a::openSharedMusic)
                         if (!choosing && desktop?.downloads == true && s.shareText && share.trim().startsWith("https://",true))
-                            Action("Download on ${peer.name}",icons.Download,filled = false,onClick = a::downloadLink)
-                        TextButton(a::dismissShare,Modifier.align(Alignment.CenterHorizontally),shape = form.action) { Text("Cancel") }
+                            Action(trf("Download on %s",peer.name),icons.Download,filled = false,onClick = a::downloadLink)
+                        TextButton(a::dismissShare,Modifier.align(Alignment.CenterHorizontally),shape = form.action) { Text(tr("Cancel")) }
                     }
                 }
             }
@@ -97,10 +99,10 @@ private fun Destination(peer: Computer, s: HubState, toggle: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(icons.Computer,null,tint = Ivory)
             Column(Modifier.weight(1f)) {
-                Text("To",color = Ivory,style = type.labelMedium)
+                Text(tr("To"),color = Ivory,style = type.labelMedium)
                 Text(peer.name,color = Ivory,style = type.headlineSmall,maxLines = 2,overflow = TextOverflow.Ellipsis)
             }
-            if (s.progress == null && s.computers.size > 1) Glyph(icons.ExpandMore,"Change computer",toggle)
+            if (s.progress == null && s.computers.size > 1) Glyph(icons.ExpandMore,tr("Change computer"),toggle)
         }
     }
 }
@@ -108,7 +110,7 @@ private fun Destination(peer: Computer, s: HubState, toggle: () -> Unit) {
 @Composable
 private fun Attachment(file: Outgoing, single: Boolean, music: RyoActions) {
     val thumbnail = file.thumbnail
-    if (single && thumbnail != null) Image(thumbnail,"Image preview",Modifier.padding(horizontal = 18.dp)
+    if (single && thumbnail != null) Image(thumbnail,tr("Image preview"),Modifier.padding(horizontal = 18.dp)
         .padding(top = 16.dp).fillMaxWidth().heightIn(max = 260.dp).aspectRatio(thumbnail.width.toFloat()/thumbnail.height)
         .clip(form.panel).background(colors.surfaceContainer),contentScale = ContentScale.Fit)
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp,vertical = 12.dp),
@@ -121,7 +123,7 @@ private fun Attachment(file: Outgoing, single: Boolean, music: RyoActions) {
         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(file.song?.title ?: file.name,style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
             if (file.song != null) Text(file.song.byline(),style = type.bodyMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
-            val size = if (file.bytes < 0) "Size unavailable" else fileSize(file.bytes)
+            val size = if (file.bytes < 0) tr("Size unavailable") else fileSize(file.bytes)
             Text(file.issue ?: if (file.song != null) "${file.name} · $size" else size,style = type.bodyMedium,color = if (file.issue == null) colors.onSurfaceVariant else colors.error)
         }
     }

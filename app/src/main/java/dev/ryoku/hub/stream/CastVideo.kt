@@ -1,5 +1,6 @@
 package dev.ryoku.hub.stream
 
+import dev.ryoku.hub.tr
 import dev.ryoku.hub.link.LinkClient
 import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.link.Peer
@@ -14,7 +15,7 @@ internal suspend fun LinkClient.castVideo(peer: Peer, stream: (write: (ByteArray
             DataOutputStream(connection.outputStream).use { out ->
                 stream { bytes ->
                     check()
-                    if (bytes.size > 4 * 1024 * 1024) throw LinkException("This video frame is too large to share.")
+                    if (bytes.size > 4 * 1024 * 1024) throw LinkException(tr("This video frame is too large to share."))
                     out.writeInt(bytes.size)
                     out.write(bytes)
                     out.flush()

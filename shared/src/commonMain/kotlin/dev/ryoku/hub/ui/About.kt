@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -26,9 +28,9 @@ internal fun About(s: HubState,a: Actions) {
         entry.animateTo(1f,if (style.style == Design.Material) spring(.6f,182f) else tween(style.duration,easing = style.curve))
     }
     ScrollPage {
-        Header("About",a::back)
+        Header(tr("About"),a::back)
         Box(Modifier.fillMaxWidth().clip(style.shape(style.dialog)).background(Ink)
-            .clickable(role = Role.Button,onClickLabel = "Replay animation") { replay++ }) {
+            .clickable(role = Role.Button,onClickLabel = tr("Replay animation")) { replay++ }) {
             Cover(Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Ink.copy(.18f),Ink.copy(.9f)))))
             Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -40,62 +42,68 @@ internal fun About(s: HubState,a: Actions) {
                     contentAlignment = Alignment.Center) { Mark(46) }
                 Spacer(Modifier.height(22.dp))
                 Text("Ryoku Hub",style = type.headlineLarge,color = Ivory)
-                Text("${release.version} · Build ${release.code} · ${release.channel.replaceFirstChar { it.uppercase() }}",
+                Text(trf("%s · Build %s · %s",release.version,release.code,channelLabel(release.channel)),
                     style = type.bodyMedium,color = Ivory)
             }
         }
-        Section("Android updates")
-        Sections(listOf("Desktop","GitHub"),if (release.github) 1 else 0) { a.updateSource(it == 1) }
+        Section(tr("Android updates"))
+        Sections(listOf(tr("Desktop"),"GitHub"),if (release.github) 1 else 0) { a.updateSource(it == 1) }
         Panel {
             val connected = s.desktop
             val source = if (release.github) "GitHub" else s.selected?.name
             val title = when {
-                release.loading && release.offer == null -> "Checking GitHub…"
-                release.loading -> "Verifying update…"
-                release.verifiedVersion != null -> "Version ${release.verifiedVersion} is ready"
-                release.error != null -> if (release.offer == null) "Couldn’t check for updates" else "Couldn’t verify update"
-                release.checked -> "You’re up to date"
+                release.loading && release.offer == null -> tr("Checking GitHub…")
+                release.loading -> tr("Verifying update…")
+                release.verifiedVersion != null -> trf("Version %s is ready",release.verifiedVersion)
+                release.error != null -> if (release.offer == null) tr("Couldn’t check for updates") else tr("Couldn’t verify update")
+                release.checked -> tr("You’re up to date")
                 release.offer != null -> release.offer
-                release.github -> "Android previews"
-                source == null -> "Pair a computer to get updates"
-                connected == null -> "Waiting for $source"
-                !connected.updates -> "Get updates from $source"
-                else -> "No APK selected"
+                release.github -> tr("Android previews")
+                source == null -> tr("Pair a computer to get updates")
+                connected == null -> trf("Waiting for %s",source)
+                !connected.updates -> trf("Get updates from %s",source)
+                else -> tr("No APK selected")
             }
             val detail = when {
                 release.error != null -> release.error
-                release.verifiedVersion != null -> "Signing key verified. Android will ask before installing."
-                release.checked && release.github -> "You have the latest Android preview."
-                release.checked -> "The APK on $source is the same version or older."
-                release.offer != null -> "${fileSize(release.bytes)} on $source. Hub checks the app ID, signing key and version."
-                release.github -> "Check Ryoku-dev/ryoku-hub-companion for a newer APK. Hub only contacts GitHub when you ask."
-                source == null -> "Hub checks the paired desktop for new builds."
-                connected == null -> "Reconnect to check for a new version."
-                else -> "In Super + K → Phone → Tools, enable App updates and select a Ryoku Hub APK. Hub checks automatically while connected."
+                release.verifiedVersion != null -> tr("Signing key verified. Android will ask before installing.")
+                release.checked && release.github -> tr("You have the latest Android preview.")
+                release.checked -> trf("The APK on %s is the same version or older.",source)
+                release.offer != null -> trf("%s on %s. Hub checks the app ID, signing key and version.",fileSize(release.bytes),source)
+                release.github -> tr("Check Ryoku-dev/ryoku-hub-companion for a newer APK. Hub only contacts GitHub when you ask.")
+                source == null -> tr("Hub checks the paired desktop for new builds.")
+                connected == null -> tr("Reconnect to check for a new version.")
+                else -> tr("In Super + K → Phone → Tools, enable App updates and select a Ryoku Hub APK. Hub checks automatically while connected.")
             }
             Item(if (release.checked) icons.CheckCircle else icons.SystemUpdate,title,detail)
             if (release.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             else Box(Modifier.padding(start = 16.dp,end = 16.dp,bottom = 16.dp)) {
                 when {
-                    release.verifiedVersion != null -> Action("Install update",icons.GetApp,onClick = a::installUpdate)
-                    release.offer != null -> Action("Download and verify",icons.Download,onClick = a::checkUpdate)
-                    source == null -> Action("Pair computer",icons.QrCode,onClick = { a.open(Page.Pair) })
-                    else -> Action("Check for updates",icons.Refresh,filled = false,onClick = a::checkUpdate)
+                    release.verifiedVersion != null -> Action(tr("Install update"),icons.GetApp,onClick = a::installUpdate)
+                    release.offer != null -> Action(tr("Download and verify"),icons.Download,onClick = a::checkUpdate)
+                    source == null -> Action(tr("Pair computer"),icons.QrCode,onClick = { a.open(Page.Pair) })
+                    else -> Action(tr("Check for updates"),icons.Refresh,filled = false,onClick = a::checkUpdate)
                 }
             }
         }
-        Section("This phone")
+        Section(tr("This phone"))
         Panel {
-            Item(icons.Palette,s.look.name,if (s.follow) "Following desktop appearance" else "Phone appearance",
+            Item(icons.Palette,s.look.name,if (s.follow) tr("Following desktop appearance") else tr("Phone appearance"),
                 { a.open(Page.Appearance) })
-            if (motion?.scaleFactor == 0f) Item(icons.Animation,"Animations are off",
-                "Check Remove animations in Accessibility and Animator duration scale in Developer options.",
+            if (motion?.scaleFactor == 0f) Item(icons.Animation,tr("Animations are off"),
+                tr("Check Remove animations in Accessibility and Animator duration scale in Developer options."),
                 a::animationSettings)
-            else Item(icons.Animation,"Replay motion","Tap the artwork to replay.",{ replay++ })
-            Item(icons.Lock,"Local connection","Hub pairs directly over LAN or Tailscale. Revoke a phone in Ryoku Settings → Phone.")
+            else Item(icons.Animation,tr("Replay motion"),tr("Tap the artwork to replay."),{ replay++ })
+            Item(icons.Lock,tr("Local connection"),tr("Hub pairs directly over LAN or Tailscale. Revoke a phone in Ryoku Settings → Phone."))
         }
-        Section("Built with")
-        Text("Ryoku · Compose Multiplatform · Material 3 · ZXing · Shizuku API\nScreen mirroring on Ryoku uses scrcpy.",
+        Section(tr("Built with"))
+        Text(tr("Ryoku · Compose Multiplatform · Material 3 · ZXing · Shizuku API\nScreen mirroring on Ryoku uses scrcpy."),
             style = type.bodyMedium,color = colors.onSurfaceVariant)
     }
+}
+
+private fun channelLabel(channel: String) = when (channel) {
+    "preview" -> tr("Preview")
+    "stable" -> tr("Stable")
+    else -> channel.replaceFirstChar { it.uppercase() }
 }

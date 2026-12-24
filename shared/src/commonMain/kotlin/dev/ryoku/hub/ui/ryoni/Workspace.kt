@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -59,13 +61,13 @@ fun Workspace(
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Ryoni,switch) }
-            if (available && tab!=WorkTab.Issues) Glyph(icons.Refresh,"Refresh Ryoni on $name",refresh)
+            if (available && tab!=WorkTab.Issues) Glyph(icons.Refresh,trf("Refresh Ryoni on %s",name),refresh)
         }
         if (!available) {
-            if (error==null) RyoniIntro("Opening Ryoni on $name") {
+            if (error==null) RyoniIntro(trf("Opening Ryoni on %s",name)) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else RyoniIntro("Ryoni on $name",error) {
-                Action("Try again",icons.Refresh,onClick=refresh)
+            } else RyoniIntro(trf("Ryoni on %s",name),error) {
+                Action(tr("Try again"),icons.Refresh,onClick=refresh)
             }
             return@Column
         }
@@ -79,11 +81,11 @@ fun Workspace(
             }) togetherWith fadeOut(tween(design.press))
         }) { current -> page(current) }
         BottomNavigation(tab,listOf(
-            Destination(WorkTab.Dashboard,"Home",icons.Insights),
-            Destination(WorkTab.Threads,"Threads",icons.Forum),
-            Destination(WorkTab.Bots,"Bots",icons.SmartToy),
-            Destination(WorkTab.Tasks,"Tasks",icons.Checklist),
-            Destination(WorkTab.Review,"Review",icons.PendingActions,reviewCount),
+            Destination(WorkTab.Dashboard,tr("Home"),icons.Insights),
+            Destination(WorkTab.Threads,tr("Threads"),icons.Forum),
+            Destination(WorkTab.Bots,tr("Bots"),icons.SmartToy),
+            Destination(WorkTab.Tasks,tr("Tasks"),icons.Checklist),
+            Destination(WorkTab.Review,tr("Review"),icons.PendingActions,reviewCount),
             Destination(WorkTab.Issues,"GitHub",icons.Code)
         ),open = choose)
     }
@@ -93,7 +95,7 @@ fun Workspace(
 fun WorkFailure(text:String, retry:()->Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 6.dp),verticalAlignment = Alignment.CenterVertically) {
         Text(text,Modifier.weight(1f),color = colors.error,style = type.bodyMedium)
-        TextButton(onClick = retry,shape = form.action) { Text("Refresh") }
+        TextButton(onClick = retry,shape = form.action) { Text(tr("Refresh")) }
     }
 }
 
@@ -110,13 +112,13 @@ fun ThreadSwitcher(index:WorkIndex,active:ThreadItem,drafts:Set<String>,open:(Th
     ModalBottomSheet(dismiss,shape = form.shape(form.dialog),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp).padding(bottom=16.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("Switch thread",Modifier.weight(1f),style=type.titleLarge)
-                TextButton({dismiss();new(active.project)}) {Icon(icons.Add,null);Text("New here")}
+                Text(tr("Switch thread"),Modifier.weight(1f),style=type.titleLarge)
+                TextButton({dismiss();new(active.project)}) {Icon(icons.Add,null);Text(tr("New here"))}
             }
             OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().padding(vertical=8.dp),singleLine=true,
-                shape=form.panel,leadingIcon={Icon(icons.Search,null)},placeholder={Text("Find a thread or project")})
+                shape=form.panel,leadingIcon={Icon(icons.Search,null)},placeholder={Text(tr("Find a thread or project"))})
             LazyColumn(Modifier.heightIn(max=460.dp)) {
-                if (rows.isEmpty()) item {Text("No threads found",Modifier.padding(16.dp))}
+                if (rows.isEmpty()) item {Text(tr("No threads found"),Modifier.padding(16.dp))}
                 items(rows,key={it.id}) { row ->
                     Row(Modifier.fillMaxWidth().clip(form.panel)
                         .background(if (row.id==active.id) colors.secondaryContainer else Color.Transparent)

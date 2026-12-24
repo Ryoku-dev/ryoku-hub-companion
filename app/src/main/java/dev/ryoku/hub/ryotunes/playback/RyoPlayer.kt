@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryotunes.playback
 
+import dev.ryoku.hub.tr
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -32,7 +33,7 @@ internal class RyoPlayer(
         if (bound) return
         val intent = Intent(app, RyoPlaybackService::class.java).setAction(RyoPlaybackService.LOCAL)
         bound = runCatching { app.bindService(intent, this, Context.BIND_AUTO_CREATE) }.getOrDefault(false)
-        if (!bound) snapshot.update { it.copy(error = "Couldn’t open the music player.") }
+        if (!bound) snapshot.update { it.copy(error = tr("Couldn’t open the music player.")) }
     }
 
     override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -46,7 +47,7 @@ internal class RyoPlayer(
     override fun onServiceDisconnected(name: ComponentName) {
         observing?.cancel()
         service.value = null
-        snapshot.update { it.copy(playing = false, loading = false, error = "Music playback stopped unexpectedly.") }
+        snapshot.update { it.copy(playing = false, loading = false, error = tr("Music playback stopped unexpectedly.")) }
     }
 
     fun release() {
@@ -66,7 +67,7 @@ internal class RyoPlayer(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: RuntimeException) {
-                player.state.update { it.copy(error = "Couldn’t start playback. Try another song.") }
+                player.state.update { it.copy(error = tr("Couldn’t start playback. Try another song.")) }
             }
         }
     }
@@ -74,7 +75,7 @@ internal class RyoPlayer(
     suspend fun acceptDesktop(track: RyoTrack, position: Long, pauseDesktop: suspend () -> Long) {
         connect()
         val player = withTimeoutOrNull(5000) { service.filterNotNull().first() }
-            ?: throw dev.ryoku.hub.link.LinkException("Open RyoTunes on your phone and retry.")
+            ?: throw dev.ryoku.hub.link.LinkException(tr("Open RyoTunes on your phone and retry."))
         player.restored.join()
         player.acceptDesktop(track,position,pauseDesktop)
     }

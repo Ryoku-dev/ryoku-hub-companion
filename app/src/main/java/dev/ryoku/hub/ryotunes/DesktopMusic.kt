@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryotunes
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.runtime.*
 import androidx.lifecycle.viewModelScope
 import dev.ryoku.hub.HubModel
@@ -47,19 +49,19 @@ internal class DesktopMusic(
     private var handingOff = false
     override val computer get() = hub.state.selected
     override val unavailable get() = when {
-        hub.state.desktop == null -> "Connect to your desktop to see its downloads."
+        hub.state.desktop == null -> tr("Connect to your desktop to see its downloads.")
         hub.state.desktop?.music != true || hub.state.desktop?.files != true ->
-            "Enable Music and Files in Super + K → Phone."
+            tr("Enable Music and Files in Super + K → Phone.")
         else -> null
     }
 
     override suspend fun page(computer: Computer, offset: Int): DownloadPage {
-        val peer = hub.peer?.takeIf { it.id == computer.id } ?: throw LinkException("Reconnect to this desktop.")
+        val peer = hub.peer?.takeIf { it.id == computer.id } ?: throw LinkException(tr("Reconnect to this desktop."))
         return hub.client.onDesktop(peer) { json("music/downloads?offset=$offset").desktopPage(offset) }
     }
 
     override suspend fun shelf(computer: Computer, kind: Shelf, playlist: String?, offset: Int): DesktopShelf {
-        val peer = hub.peer?.takeIf { it.id == computer.id } ?: throw LinkException("Reconnect to this desktop.")
+        val peer = hub.peer?.takeIf { it.id == computer.id } ?: throw LinkException(tr("Reconnect to this desktop."))
         return hub.client.onDesktop(peer) { json(musicPath(kind,playlist,offset)).syncedShelf(offset) }
     }
 
@@ -68,7 +70,7 @@ internal class DesktopMusic(
         scope.launch {
             try {
                 hub.client.onDesktop(peer) { playback(MusicEvent.Choose(entry)) }
-                sheets.message = "Playing on ${peer.name}"
+                sheets.message = trf("Playing on %s",peer.name)
             } catch (e: LinkException) { sheets.message = e.message }
         }
     }
@@ -89,7 +91,7 @@ internal class DesktopMusic(
                     }
                 }
                 app.collection.refresh()
-                sheets.message = "Saved ${item.track.title} on this phone"
+                sheets.message = trf("Saved %s on this phone",item.track.title)
             } catch (e: LinkException) {
                 sheets.message = e.message
             } finally { progress.remove(id) }
@@ -99,9 +101,9 @@ internal class DesktopMusic(
     fun resume(track: RyoTrack) {
         val peer = hub.peer ?: run { connect(); return }
         val desktop = hub.state.desktop ?: run { connect(); return }
-        if (desktop.locked) { sheets.message = "Unlock the computer for handoff."; return }
+        if (desktop.locked) { sheets.message = tr("Unlock the computer for handoff."); return }
         if (!desktop.music || !desktop.controls) {
-            sheets.message = "Enable Music and Controls in Super + K → Phone."
+            sheets.message = tr("Enable Music and Controls in Super + K → Phone.")
             return
         }
         if (handingOff) return
@@ -110,11 +112,11 @@ internal class DesktopMusic(
             try {
                 val current = app.player.state.value.takeIf { it.current?.id == track.id }
                 val body = track.handoffBody(current?.positionMs ?: 0)
-                sheets.message = "Opening on ${peer.name}…"
+                sheets.message = trf("Opening on %s…",peer.name)
                 hub.client.onDesktop(peer) { json("music/continue",body) }
                 val now = app.player.state.value
                 if (current?.playing == true && now.playing && now.current?.id == track.id) app.player.toggle()
-                sheets.message = "Playing on ${peer.name}"
+                sheets.message = trf("Playing on %s",peer.name)
             } catch (e: LinkException) {
                 sheets.message = e.message
             } finally { handingOff = false }

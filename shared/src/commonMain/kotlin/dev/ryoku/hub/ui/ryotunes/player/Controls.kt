@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -33,7 +35,7 @@ internal fun PlayerTitle(track: RyoTrack, liked: Boolean, actions: RyoActions, c
         Column(Modifier.weight(1f)) {
             val link = track.youtubeUrl
             val related = if (link != null && actions is RyoSession) Modifier
-                .clickable(onClickLabel = "Show related songs") {
+                .clickable(onClickLabel = tr("Show related songs")) {
                     actions.sheets.sharedLink = link
                     actions.closePlayer()
                 } else Modifier
@@ -42,12 +44,12 @@ internal fun PlayerTitle(track: RyoTrack, liked: Boolean, actions: RyoActions, c
             if (actions is RyoSession && !track.radio && (track.artist.isNotBlank() || track.album.isNotBlank())) {
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically) {
                     if (track.artist.isNotBlank()) Text(track.artist,Modifier.clip(form.action)
-                        .clickable(onClickLabel = "View artist") { actions.browseArtist(track) }
+                        .clickable(onClickLabel = tr("View artist")) { actions.browseArtist(track) }
                         .padding(vertical = 8.dp),color = colors.primary, style = type.bodyLarge)
                     if (track.album.isNotBlank()) {
                         if (track.artist.isNotBlank()) Text("  ·  ",color = colors.onSurfaceVariant)
                         Text(track.album,Modifier.clip(form.action)
-                            .clickable(onClickLabel = "View album") { actions.browseAlbum(track) }
+                            .clickable(onClickLabel = tr("View album")) { actions.browseAlbum(track) }
                             .padding(vertical = 8.dp), color = colors.onSurfaceVariant,style = type.bodyLarge)
                     }
                 }
@@ -60,7 +62,7 @@ internal fun PlayerTitle(track: RyoTrack, liked: Boolean, actions: RyoActions, c
                 (rise + fadeIn(tween(120))) togetherWith fadeOut(tween(80))
             }) {
                 Icon(if (it) Icons.Filled.Favorite else icons.FavoriteBorder,
-                    if (it) "Remove from liked" else "Like", Modifier.size(28.dp))
+                    if (it) tr("Remove from liked") else tr("Like"), Modifier.size(28.dp))
             }
         }
     }
@@ -79,8 +81,8 @@ internal fun RyoTimeline(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LiveBars(levels, playing, accent, Modifier.weight(1f))
                 Text(when {
-                    player.loading -> "Buffering…"
-                    track.radio -> "Live"
+                    player.loading -> tr("Buffering…")
+                    track.radio -> tr("Live")
                     else -> ryoTime(player.positionMs)
                 }, style = type.labelMedium, color = colors.onSurfaceVariant)
             }
@@ -91,8 +93,8 @@ internal fun RyoTimeline(
             val elapsed = ryoTime(scrub?.let { (duration * it).toLong() } ?: player.positionMs)
             val total = ryoTime(duration)
             Slider(value, { scrub = it }, Modifier.fillMaxWidth().semantics {
-                contentDescription = "Seek"
-                stateDescription = "$elapsed of $total"
+                contentDescription = tr("Seek")
+                stateDescription = trf("%s of %s",elapsed,total)
             }, onValueChangeFinished = {
                 scrub?.let { actions.seek((duration * it).toLong()) }
                 scrub = null
@@ -103,7 +105,7 @@ internal fun RyoTimeline(
             })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(elapsed, style = type.labelMedium, color = if (scrub == null) colors.onSurfaceVariant else accent)
-                if (player.loading) Text("Buffering…", style = type.labelMedium, color = colors.onSurfaceVariant)
+                if (player.loading) Text(tr("Buffering…"), style = type.labelMedium, color = colors.onSurfaceVariant)
                 Text(total, style = type.labelMedium, color = colors.onSurfaceVariant)
             }
         }
@@ -159,9 +161,9 @@ internal fun RyoTransport(player: RyoPlayback, actions: RyoActions, accent: Colo
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         IconToggleButton(player.shuffle, { actions.shuffle() }) {
-            Icon(icons.Shuffle, "Shuffle", tint = if (player.shuffle) accent else colors.onSurfaceVariant)
+            Icon(icons.Shuffle, tr("Shuffle"), tint = if (player.shuffle) accent else colors.onSurfaceVariant)
         }
-        IconButton(actions::previous) { Icon(icons.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
+        IconButton(actions::previous) { Icon(icons.SkipPrevious, tr("Previous track"), Modifier.size(34.dp)) }
         val source = remember { MutableInteractionSource() }
         val down by source.collectIsPressedAsState()
         val material = form.style == Design.Material
@@ -179,19 +181,19 @@ internal fun RyoTransport(player: RyoPlayback, actions: RyoActions, accent: Colo
             .clip(shape).background(accent).clickable(source, LocalIndication.current,
                 role = Role.Button, onClick = actions::toggle), contentAlignment = Alignment.Center) {
             Crossfade(pause, Modifier.offset(y = sink), animationSpec = tween(form.press)) {
-                Icon(if (it) icons.Pause else icons.PlayArrow, if (it) "Pause" else "Play",
+                Icon(if (it) icons.Pause else icons.PlayArrow, if (it) tr("Pause") else tr("Play"),
                     Modifier.size(if (compact) 34.dp else 40.dp), tint = ink)
             }
         }
-        IconButton(actions::next, enabled = player.canSkip) { Icon(icons.SkipNext, "Next track", Modifier.size(34.dp)) }
+        IconButton(actions::next, enabled = player.canSkip) { Icon(icons.SkipNext, tr("Next track"), Modifier.size(34.dp)) }
         IconButton(actions::repeat, Modifier.semantics {
             stateDescription = when (repeat) {
-                RyoRepeat.Off -> "Off"
-                RyoRepeat.All -> "All tracks"
-                RyoRepeat.One -> "One track"
+                RyoRepeat.Off -> tr("Off")
+                RyoRepeat.All -> tr("All tracks")
+                RyoRepeat.One -> tr("One track")
             }
         }) {
-            Icon(if (repeat == RyoRepeat.One) icons.RepeatOne else icons.Repeat, "Repeat",
+            Icon(if (repeat == RyoRepeat.One) icons.RepeatOne else icons.Repeat, tr("Repeat"),
                 tint = if (repeat == RyoRepeat.Off) colors.onSurfaceVariant else accent)
         }
     }
@@ -202,22 +204,24 @@ internal fun RyoTools(player: RyoPlayback, actions: RyoActions, panel: RyoPanel,
     val radio = player.current?.radio == true
     val timer = player.sleepMinutes
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val labels = maxWidth >= 248.dp + 120.dp * LocalDensity.current.fontScale
+        // 11 letters is "Lyrics" plus "Queue": longer translations need that much more room
+        val room = ((tr("Lyrics").length + tr("Queue").length) / 11f).coerceAtLeast(1f)
+        val labels = maxWidth >= 248.dp + 120.dp * LocalDensity.current.fontScale * room
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             if (!radio) {
-                PlayerTab(icons.Lyrics, "Lyrics", panel == RyoPanel.Lyrics, labels) { select(RyoPanel.Lyrics) }
+                PlayerTab(icons.Lyrics, tr("Lyrics"), panel == RyoPanel.Lyrics, labels) { select(RyoPanel.Lyrics) }
                 var speedMenu by remember { mutableStateOf(false) }
                 Box {
                     TextButton({ speedMenu = true }, shape = form.action, modifier = Modifier.semantics {
-                        contentDescription = "Playback speed"
+                        contentDescription = tr("Playback speed")
                         stateDescription = speedLabel(player.speed)
                     }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                         Text(speedLabel(player.speed), color = colors.onSurface, style = type.labelLarge)
                     }
                     DropdownMenu(speedMenu, { speedMenu = false }, shape = form.panel) {
                         for (speed in listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)) {
-                            DropdownMenuItem({ Text(if (speed == 1f) "Normal" else speedLabel(speed)) }, {
+                            DropdownMenuItem({ Text(if (speed == 1f) tr("Normal") else speedLabel(speed)) }, {
                                 speedMenu = false
                                 actions.speed(speed)
                             }, trailingIcon = { if (player.speed == speed) Icon(icons.Check, null) })
@@ -225,14 +229,14 @@ internal fun RyoTools(player: RyoPlayback, actions: RyoActions, panel: RyoPanel,
                     }
                 }
             }
-            IconButton(actions::connectDevices) { Icon(icons.SpeakerGroup,"Connect devices") }
+            IconButton(actions::connectDevices) { Icon(icons.SpeakerGroup,tr("Connect devices")) }
             Box {
                 var sleepMenu by remember { mutableStateOf(false) }
                 IconButton({ sleepMenu = true }, Modifier.semantics {
-                    contentDescription = "Sleep timer"
+                    contentDescription = tr("Sleep timer")
                     stateDescription = sleepLabel(timer)
                 }) {
-                    if (timer > 0) Text("${timer}m", style = type.labelMedium, color = colors.primary)
+                    if (timer > 0) Text(trf("%dm",timer), style = type.labelMedium, color = colors.primary)
                     else Icon(icons.Bedtime, null, tint = if (timer == 0) colors.onSurface else colors.primary)
                 }
                 DropdownMenu(sleepMenu, { sleepMenu = false }, shape = form.panel) {
@@ -245,7 +249,7 @@ internal fun RyoTools(player: RyoPlayback, actions: RyoActions, panel: RyoPanel,
                     }
                 }
             }
-            PlayerTab(Icons.AutoMirrored.Outlined.QueueMusic, "Queue", panel == RyoPanel.Queue, labels) {
+            PlayerTab(Icons.AutoMirrored.Outlined.QueueMusic, tr("Queue"), panel == RyoPanel.Queue, labels) {
                 select(RyoPanel.Queue)
             }
         }
@@ -267,8 +271,8 @@ private fun PlayerTab(icon: ImageVector, title: String, active: Boolean, labels:
 
 private fun speedLabel(speed: Float) = speed.toString().removeSuffix(".0") + "×"
 private fun sleepLabel(minutes: Int) = when (minutes) {
-    0 -> "Off"
-    -1 -> "End of track"
-    1 -> "1 minute"
-    else -> "$minutes minutes"
+    0 -> tr("Off")
+    -1 -> tr("End of track")
+    1 -> tr("1 minute")
+    else -> trf("%d minutes",minutes)
 }

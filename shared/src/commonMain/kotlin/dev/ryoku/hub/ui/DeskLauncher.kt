@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -35,7 +37,16 @@ internal fun Desk(s: HubState, a: Actions) {
     }
 }
 
-private enum class DeskShelf(val label: String) { Pins("Pinned"), Desktop("PC"), Phone("Phone"), Tools("Tools"), Packs("Packs") }
+private enum class DeskShelf {
+    Pins, Desktop, Phone, Tools, Packs;
+    val label get() = when (this) {
+        Pins -> tr("Pinned")
+        Desktop -> tr("PC")
+        Phone -> tr("Phone")
+        Tools -> tr("Tools")
+        Packs -> tr("Packs")
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,7 +74,7 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
             feedback = null
             try { block() }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { feedback = e.message?.take(160) ?: "Couldn’t open this shortcut." }
+            catch (e: Exception) { feedback = e.message?.take(160) ?: tr("Couldn’t open this shortcut.") }
         }
     }
     LaunchedEffect(controls, refresh) {
@@ -72,19 +83,19 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
         loading = true
         try { apps = desk.apps(pc) }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) { failure = e.message ?: "Couldn’t load desktop apps." }
+        catch (e: Exception) { failure = e.message ?: tr("Couldn’t load desktop apps.") }
         finally { loading = false }
     }
     LaunchedEffect(refresh) {
         try { local = desk.phone() }
-        catch (e: Exception) { if (e is CancellationException) throw e else feedback = "Couldn’t load phone apps." }
+        catch (e: Exception) { if (e is CancellationException) throw e else feedback = tr("Couldn’t load phone apps.") }
     }
     LaunchedEffect(feedback) { delay(4100); feedback = null }
 
     fun pin(key: String) {
         when {
             key in pack.pins -> save(pack.copy(pins = pack.pins - key))
-            pack.pins.size >= 32 -> feedback = "Unpin a shortcut first. Desk holds 32."
+            pack.pins.size >= 32 -> feedback = tr("Unpin a shortcut first. Desk holds 32.")
             else -> save(pack.copy(pins = pack.pins + key))
         }
     }
@@ -95,7 +106,7 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
                 active = entry.key
                 try {
                     desk.launch(pc, entry)
-                    if (entry.kind != "phone") feedback = "Started " + entry.name
+                    if (entry.kind != "phone") feedback = trf("Started %s",entry.name)
                 } finally { active = null }
             }
         }
@@ -109,9 +120,9 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
         var search by remember(page) { mutableStateOf("") }
         Column(Modifier.fillMaxWidth().fillMaxHeight(.86f).imePadding().padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Desk shortcuts",Modifier.weight(1f),style = type.headlineSmall)
-                if (page == DeskShelf.Desktop || page == DeskShelf.Phone) Glyph(icons.Refresh,"Refresh apps") { refresh++ }
-                Glyph(icons.Done,"Done") { shelf = null }
+                Text(tr("Desk shortcuts"),Modifier.weight(1f),style = type.headlineSmall)
+                if (page == DeskShelf.Desktop || page == DeskShelf.Phone) Glyph(icons.Refresh,tr("Refresh apps")) { refresh++ }
+                Glyph(icons.Done,tr("Done")) { shelf = null }
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(DeskShelf.entries.toList()) { p -> FilterChip(page == p, { shelf = p }, { Text(p.label) }) }
@@ -119,25 +130,25 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
             feedback?.let { Text(it, color = colors.primary, style = type.bodyMedium) }
             if (page == DeskShelf.Packs) {
                 Packs(pack,s,{ save(it) },{ run { preview = desk.importPack() } },
-                    { run { if (desk.exportPack(it)) feedback = "Desk pack exported" } },{ run { desk.submit() } })
+                    { run { if (desk.exportPack(it)) feedback = tr("Desk pack exported") } },{ run { desk.submit() } })
             } else {
                 if (page == DeskShelf.Desktop || page == DeskShelf.Phone) {
                     OutlinedTextField(search,{ search = it },Modifier.fillMaxWidth(),singleLine = true,
-                        leadingIcon = { Icon(icons.Search,null) },placeholder = { Text("Find an app") },shape = form.panel)
+                        leadingIcon = { Icon(icons.Search,null) },placeholder = { Text(tr("Find an app")) },shape = form.panel)
                 }
                 if (page == DeskShelf.Desktop) {
                     if (controls) {
                         TextButton({ compose = true }, enabled = !waiting && pack.pins.size < 32) {
                             Icon(icons.Add,null)
-                            Text(" New command")
+                            Text(tr(" New command"))
                         }
                         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                         failure?.let { Text(it, color = colors.error) }
-                    } else Text("Enable Controls in Super + K → Phone to open PC apps.")
+                    } else Text(tr("Enable Controls in Super + K → Phone to open PC apps."))
                 }
                 val entries = remember(page,search,index,pack) {
                     when (page) {
-                        DeskShelf.Pins -> pack.pins.map { index[it] ?: DeskItem(it,"Unavailable · " + it.substringBefore(':')) }
+                        DeskShelf.Pins -> pack.pins.map { index[it] ?: DeskItem(it,trf("Unavailable · %s",it.substringBefore(':'))) }
                         DeskShelf.Tools -> deskTools
                         else -> (if (page == DeskShelf.Phone) local else apps)
                             .filter { it.name.contains(search,true) }.sortedBy { it.name.lowercase() }
@@ -145,7 +156,7 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
                 }
                 LazyColumn(Modifier.weight(1f)) {
                     if (entries.isEmpty() && !loading) item {
-                        Text(if (page == DeskShelf.Pins) "Pin an app or tool to add it here." else "No matching apps",
+                        Text(if (page == DeskShelf.Pins) tr("Pin an app or tool to add it here.") else tr("No matching apps"),
                             Modifier.padding(vertical = 16.dp),color = colors.onSurfaceVariant)
                     }
                     items(entries,key = { it.key }) { item ->
@@ -158,10 +169,10 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
                                 Text(item.origin, style = type.labelMedium,color = colors.onSurfaceVariant)
                             }
                             if (page == DeskShelf.Pins && pack.pins.firstOrNull() != item.key)
-                                Glyph(icons.VerticalAlignTop,"Move to first") { save(pack.copy(pins = listOf(item.key) + (pack.pins - item.key))) }
-                            if (item.kind == "cmd" && page == DeskShelf.Desktop) Glyph(icons.Delete,"Delete command") { remove = item }
+                                Glyph(icons.VerticalAlignTop,tr("Move to first")) { save(pack.copy(pins = listOf(item.key) + (pack.pins - item.key))) }
+                            if (item.kind == "cmd" && page == DeskShelf.Desktop) Glyph(icons.Delete,tr("Delete command")) { remove = item }
                             IconToggleButton(isPinned,{ pin(item.key) }) {
-                                Icon(if (isPinned) icons.CheckCircle else icons.AddCircleOutline,if (isPinned) "Unpin" else "Pin")
+                                Icon(if (isPinned) icons.CheckCircle else icons.AddCircleOutline,if (isPinned) tr("Unpin") else tr("Pin"))
                             }
                         }
                     }
@@ -182,33 +193,33 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
         }
     }
     remove?.let { item ->
-        AlertDialog({ remove = null },title = { Text("Delete " + item.name + "?") },
-            text = { Text("This removes this phone’s saved command from the PC.") },
+        AlertDialog({ remove = null },title = { Text(trf("Delete %s?",item.name)) },
+            text = { Text(tr("This removes this phone’s saved command from the PC.")) },
             confirmButton = { TextButton({ remove = null; run {
                 desk.remove(pc,item)
                 apps = apps - item
                 save(pack.copy(pins = pack.pins - item.key))
-            } }) { Text("Delete") } },dismissButton = { TextButton({ remove = null }) { Text("Cancel") } })
+            } }) { Text(tr("Delete")) } },dismissButton = { TextButton({ remove = null }) { Text(tr("Cancel")) } })
     }
     preview?.let { next ->
         val available = next.pins.mapNotNull { index[it] }
         AlertDialog({ preview = null },title = { Text(next.name) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Replace your current layout? No app will open.")
-                Text(listOfNotNull(next.style?.name,next.accent,next.dark?.let { if (it) "Dark" else "Light" }).joinToString(" · "),
+                Text(tr("Replace your current layout? No app will open."))
+                Text(listOfNotNull(next.style?.name,next.accent,next.dark?.let { if (it) tr("Dark") else tr("Light") }).joinToString(" · "),
                     color = colors.primary, modifier = Modifier.padding(vertical = 10.dp))
                 available.forEach { Text(it.name) }
-                if (next.pins.size != available.size) Text("Unavailable apps stay hidden until installed.")
-            } },confirmButton = { TextButton({ save(next); preview = null; shelf = null }) { Text("Apply pack") } },
-            dismissButton = { TextButton({ preview = null }) { Text("Cancel") } })
+                if (next.pins.size != available.size) Text(tr("Unavailable apps stay hidden until installed."))
+            } },confirmButton = { TextButton({ save(next); preview = null; shelf = null }) { Text(tr("Apply pack")) } },
+            dismissButton = { TextButton({ preview = null }) { Text(tr("Cancel")) } })
     }
 }
 
 private val DeskItem.origin get() = when (kind) {
-    "cmd" -> "PC command"
-    "phone" -> "On phone"
+    "cmd" -> tr("PC command")
+    "phone" -> tr("On phone")
     "tool" -> "Hub"
-    else -> "On PC"
+    else -> tr("On PC")
 }
 
 @Composable
@@ -247,13 +258,13 @@ private fun Dock(desk: DeskActions, entries: List<DeskItem>, active: String?, ad
                         Surface(color = colors.surface.copy(.94f),shape = form.shape(if (form.style == Design.Material) 19 else form.tile)) {
                             Box(Modifier.size(51.dp),contentAlignment = Alignment.Center) {
                                 when {
-                                    item == null -> Icon(icons.Add,"Edit shortcuts", tint = colors.primary)
+                                    item == null -> Icon(icons.Add,tr("Edit shortcuts"), tint = colors.primary)
                                     active == item.key -> CircularProgressIndicator(Modifier.size(22.dp),strokeWidth = 2.dp)
                                     else -> DeskIcon(desk,item,28)
                                 }
                             }
                         }
-                        Text(item?.name ?: "Add",color = Ivory, style = type.labelMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
+                        Text(item?.name ?: tr("Add"),color = Ivory, style = type.labelMedium,maxLines = 1,overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -269,42 +280,42 @@ private fun Dock(desk: DeskActions, entries: List<DeskItem>, active: String?, ad
 private fun CommandDialog(waiting: Boolean, message: String?, close: () -> Unit, submit: (String,String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var command by remember { mutableStateOf("") }
-    AlertDialog({ if (!waiting) close() },title = { Text("New PC command") },
+    AlertDialog({ if (!waiting) close() },title = { Text(tr("New PC command")) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (waiting) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text("Approve this shortcut on your PC within a minute.")
+                Text(tr("Approve this shortcut on your PC within a minute."))
             } else {
-                Text("Approve once on your PC. Tapping the shortcut runs it while the PC is unlocked.")
-                OutlinedTextField(name,{ if (it.encodeToByteArray().size <= 96) name = it },singleLine = true,label = { Text("Name") })
-                OutlinedTextField(command,{ if (it.encodeToByteArray().size <= 512) command = it },label = { Text("Shell command") },
+                Text(tr("Approve once on your PC. Tapping the shortcut runs it while the PC is unlocked."))
+                OutlinedTextField(name,{ if (it.encodeToByteArray().size <= 96) name = it },singleLine = true,label = { Text(tr("Name")) })
+                OutlinedTextField(command,{ if (it.encodeToByteArray().size <= 512) command = it },label = { Text(tr("Shell command")) },
                     minLines = 2,textStyle = type.bodyMedium.copy(fontFamily = FontFamily.Monospace))
                 message?.let { Text(it,color = colors.error) }
             }
         } },
         confirmButton = { TextButton({ submit(name.trim(),command.trim()) },
-            enabled = !waiting && name.isNotBlank() && command.isNotBlank() && command.none { it.isISOControl() }) { Text("Request approval") } },
-        dismissButton = { if (!waiting) TextButton(close) { Text("Cancel") } })
+            enabled = !waiting && name.isNotBlank() && command.isNotBlank() && command.none { it.isISOControl() }) { Text(tr("Request approval")) } },
+        dismissButton = { if (!waiting) TextButton(close) { Text(tr("Cancel")) } })
 }
 
 @Composable
 private fun Packs(pack: DeskPack, state: HubState, save: (DeskPack) -> Unit, load: () -> Unit,
                   export: (DeskPack) -> Unit, submit: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        Text("Desk appearance",style = type.titleMedium,modifier = Modifier.padding(top = 14.dp))
+        Text(tr("Desk appearance"),style = type.titleMedium,modifier = Modifier.padding(top = 14.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(Design.entries.toList()) { style ->
                 FilterChip(pack.style == style,{ save(pack.copy(style = style)) },{ Text(style.name) })
             }
         }
-        Toggle(icons.DarkMode,"Dark theme","Desk only",pack.dark ?: state.night) { save(pack.copy(dark = it)) }
-        TextButton({ save(pack.copy(style = null,accent = null,dark = null)) }) { Text("Use Hub appearance") }
+        Toggle(icons.DarkMode,tr("Dark theme"),tr("Desk only"),pack.dark ?: state.night) { save(pack.copy(dark = it)) }
+        TextButton({ save(pack.copy(style = null,accent = null,dark = null)) }) { Text(tr("Use Hub appearance")) }
         HorizontalDivider()
-        Item(icons.FileOpen,"Import pack","Preview a theme and its shortcuts",load)
-        Item(icons.IosShare,"Export pack","Excludes commands and phone apps",{
+        Item(icons.FileOpen,tr("Import pack"),tr("Preview a theme and its shortcuts"),load)
+        Item(icons.IosShare,tr("Export pack"),tr("Excludes commands and phone apps"),{
             export(pack.copy(style = pack.style ?: state.look, dark = pack.dark ?: state.night,
                 accent = pack.accent ?: state.synced?.accent?.takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }))
         })
-        Item(icons.Extension,"Submit a pack","Share your layout on GitHub",submit)
+        Item(icons.Extension,tr("Submit a pack"),tr("Share your layout on GitHub"),submit)
     }
 }

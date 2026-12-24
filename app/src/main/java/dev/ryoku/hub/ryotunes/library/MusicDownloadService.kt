@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryotunes.library
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,9 +28,9 @@ internal class MusicDownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        notices.createNotificationChannel(NotificationChannel("ryotunes.downloads","Music downloads",
+        notices.createNotificationChannel(NotificationChannel("ryotunes.downloads",tr("Music downloads"),
             NotificationManager.IMPORTANCE_LOW))
-        startForeground(6140,notice.setContentText("Preparing downloads…").build())
+        startForeground(6140,notice.setContentText(tr("Preparing downloads…")).build())
     }
 
     override fun onBind(intent: Intent?) = null
@@ -38,7 +40,7 @@ internal class MusicDownloadService : Service() {
             try {
                 serial.withLock {
                     (application as HubApp).collection.processDownloads { title, left ->
-                        notices.notify(6140,notice.setContentText("Saving $title").setNumber(left).build())
+                        notices.notify(6140,notice.setContentText(trf("Saving %s",title)).setNumber(left).build())
                     }
                 }
             } finally { stopSelfResult(startId) }

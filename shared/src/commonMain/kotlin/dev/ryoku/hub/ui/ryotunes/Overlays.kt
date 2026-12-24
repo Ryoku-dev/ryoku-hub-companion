@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -69,7 +71,7 @@ internal fun RyoOverlays(state: HubState, hub: Actions) {
         fun dismiss() { if (data.error != null) a.dismissError() else ui.message = null }
         LaunchedEffect(message) { delay(3500); dismiss() }
         Snackbar(Modifier.statusBarsPadding().padding(16.dp).widthIn(max = 540.dp),shape = form.panel,
-            dismissAction = { IconButton(::dismiss) { Icon(icons.Close,"Dismiss") } }) { Text(message) }
+            dismissAction = { IconButton(::dismiss) { Icon(icons.Close,tr("Dismiss")) } }) { Text(message) }
     }
 }
 
@@ -93,13 +95,13 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
     var removing by remember(saved?.uri) { mutableStateOf(false) }
     if (removing && saved != null) {
         AlertDialog(onDismissRequest = { removing = false },shape = form.shape(form.dialog),
-            title = { Text("Remove download?") },
-            text = { Text("Delete “${saved.title}” from Music/RyoTunes on this phone?") },
-            dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
+            title = { Text(tr("Remove download?")) },
+            text = { Text(trf("Delete “%s” from Music/RyoTunes on this phone?",saved.title)) },
+            dismissButton = { TextButton({ removing = false }) { Text(tr("Cancel")) } },
             confirmButton = { TextButton({
                 ui.menu = null
                 a.removeDownload(saved)
-            }) { Text("Remove",color = colors.error) } })
+            }) { Text(tr("Remove"),color = colors.error) } })
         return
     }
     MusicSheet({ ui.menu = null }) {
@@ -111,80 +113,80 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
             }
             IconButton({ a.like(track) }) {
                 Icon(if (liked) androidx.compose.material.icons.Icons.Filled.Favorite else icons.FavoriteBorder,
-                    if (liked) "Unlike" else "Like",tint = if (liked) colors.primary else colors.onSurface)
+                    if (liked) tr("Unlike") else tr("Like"),tint = if (liked) colors.primary else colors.onSurface)
             }
         }
         HorizontalDivider(color = colors.outlineVariant)
         val progress = data.downloading[track.id]
         when {
-            progress != null || data.pending.any { it.id == track.id } -> Item(icons.Close,"Cancel download",
-                if (progress == null || progress < 0) "Waiting to download" else "$progress% downloaded",{
+            progress != null || data.pending.any { it.id == track.id } -> Item(icons.Close,tr("Cancel download"),
+                if (progress == null || progress < 0) tr("Waiting to download") else trf("%d%% downloaded",progress),{
                     a.cancelDownload(track)
                     ui.menu = null
                 }) {}
-            saved != null -> Item(icons.DeleteOutline,"Remove download","Music/RyoTunes",{ removing = true }) {}
-            track.canDownload() -> Item(icons.Download,"Download song",action = {
+            saved != null -> Item(icons.DeleteOutline,tr("Remove download"),"Music/RyoTunes",{ removing = true }) {}
+            track.canDownload() -> Item(icons.Download,tr("Download song"),action = {
                 ui.menu = null
                 ui.downloads = DownloadRequest(listOf(track))
             }) {}
         }
         track.youtubeId?.let { id ->
-            Item(icons.Radio,if (makingRadio) "Starting radio…" else "Start song radio",action = {
+            Item(icons.Radio,if (makingRadio) tr("Starting radio…") else tr("Start song radio"),action = {
                 if (!makingRadio) scope.launch {
                     makingRadio = true
                     try {
                         val mix = a.youtube(YouTubeSection.Radio,id).songs
-                        if (mix.size > 1) a.listen(mix) else ui.message = "No mix available for this song."
+                        if (mix.size > 1) a.listen(mix) else ui.message = tr("No mix available for this song.")
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { ui.message = "Couldn’t load song radio." }
+                    catch (_: Exception) { ui.message = tr("Couldn’t load song radio.") }
                     finally { makingRadio = false }
                     ui.menu = null
                 }
             }) {}
         }
         if (!ui.currentMenu) {
-            Item(icons.QueuePlayNext,"Play next",action = {
+            Item(icons.QueuePlayNext,tr("Play next"),action = {
                 a.enqueue(listOf(track),true)
-                ui.message = "Playing next"
+                ui.message = tr("Playing next")
                 ui.menu = null
             }) {}
-            Item(Icons.AutoMirrored.Outlined.QueueMusic,"Add to queue",action = {
+            Item(Icons.AutoMirrored.Outlined.QueueMusic,tr("Add to queue"),action = {
                 a.enqueue(listOf(track))
-                ui.message = "Added to queue"
+                ui.message = tr("Added to queue")
                 ui.menu = null
             }) {}
         }
-        Item(icons.LibraryAdd,"Add to playlist",action = { ui.menu = null; ui.adding = listOf(track) }) {}
-        if (!track.isDesktopPreview) Item(icons.Share,if (track.online) "Share song" else "Share audio file",action = {
+        Item(icons.LibraryAdd,tr("Add to playlist"),action = { ui.menu = null; ui.adding = listOf(track) }) {}
+        if (!track.isDesktopPreview) Item(icons.Share,if (track.online) tr("Share song") else tr("Share audio file"),action = {
             ui.menu = null
             a.share(track)
         }) {}
         if (track.canContinue || !track.online) {
             val action = when {
-                !track.canContinue -> "Send file to computer"
-                a.playback.value.current?.id == track.id -> "Continue on desktop"
-                else -> "Open in RyoTunes on desktop"
+                !track.canContinue -> tr("Send file to computer")
+                a.playback.value.current?.id == track.id -> tr("Continue on desktop")
+                else -> tr("Open in RyoTunes on desktop")
             }
-            Item(icons.Computer,action,peer?.name ?: "Pair a Ryoku desktop", { a.sendToDesktop(track) })
+            Item(icons.Computer,action,peer?.name ?: tr("Pair a Ryoku desktop"), { a.sendToDesktop(track) })
         }
         ui.playlist?.let { list ->
-            Item(icons.RemoveCircleOutline,"Remove from ${list.name}",action = {
+            Item(icons.RemoveCircleOutline,trf("Remove from %s",list.name),action = {
                 a.remove(list.id,track.id)
                 ui.menu = null
             }) {}
         }
-        if (track.youtubeId != null) Item(Icons.AutoMirrored.Outlined.OpenInNew,"Open in YouTube Music",action = {
+        if (track.youtubeId != null) Item(Icons.AutoMirrored.Outlined.OpenInNew,tr("Open in YouTube Music"),action = {
             ui.menu = null
             a.openYouTube(track)
         }) {}
-        Item(icons.Info,"Track details",action = { info = !info }) {
+        Item(icons.Info,tr("Track details"),action = { info = !info }) {
             Icon(if (info) icons.ExpandLess else icons.ExpandMore,null)
         }
         AnimatedVisibility(info) {
-            val source = when { track.radio -> "Radio Browser"; track.youtubeId != null -> "YouTube Music"; track.online -> "Audius"; else -> "This phone" }
+            val source = when { track.radio -> "Radio Browser"; track.youtubeId != null -> "YouTube Music"; track.online -> "Audius"; else -> tr("This phone") }
             Text(listOf(source,track.album,track.genre,track.year.takeIf { it > 0 }?.toString().orEmpty(),
                 if (track.durationMs > 0) ryoTime(track.durationMs) else "",track.folder,
-                data.plays[track.id]?.let { "Played $it times" }.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  "),
+                data.plays[track.id]?.let { if (it == 1) tr("Played 1 times") else trf("Played %d times",it) }.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  "),
                 Modifier.padding(horizontal = 24.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
     }
@@ -202,36 +204,36 @@ private fun NameList(a: RyoSession) {
         ui.adding = null
     }
     AlertDialog(onDismissRequest = ::close,shape = form.shape(form.dialog),
-        title = { Text(if (list == null) "New playlist" else "Rename playlist") },
+        title = { Text(if (list == null) tr("New playlist") else tr("Rename playlist")) },
         text = {
             LaunchedEffect(Unit) { focus.requestFocus() }
             val songs = ui.adding ?: ui.index.playlists.find { it.id == list?.id }?.songs.orEmpty()
             Column(horizontalAlignment = Alignment.CenterHorizontally,verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 PlaylistSleeve(name,songs,a,Modifier.width(132.dp),record = true)
                 OutlinedTextField(name,{ name = it.take(90) },Modifier.focusRequester(focus),singleLine = true,
-                    shape = form.panel,label = { Text("Playlist name") })
+                    shape = form.panel,label = { Text(tr("Playlist name")) })
             }
         },
         confirmButton = { Button({
             if (list == null) a.create(name.trim(),ui.adding.orEmpty()) else a.rename(list.id,name.trim())
-            ui.message = if (list == null) "Created ${name.trim()}" else "Playlist renamed"
+            ui.message = if (list == null) trf("Created %s",name.trim()) else tr("Playlist renamed")
             close()
-        },enabled = name.isNotBlank(),shape = form.action) { Text(if (list == null) "Create" else "Save") } },
-        dismissButton = { TextButton(::close) { Text("Cancel") } })
+        },enabled = name.isNotBlank(),shape = form.action) { Text(if (list == null) tr("Create") else tr("Save")) } },
+        dismissButton = { TextButton(::close) { Text(tr("Cancel")) } })
 }
 
 @Composable
 private fun PickList(tracks: List<RyoTrack>, data: RyoLibrary, a: RyoSession) {
     val ui = a.sheets
     MusicSheet({ ui.adding = null }) {
-        Text("Add to playlist",Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
-        Item(icons.Add,"New playlist",action = { ui.naming = true })
+        Text(tr("Add to playlist"),Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
+        Item(icons.Add,tr("New playlist"),action = { ui.naming = true })
         data.playlists.filterNot { it.id.startsWith("m3u:") }.forEach { list ->
             val already = tracks.all { it.id in list.tracks }
-            Item(icons.LibraryMusic,list.name,if (already) "Already added" else songCount(list.tracks.size),
+            Item(icons.LibraryMusic,list.name,if (already) tr("Already added") else songCount(list.tracks.size),
                 if (already) null else ({
                     a.add(list.id,tracks)
-                    ui.message = "Added to ${list.name}"
+                    ui.message = trf("Added to %s",list.name)
                     ui.adding = null
                 }))
         }

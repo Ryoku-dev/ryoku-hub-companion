@@ -1,5 +1,6 @@
 package dev.ryoku.hub.stream
 
+import dev.ryoku.hub.tr
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaCodec
@@ -27,9 +28,9 @@ internal fun ByteArray.annexB(): ByteArray {
         (this[2] == 1.toByte() || (this[2] == 0.toByte() && this[3] == 1.toByte()))) return this
     val data = ByteBuffer.wrap(this)
     while (data.hasRemaining()) {
-        if (data.remaining() < 5) throw LinkException("Invalid phone video frame.")
+        if (data.remaining() < 5) throw LinkException(tr("Invalid phone video frame."))
         val length = data.int
-        if (length !in 1..data.remaining()) throw LinkException("Invalid phone video frame.")
+        if (length !in 1..data.remaining()) throw LinkException(tr("Invalid phone video frame."))
         data.putInt(data.position() - 4,1)
         data.position(data.position() + length)
     }
@@ -79,7 +80,7 @@ internal class CastEncoder(private val projection: MediaProjection, private val 
                     if (display == null) {
                         display = projection.createVirtualDisplay("Ryoku Hub",next.width,next.height,dpi,
                             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,input,null,null)
-                            ?: throw LinkException("Android couldn’t start sharing. Try again.")
+                            ?: throw LinkException(tr("Android couldn’t start sharing. Try again."))
                     } else {
                         display.resize(next.width,next.height,dpi)
                         display.surface = input
@@ -118,7 +119,7 @@ internal class CastEncoder(private val projection: MediaProjection, private val 
                     codec.releaseOutputBuffer(index,false)
                 }
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0)
-                    throw LinkException("Android ended screen sharing.")
+                    throw LinkException(tr("Android ended screen sharing."))
                 if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
                     if (headers.isEmpty()) headers = bytes.annexB()
                 } else if (bytes.isNotEmpty()) {
@@ -130,7 +131,7 @@ internal class CastEncoder(private val projection: MediaProjection, private val 
                 }
             }
             val now = SystemClock.elapsedRealtime()
-            if (!sent && now - started > 8_000) throw LinkException("No picture yet. Try sharing the full display.")
+            if (!sent && now - started > 8_000) throw LinkException(tr("No picture yet. Try sharing the full display."))
             if (now - last >= 1_000) {
                 job.ensureActive()
                 write(byteArrayOf())

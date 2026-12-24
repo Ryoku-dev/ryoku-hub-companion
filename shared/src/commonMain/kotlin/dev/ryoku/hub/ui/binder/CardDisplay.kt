@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -34,11 +35,11 @@ internal fun CardCollection(cards: List<BinderEntry>, preview: suspend (String) 
                     val card = image
                     if (card != null) Image(card,null,Modifier.fillMaxSize())
                     else if (!done) CircularProgressIndicator(Modifier.size(24.dp),strokeWidth = 2.dp)
-                    else Icon(icons.BrokenImage,"Tap to retry")
+                    else Icon(icons.BrokenImage,tr("Tap to retry"))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(entry.name,Modifier.weight(1f,fill = false),style = type.titleSmall,maxLines = 1,overflow = TextOverflow.Ellipsis)
-                    if (entry.verified) Icon(icons.Verified,"Verified",tint = colors.primary,modifier = Modifier.size(18.dp))
+                    if (entry.verified) Icon(icons.Verified,tr("Verified"),tint = colors.primary,modifier = Modifier.size(18.dp))
                 }
                 Text(entry.added,style = type.labelMedium,color = colors.onSurfaceVariant)
             }
@@ -69,7 +70,7 @@ internal fun BinderFace(image: ImageBitmap, name: String, moving: Boolean, anima
             rotationY = angle.x * 7f + (1f-progress)*15f
             rotationX = -angle.y * 5f
             cameraDistance = 18f*density
-        }.clickable(onClickLabel = "Enlarge card",role = Role.Button) { full = true }
+        }.clickable(onClickLabel = tr("Enlarge card"),role = Role.Button) { full = true }
             .pointerInput(image) {
                 fun bend(at: Offset) {
                     tilt = Offset((at.x*2/size.width-1).coerceIn(-1f,1f),(at.y*2/size.height-1).coerceIn(-1f,1f))
@@ -104,7 +105,7 @@ internal fun BinderFace(image: ImageBitmap, name: String, moving: Boolean, anima
                     scale = next
                 }
             })
-            Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { Glyph(icons.Close,"Close card") { full = false } }
+            Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { Glyph(icons.Close,tr("Close card")) { full = false } }
         }
     }
 }

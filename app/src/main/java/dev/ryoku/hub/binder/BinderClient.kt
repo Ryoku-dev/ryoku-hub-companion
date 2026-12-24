@@ -1,5 +1,6 @@
 package dev.ryoku.hub.binder
 
+import dev.ryoku.hub.tr
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
@@ -26,12 +27,12 @@ internal data class CardMotion(val bytes: ByteArray, val drawable: AnimatedImage
 
 internal fun JSONObject.entry(): BinderEntry {
     val id = getString("id")
-    if (!id.matches(Regex("[a-f0-9]{16}"))) throw LinkException("Invalid Binder entry.")
+    if (!id.matches(Regex("[a-f0-9]{16}"))) throw LinkException(tr("Invalid Binder entry."))
     val date = try {
         Instant.parse(getString("added")).atZone(ZoneId.systemDefault()).toLocalDate()
             .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     } catch (_: DateTimeParseException) {
-        throw LinkException("Invalid date on this card.")
+        throw LinkException(tr("Invalid date on this card."))
     }
     return BinderEntry(id,optString("name").take(64).ifBlank { "Ryoku" },date,optBoolean("verified"))
 }
@@ -43,10 +44,10 @@ internal fun InputStream.cardBytes(check: () -> Unit = {}): ByteArray {
         check()
         val n = read(buf)
         if (n < 0) break
-        if (out.size() + n > cardLimit) throw LinkException("Choose an image under 16 MB.")
+        if (out.size() + n > cardLimit) throw LinkException(tr("Choose an image under 16 MB."))
         out.write(buf,0,n)
     }
-    if (out.size() == 0) throw LinkException("The picture is empty.")
+    if (out.size() == 0) throw LinkException(tr("The picture is empty."))
     return out.toByteArray()
 }
 
@@ -54,7 +55,7 @@ internal fun picture(bytes: ByteArray, maxEdge: Int): ImageBitmap {
     val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
     return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         val (w,h) = info.size.run { width to height }
-        if (w.toLong()*h > 64_000_000) throw LinkException("Choose a smaller image.")
+        if (w.toLong()*h > 64_000_000) throw LinkException(tr("Choose a smaller image."))
         if (maxOf(w,h) > maxEdge) {
             val scale = maxEdge.toFloat()/maxOf(w,h)
             decoder.setTargetSize((w*scale).toInt().coerceAtLeast(1),(h*scale).toInt().coerceAtLeast(1))
@@ -68,7 +69,7 @@ internal fun cameraCard(input: Bitmap): CardImage {
         input.width*2400/edge,input.height*2400/edge,true)
     val out = ByteArrayOutputStream()
     if (!bmp.compress(Bitmap.CompressFormat.JPEG,98,out) || out.size() > cardLimit)
-        throw LinkException("Couldn’t prepare that picture.")
+        throw LinkException(tr("Couldn’t prepare that picture."))
     return CardImage(out.toByteArray(),bmp.asImageBitmap())
 }
 
@@ -112,8 +113,8 @@ internal class BinderClient(private val link: LinkClient, private val peer: Peer
         link.onDesktop(peer) {
             val raw = download("own?format=gif")
             val animation = ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(raw))) { _,info,_ ->
-                if (info.size.width > 2048 || info.size.height > 2880) throw LinkException("This animation is too large.")
-            } as? AnimatedImageDrawable ?: throw LinkException("Couldn’t play this animation.")
+                if (info.size.width > 2048 || info.size.height > 2880) throw LinkException(tr("This animation is too large."))
+            } as? AnimatedImageDrawable ?: throw LinkException(tr("Couldn’t play this animation."))
             CardMotion(raw,animation)
         }
     }

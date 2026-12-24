@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ryoni
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import dev.ryoku.hub.ui.*
 import dev.ryoku.hub.link.*
 import java.time.Instant
@@ -25,10 +27,10 @@ private fun age(at:Long):String {
     if (at<=0) return ""
     val min = (System.currentTimeMillis()-at).coerceAtLeast(0)/60000
     return when {
-        min < 1 -> "now"
-        min < 60 -> min.toString()+"m"
-        min < 1440 -> (min/60).toString()+"h"
-        min < 10080 -> (min/1440).toString()+"d"
+        min < 1 -> tr("now")
+        min < 60 -> trf("%dm",min)
+        min < 1440 -> trf("%dh",min/60)
+        min < 10080 -> trf("%dd",min/1440)
         else -> Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d"))
     }
 }

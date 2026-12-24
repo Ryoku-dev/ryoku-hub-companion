@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -78,15 +80,15 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
         if (searching) {
             LaunchedEffect(Unit) { searchFocus.requestFocus() }
             OutlinedTextField(query,{query=it;match=0},Modifier.fillMaxWidth().padding(horizontal=12.dp)
-                .focusRequester(searchFocus),placeholder={Text("Find in this chat")},singleLine=true,shape=form.panel,
+                .focusRequester(searchFocus),placeholder={Text(tr("Find in this chat"))},singleLine=true,shape=form.panel,
                 trailingIcon={
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         if (query.isNotBlank()) Text(if (matches.isEmpty()) "0" else "${match+1}/${matches.size}",style=type.labelMedium)
                         if (matches.size>1) {
-                            IconButton({match=(match+1)%matches.size}) {Icon(icons.ExpandLess,"Earlier match")}
-                            IconButton({match=(match+matches.lastIndex)%matches.size}) {Icon(icons.ExpandMore,"Later match")}
+                            IconButton({match=(match+1)%matches.size}) {Icon(icons.ExpandLess,tr("Earlier match"))}
+                            IconButton({match=(match+matches.lastIndex)%matches.size}) {Icon(icons.ExpandMore,tr("Later match"))}
                         }
-                        IconButton(::closeSearch) {Icon(icons.Close,"Close search")}
+                        IconButton(::closeSearch) {Icon(icons.Close,tr("Close search"))}
                     }
                 })
             LaunchedEffect(highlight,extra) {
@@ -98,13 +100,13 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
         if (pending || (chat==null && error==null)) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (chat!=null && messages.isEmpty() && extra==0 && !searching) {
-                RyoniIntro("What are we working on?") {
+                RyoniIntro(tr("What are we working on?")) {
                     if (editor.draft.isBlank() && editor.media.count==0 && !editor.pending)
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             for ((title,prompt,icon) in listOf(
-                                Triple("Review","Review the latest changes",icons.RateReview),
-                                Triple("Debug","Help me trace a bug",icons.BugReport),
-                                Triple("Plan","Plan a new feature",icons.Checklist)
+                                Triple(tr("Review"),"Review the latest changes",icons.RateReview),
+                                Triple(tr("Debug"),"Help me trace a bug",icons.BugReport),
+                                Triple(tr("Plan"),"Plan a new feature",icons.Checklist)
                             )) OutlinedButton({ insert("$prompt ") },shape=form.action,
                                 contentPadding=PaddingValues(horizontal=12.dp)) {
                                 Icon(icon,null,Modifier.size(18.dp))
@@ -130,12 +132,12 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
                     TurnRow(turn,highlight==turn.id,editor,::insert)
                 }
                 if (chat?.more==true) item("earlier") {
-                    TextButton(older,enabled=!pending,modifier=Modifier.fillMaxWidth()) {Text("Earlier messages")}
+                    TextButton(older,enabled=!pending,modifier=Modifier.fillMaxWidth()) {Text(tr("Earlier messages"))}
                 }
             }
             androidx.compose.animation.AnimatedVisibility(!pinned && messages.isNotEmpty(),Modifier.align(Alignment.BottomCenter).padding(10.dp)) {
                 SmallFloatingActionButton({scope.launch {list.animateScrollToItem(0)}},shape=form.action,
-                    containerColor=colors.surfaceContainerHighest) { Icon(icons.ArrowDownward,"Jump to latest") }
+                    containerColor=colors.surfaceContainerHighest) { Icon(icons.ArrowDownward,tr("Jump to latest")) }
             }
         }
         LaunchedEffect(messages.lastOrNull()?.id,extra,chat?.stream?.length) {
@@ -159,49 +161,49 @@ private fun ThreadBar(entry:ThreadItem,project:String,editor:ThreadEditor,back:(
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var name by remember(entry.title) { mutableStateOf(entry.title) }
-    val permission=when (entry.permission) { "full"->"Full access"; "read-only"->"Read only"; "ask"->"Ask"; else->"" }
+    val permission=when (entry.permission) { "full"->tr("Full access"); "read-only"->tr("Read only"); "ask"->tr("Ask"); else->"" }
     Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=1.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        IconButton(back) {Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back to workspace")}
+        IconButton(back) {Icon(Icons.AutoMirrored.Outlined.ArrowBack,tr("Back to workspace"))}
         Column(Modifier.weight(1f).clip(form.panel).clickable { sidebar() }.padding(vertical=4.dp)) {
             Text(entry.title,style=type.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                 Icon(icons.FolderOpen,null,Modifier.size(14.dp),tint=colors.primary)
                 Text(listOf(project,permission).filter(String::isNotBlank).joinToString("  ·  "),style=type.labelMedium,
                     modifier=Modifier.weight(1f,fill=false),color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Icon(icons.ExpandMore,"Switch thread",Modifier.size(15.dp),tint=colors.onSurfaceVariant)
+                Icon(icons.ExpandMore,tr("Switch thread"),Modifier.size(15.dp),tint=colors.onSurfaceVariant)
             }
         }
-        if (browse!=null) IconButton(browse) { Icon(icons.FolderOpen,"Project files") }
+        if (browse!=null) IconButton(browse) { Icon(icons.FolderOpen,tr("Project files")) }
         Box {
-            IconButton({menu=true}) { Icon(icons.MoreHoriz,"Thread actions") }
+            IconButton({menu=true}) { Icon(icons.MoreHoriz,tr("Thread actions")) }
             DropdownMenu(menu,{menu=false},shape=form.panel) {
                 if (info.limit>0) Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Text("${info.used} / ${info.limit} tokens",style=type.bodySmall)
+                    Text(trf("%s / %s tokens",info.used,info.limit),style=type.bodySmall)
                     LinearProgressIndicator(progress={(info.used.toFloat()/info.limit).coerceIn(0f,1f)},modifier=Modifier.width(164.dp))
                 }
-                DropdownMenuItem({Text("Switch thread")},{menu=false;sidebar()},leadingIcon={Icon(icons.Forum,null)})
-                DropdownMenuItem({Text("Find in chat")},{menu=false;search()},leadingIcon={Icon(icons.Search,null)})
-                DropdownMenuItem({Text("Rename")},{menu=false;name=entry.title;rename=true},leadingIcon={Icon(icons.Edit,null)})
-                DropdownMenuItem({Text("Refresh")},{menu=false;refresh()},leadingIcon={Icon(icons.Refresh,null)})
+                DropdownMenuItem({Text(tr("Switch thread"))},{menu=false;sidebar()},leadingIcon={Icon(icons.Forum,null)})
+                DropdownMenuItem({Text(tr("Find in chat"))},{menu=false;search()},leadingIcon={Icon(icons.Search,null)})
+                DropdownMenuItem({Text(tr("Rename"))},{menu=false;name=entry.title;rename=true},leadingIcon={Icon(icons.Edit,null)})
+                DropdownMenuItem({Text(tr("Refresh"))},{menu=false;refresh()},leadingIcon={Icon(icons.Refresh,null)})
                 HorizontalDivider()
-                if (entry.state=="settled" || entry.state=="snoozed") DropdownMenuItem({Text("Return to active")},{
+                if (entry.state=="settled" || entry.state=="snoozed") DropdownMenuItem({Text(tr("Return to active"))},{
                     menu=false;editor.action(ThreadAction(if(entry.state=="settled") "reopen" else "wake"))
                 },leadingIcon={Icon(icons.Restore,null)})
                 else if (entry.state!="attention") {
-                    DropdownMenuItem({Text("Snooze for an hour")},{menu=false;editor.action(ThreadAction("snooze"))},
+                    DropdownMenuItem({Text(tr("Snooze for an hour"))},{menu=false;editor.action(ThreadAction("snooze"))},
                         leadingIcon={Icon(icons.Schedule,null)})
-                    if (entry.state!="working") DropdownMenuItem({Text("Settle thread")},{menu=false;editor.action(ThreadAction("settle"))},
+                    if (entry.state!="working") DropdownMenuItem({Text(tr("Settle thread"))},{menu=false;editor.action(ThreadAction("settle"))},
                         leadingIcon={Icon(icons.CheckCircle,null)})
                 }
             }
         }
     }
-    if (rename) AlertDialog({rename=false},title={Text("Rename thread")},shape=form.shape(form.dialog),
+    if (rename) AlertDialog({rename=false},title={Text(tr("Rename thread"))},shape=form.shape(form.dialog),
         text={OutlinedTextField(name,{if (it.length<=120) name=it},singleLine=true,shape=form.panel)},
-        dismissButton={TextButton({rename=false}) {Text("Cancel")}},
+        dismissButton={TextButton({rename=false}) {Text(tr("Cancel"))}},
         confirmButton={Button({rename=false;editor.action(ThreadAction("rename",name.trim()))},enabled=name.isNotBlank()){
-            Text("Save")
+            Text(tr("Save"))
         }})
 }
 
@@ -232,7 +234,7 @@ private fun TurnRow(turn:Turn,highlight:Boolean,editor:ThreadEditor,insert:(Stri
                         Text(turn.text,style=type.bodyLarge.copy(lineHeight=25.sp),maxLines=if (long && !expanded) 6 else Int.MAX_VALUE,
                             overflow=TextOverflow.Ellipsis)
                     }
-                    if (long) TextButton({expanded=!expanded}) {Text(if(expanded) "Show less" else "Show more")}
+                    if (long) TextButton({expanded=!expanded}) {Text(if(expanded) tr("Show less") else tr("Show more"))}
                 }
                 }
             } else Box(Modifier.fillMaxWidth().background(shade,form.panel)) {
@@ -245,17 +247,17 @@ private fun TurnRow(turn:Turn,highlight:Boolean,editor:ThreadEditor,insert:(Stri
                     if (copied) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1600); copied=false }
                     IconButton({editor.copy(turn.text); copied=true},Modifier.size(42.dp)) {
                         Crossfade(copied,animationSpec=tween(form.press)) {
-                            if (it) Icon(icons.Check,"Copied",Modifier.size(18.dp),tint=colors.primary)
-                            else Icon(icons.ContentCopy,"Copy message",Modifier.size(18.dp))
+                            if (it) Icon(icons.Check,tr("Copied"),Modifier.size(18.dp),tint=colors.primary)
+                            else Icon(icons.ContentCopy,tr("Copy message"),Modifier.size(18.dp))
                         }
                     }
                     if (mine) IconButton({insert(turn.text)},Modifier.size(42.dp),enabled=editor.draft.isEmpty() && !editor.pending) {
-                        Icon(icons.Edit,"Reuse message",Modifier.size(17.dp))
+                        Icon(icons.Edit,tr("Reuse message"),Modifier.size(17.dp))
                     } else {
                         IconButton({insert(editor.draft.quoteInDraft(turn.text))},Modifier.size(42.dp),enabled=!editor.pending) {
-                            Icon(Icons.AutoMirrored.Outlined.Reply,"Quote reply",Modifier.size(19.dp))
+                            Icon(Icons.AutoMirrored.Outlined.Reply,tr("Quote reply"),Modifier.size(19.dp))
                         }
-                        IconButton({editor.share(turn.text)},Modifier.size(42.dp)) { Icon(icons.Share,"Share reply",Modifier.size(17.dp)) }
+                        IconButton({editor.share(turn.text)},Modifier.size(42.dp)) { Icon(icons.Share,tr("Share reply"),Modifier.size(17.dp)) }
                     }
                 }
             }
@@ -268,7 +270,7 @@ private fun ProgressLine(info:ProgressInfo,status:String,busy:Boolean) {
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if (busy) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             CircularProgressIndicator(Modifier.size(15.dp),strokeWidth=2.dp)
-            Text(status.ifBlank {"Working…"},style=type.labelLarge,color=colors.primary)
+            Text(status.ifBlank {tr("Working…")},style=type.labelLarge,color=colors.primary)
         }
         if (info.tools.isNotEmpty()) ActivitySteps(info.tools,false)
         if (info.plan.isNotEmpty()) ActivitySteps(info.plan,true)
@@ -281,16 +283,16 @@ private fun ActivitySteps(items:List<WorkStep>,plan:Boolean) {
     var expanded by remember { mutableStateOf(false) }
     val failure=items.any { it.failed }
     val title=when {
-        plan -> "Plan  ${items.count { it.done }} / ${items.size}"
+        plan -> trf("Plan  %d / %d",items.count { it.done },items.size)
         items.size==1 -> items.first().name.replaceFirstChar { it.uppercase() }
-        else -> "${items.size} actions"
+        else -> trf("%d actions",items.size)
     }
     val summary=remember(items,plan) { if (plan) items.firstOrNull { it.active }?.name.orEmpty() else items.activitySummary() }
     val tint=if (failure) colors.error else colors.onSurfaceVariant
     val angle by animateFloatAsState(if (expanded) 180f else 0f,tween(form.press,easing=form.curve))
     Column(Modifier.fillMaxWidth().clip(form.panel).background(colors.surfaceContainer)) {
         Row(Modifier.fillMaxWidth().clickable(role=Role.Button) {expanded=!expanded}
-            .semantics { stateDescription=if (expanded) "Expanded" else "Collapsed" }
+            .semantics { stateDescription=if (expanded) tr("Expanded") else tr("Collapsed") }
             .heightIn(min=if (form.style==Design.Material) 56.dp else 48.dp).padding(horizontal=12.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             Icon(when {failure->icons.ErrorOutline;plan->icons.Checklist;else->icons.Terminal},null,Modifier.size(18.dp),tint=tint)
@@ -301,7 +303,7 @@ private fun ActivitySteps(items:List<WorkStep>,plan:Boolean) {
                 if (items.size>1 || failure || items.first().active) Text(summary,Modifier.weight(1.4f),
                     style=type.bodySmall,color=tint,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            Icon(icons.ExpandMore,"Activity details",Modifier.size(19.dp).graphicsLayer { rotationZ=angle },tint=tint)
+            Icon(icons.ExpandMore,tr("Activity details"),Modifier.size(19.dp).graphicsLayer { rotationZ=angle },tint=tint)
         }
         val timing=tween<androidx.compose.ui.unit.IntSize>(if (form.style==Design.Lithic) 200 else form.duration,easing=form.curve)
         androidx.compose.animation.AnimatedVisibility(expanded,enter=expandVertically(timing),exit=shrinkVertically(timing)) {

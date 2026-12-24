@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.outlined.*
@@ -33,7 +35,7 @@ interface DesktopLibrary {
 internal fun desktopDownloads(a: RyoSession, local: List<RyoTrack>, query: String, order: RyoOrder): LazyListScope.() -> Unit {
     val library = a.desktopLibrary
     val pc = library.computer ?: return {
-        item { Item(icons.Computer,"Connect a desktop","Save your RyoTunes downloads on this phone.",a::connectDevices) }
+        item { Item(icons.Computer,tr("Connect a desktop"),tr("Save your RyoTunes downloads on this phone."),a::connectDevices) }
     }
     val unavailable = library.unavailable
     val scope = rememberCoroutineScope()
@@ -49,7 +51,7 @@ internal fun desktopDownloads(a: RyoSession, local: List<RyoTrack>, query: Strin
             val items = if (start == 0) result.items else page.items + result.items
             page = result.copy(items = items.distinctBy { it.track.id })
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (e: Exception) { error = e.message ?: "Check your connection and try again." }
+        catch (e: Exception) { error = e.message ?: tr("Check your connection and try again.") }
         finally { loading = false }
     }
     LaunchedEffect(pc,unavailable) { load(0) }
@@ -66,14 +68,14 @@ internal fun desktopDownloads(a: RyoSession, local: List<RyoTrack>, query: Strin
                 Text(pc.name,Modifier.weight(1f),style = type.titleLarge)
                 if (loading) CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp),strokeWidth = 2.dp)
                 else if (unavailable == null) IconButton({ scope.launch { load(0) } }) {
-                    Icon(icons.Refresh,"Refresh desktop downloads")
+                    Icon(icons.Refresh,tr("Refresh desktop downloads"))
                 }
             }
             val note = unavailable ?: error ?: when {
                 loading || remaining.isNotEmpty() || page.next != null -> null
-                query.isNotBlank() -> "No matching downloads on ${pc.name}."
-                page.items.isEmpty() -> "No downloads available from ${pc.name}."
-                else -> "All downloads are on this phone."
+                query.isNotBlank() -> trf("No matching downloads on %s.",pc.name)
+                page.items.isEmpty() -> trf("No downloads available from %s.",pc.name)
+                else -> tr("All downloads are on this phone.")
             }
             if (note != null) Text(note,Modifier.padding(horizontal = 18.dp,vertical = 8.dp),
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
@@ -89,13 +91,13 @@ internal fun desktopDownloads(a: RyoSession, local: List<RyoTrack>, query: Strin
                 a.play(queue,remaining.indexOf(entry),false)
             }) {
                 if (percent != null) Text("$percent%",style = type.labelLarge,color = colors.primary)
-                else FilledTonalIconButton(save) { Icon(icons.CloudDownload,"Save ${entry.track.title} on this phone") }
+                else FilledTonalIconButton(save) { Icon(icons.CloudDownload,trf("Save %s on this phone",entry.track.title)) }
             }
         }
         page.next?.let { next ->
             item("desktop-more") {
                 TextButton({ scope.launch { load(next) } },Modifier.padding(horizontal = 16.dp),enabled = !loading) {
-                    Text("More from ${pc.name}")
+                    Text(trf("More from %s",pc.name))
                 }
             }
         }

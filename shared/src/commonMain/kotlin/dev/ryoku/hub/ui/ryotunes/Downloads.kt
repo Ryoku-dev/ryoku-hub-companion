@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -26,7 +27,7 @@ internal fun RyoLibrary.toDownload(tracks: List<RyoTrack>): List<RyoTrack> {
 internal fun DownloadButton(a: RyoSession,songs: List<RyoTrack>,loadAll: (suspend () -> List<RyoTrack>)? = null) {
     if (loadAll == null && songs.none { it.canDownload() }) return
     IconButton({ a.sheets.downloads = DownloadRequest(songs,loadAll) }) {
-        Icon(icons.Download,if (songs.size == 1 && loadAll == null) "Download song" else "Download all")
+        Icon(icons.Download,if (songs.size == 1 && loadAll == null) tr("Download song") else tr("Download all"))
     }
 }
 
@@ -45,28 +46,28 @@ internal fun ConfirmDownloads(a: RyoSession,data: RyoLibrary,request: DownloadRe
     val queue = remember(loaded,data) { data.toDownload(loaded.orEmpty()) }
     fun close() { a.sheets.downloads = null }
     AlertDialog(onDismissRequest = ::close,shape = form.shape(form.dialog),
-        title = { Text("Save to this phone?") },
+        title = { Text(tr("Save to this phone?")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
-                    error -> Text("Couldn’t load the whole playlist. Nothing was queued.")
+                    error -> Text(tr("Couldn’t load the whole playlist. Nothing was queued."))
                     loaded == null -> {
-                        Text("Checking all songs…")
+                        Text(tr("Checking all songs…"))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
-                    queue.isEmpty() -> Text("No new songs to download.")
+                    queue.isEmpty() -> Text(tr("No new songs to download."))
                     else -> {
                         Text(if (queue.size == 1) queue.first().title else songCount(queue.size),style = type.titleMedium)
-                        Text("Only save music you have permission to download.",color = colors.onSurfaceVariant)
+                        Text(tr("Only save music you have permission to download."),color = colors.onSurfaceVariant)
                     }
                 }
             }
-        }, dismissButton = { TextButton(::close) { Text(if (queue.isEmpty()) "Close" else "Cancel") } },
+        }, dismissButton = { TextButton(::close) { Text(if (queue.isEmpty()) tr("Close") else tr("Cancel")) } },
         confirmButton = {
-            if (error) TextButton({ retry++ }) { Text("Retry") }
+            if (error) TextButton({ retry++ }) { Text(tr("Retry")) }
             else if (queue.isNotEmpty()) Button({
                 if (queue.size == 1) a.download(queue.first()) else a.downloadAll(queue)
                 close()
-            },shape = form.action) { Text("Download") }
+            },shape = form.action) { Text(tr("Download")) }
         })
 }

@@ -1,5 +1,6 @@
 package dev.ryoku.hub.stream
 
+import dev.ryoku.hub.tr
 import dev.ryoku.hub.link.LinkException
 import java.io.DataInputStream
 import java.io.InputStream
@@ -25,10 +26,10 @@ internal class AccessUnits(stream: InputStream) {
         size = input.readInt()
         if (size == 0) return false
         if (width !in 1..4096 || height !in 1..4096 || size !in 4..MAX_UNIT)
-            throw LinkException("Invalid desktop video frame.")
+            throw LinkException(tr("Invalid desktop video frame."))
         if (bytes.size < size) bytes = ByteArray(maxOf(size,65536))
         input.readFully(bytes,0,size)
-        if (prefix(0) == 0) throw LinkException("Invalid desktop video stream.")
+        if (prefix(0) == 0) throw LinkException(tr("Invalid desktop video stream."))
         return true
     }
 
@@ -59,6 +60,6 @@ internal class AccessUnits(stream: InputStream) {
                 if (type == 7) sps = data else pps = data
             }
         }
-        throw LinkException("The desktop didn’t send a complete key frame.")
+        throw LinkException(tr("The desktop didn’t send a complete key frame."))
     }
 }

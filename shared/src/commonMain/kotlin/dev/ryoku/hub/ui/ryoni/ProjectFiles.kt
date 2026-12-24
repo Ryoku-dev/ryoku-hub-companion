@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -59,21 +61,21 @@ fun ProjectBrowser(project:String,files:List<ProjectFile>?,more:Boolean,selected
     BackHandler(onBack=::back)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
-            Glyph(Icons.AutoMirrored.Outlined.ArrowBack,"Back",::back)
+            Glyph(Icons.AutoMirrored.Outlined.ArrowBack,tr("Back"),::back)
             Column(Modifier.weight(1f)) {
-                Text(selected?.path?.substringAfterLast('/') ?: "Files",style=type.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(selected?.path?.substringAfterLast('/') ?: tr("Files"),style=type.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Text(project+if (selected!=null) " / "+selected.path else "",style=type.bodySmall,
                     color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            if (selected!=null) Glyph(icons.AlternateEmail,"Mention in thread") { mention(selected.path) }
-            else Glyph(icons.Refresh,"Refresh files",reload)
-            Glyph(icons.Close,"Return to chat",close)
+            if (selected!=null) Glyph(icons.AlternateEmail,tr("Mention in thread")) { mention(selected.path) }
+            else Glyph(icons.Refresh,tr("Refresh files"),reload)
+            Glyph(icons.Close,tr("Return to chat"),close)
         }
         if (error!=null) WorkFailure(error,reload)
         else if (selected==null) {
             OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().padding(horizontal=16.dp),singleLine=true,
-                shape=form.panel,leadingIcon={Icon(icons.Search,null)},placeholder={Text("Find files in $project")},
-                trailingIcon={if (query!="") IconButton({query=""}) {Icon(icons.Close,"Clear")}})
+                shape=form.panel,leadingIcon={Icon(icons.Search,null)},placeholder={Text(trf("Find files in %s",project))},
+                trailingIcon={if (query!="") IconButton({query=""}) {Icon(icons.Close,tr("Clear"))}})
             if (query.isBlank()) {
                 val scroll=rememberScrollState()
                 LaunchedEffect(folder) {scroll.scrollTo(scroll.maxValue)}
@@ -89,7 +91,7 @@ fun ProjectBrowser(project:String,files:List<ProjectFile>?,more:Boolean,selected
             }
             if (files==null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LazyColumn(Modifier.fillMaxSize(),state=position,contentPadding=PaddingValues(bottom=22.dp)) {
-                if (tree.isEmpty()) item { Text(if (query.isBlank()) "No visible files" else "No files match your search",
+                if (tree.isEmpty()) item { Text(if (query.isBlank()) tr("No visible files") else tr("No files match your search"),
                     Modifier.padding(18.dp),color=colors.onSurfaceVariant) }
                 items(tree,key={it.path}) { node ->
                     Row(Modifier.fillMaxWidth().clickable {if (node.file==null) folder=node.path else open(node.file)}
@@ -112,14 +114,14 @@ fun ProjectBrowser(project:String,files:List<ProjectFile>?,more:Boolean,selected
                         }
                     }
                 }
-                if (more) item {Text("Some files were omitted for size.",Modifier.padding(16.dp),style=type.bodySmall)}
+                if (more) item {Text(tr("Some files were omitted for size."),Modifier.padding(16.dp),style=type.bodySmall)}
             }
         } else if (text==null) LinearProgressIndicator(Modifier.fillMaxWidth())
         else {
             if (selected.markdown) Row(Modifier.fillMaxWidth().padding(horizontal=14.dp)) {
-                Sections(listOf("Preview","Source"),if (raw) 1 else 0) {raw=it==1}
+                Sections(listOf(tr("Preview"),tr("Source")),if (raw) 1 else 0) {raw=it==1}
             }
-            if (text.isEmpty()) Text("Empty file",Modifier.padding(20.dp),color=colors.onSurfaceVariant)
+            if (text.isEmpty()) Text(tr("Empty file"),Modifier.padding(20.dp),color=colors.onSurfaceVariant)
             else if (selected.markdown && !raw) {
                 val blocks=remember(text) {messageBlocks(text)}
                 SelectionContainer {

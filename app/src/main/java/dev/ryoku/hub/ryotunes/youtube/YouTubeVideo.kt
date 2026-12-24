@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ryotunes.youtube
 
+import dev.ryoku.hub.tr
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
@@ -53,13 +54,13 @@ internal fun YouTubeVideo(a: RyoSession, controller: RyoPlayer, player: RyoPlayb
             val id = song.videoForPlayback {
                 a.youtube(YouTubeSection.Videos,"${song.title} ${song.artist}".trim()).songs
             }
-            if (id == null) error = "No matching video for this song."
+            if (id == null) error = tr("No matching video for this song.")
             else session.watch(song,id) { engine = it }
         } catch (e: CancellationException) { throw e }
         catch (e: SongUnavailable) {
-            error = if (e.requiresConfirmation) "YouTube needs confirmation to play this video."
-                else "This video is unavailable."
-        } catch (_: Exception) { error = "Couldn’t load this video." }
+            error = if (e.requiresConfirmation) tr("YouTube needs confirmation to play this video.")
+                else tr("This video is unavailable.")
+        } catch (_: Exception) { error = tr("Couldn’t load this video.") }
         finally { engine = null }
     }
     val picture = engine
@@ -72,9 +73,9 @@ internal fun YouTubeVideo(a: RyoSession, controller: RyoPlayer, player: RyoPlayb
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(if (player.error == null) onClose else { { onClose(); a.toggle() } }) {
-                        Text(if (player.error == null) "Song" else "Retry audio")
+                        Text(if (player.error == null) tr("Song") else tr("Retry audio"))
                     }
-                    TextButton({ attempt++ }) { Text("Retry video") }
+                    TextButton({ attempt++ }) { Text(tr("Retry video")) }
                     FilledTonalButton({ a.openYouTube(song) }) { Text("YouTube") }
                 }
             }

@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.DisableSelection
@@ -101,13 +102,13 @@ private fun CodeSample(block:MessageBlock.Code) {
             DisableSelection {
                 Row(Modifier.fillMaxWidth().background(colors.surfaceContainerHighest).padding(start=14.dp,end=4.dp),
                     verticalAlignment=Alignment.CenterVertically) {
-                    Text(block.language.ifBlank { "Code" },Modifier.weight(1f),style=type.labelLarge,maxLines=1)
+                    Text(block.language.ifBlank { tr("Code") },Modifier.weight(1f),style=type.labelLarge,maxLines=1)
                     TextButton({
                         clipboard.setText(AnnotatedString(block.text))
                         copied=true
                     },shape=form.action,enabled=block.text.isNotEmpty()) {
                         Icon(if (copied) icons.Check else icons.ContentCopy,null,Modifier.size(16.dp))
-                        Text(if (copied) "Copied" else "Copy",Modifier.padding(start=6.dp))
+                        Text(if (copied) tr("Copied") else tr("Copy"),Modifier.padding(start=6.dp))
                     }
                 }
             }

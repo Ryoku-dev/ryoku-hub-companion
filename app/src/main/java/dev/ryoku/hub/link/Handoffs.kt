@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.tr
 import org.json.JSONObject
 import java.io.File
 
@@ -44,7 +45,7 @@ internal suspend fun Bridge.events(revision: String, clips: Boolean): Events =
     }) { response, _ ->
         val data = response.json()
         val marker = data.getString("revision")
-        if (!marker.matches(Regex("[A-Za-z0-9_=-]{1,128}"))) throw LinkException("Invalid event marker.")
+        if (!marker.matches(Regex("[A-Za-z0-9_=-]{1,128}"))) throw LinkException(tr("Invalid event marker."))
         val unlocked = data.optBoolean("unlocked")
         val files = unlocked && data.optBoolean("files")
         val clipboard = clips && unlocked && data.optBoolean("clipboard")
@@ -53,9 +54,9 @@ internal suspend fun Bridge.events(revision: String, clips: Boolean): Events =
     }
 
 internal suspend fun Bridge.photo(id: String, jpeg: File, progress: Progress): String {
-    if (!validId.matches(id)) throw LinkException("That camera request expired.")
+    if (!validId.matches(id)) throw LinkException(tr("That camera request expired."))
     val size = jpeg.length()
-    if (size !in 1..48L * 1024 * 1024) throw LinkException("Try taking a smaller photo.")
+    if (size !in 1..48L * 1024 * 1024) throw LinkException(tr("Try taking a smaller photo."))
     return request("capture/$id", "POST", write = { connection, check ->
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "image/jpeg")
@@ -68,7 +69,7 @@ internal suspend fun Bridge.photo(id: String, jpeg: File, progress: Progress): S
 
 internal suspend fun Bridge.cacheSong(file: RemoteFile, target: File, progress: Progress) {
     if (!validId.matches(file.id) || file.tune == null || file.size !in 1..128L * 1024 * 1024)
-        throw LinkException("Choose another song in Ryotunes.")
+        throw LinkException(tr("Choose another song in Ryotunes."))
     request("files/${file.id}", "GET") { input, check ->
         target.outputStream().use { output -> transfer(input,output,file.size,check,progress) }
     }

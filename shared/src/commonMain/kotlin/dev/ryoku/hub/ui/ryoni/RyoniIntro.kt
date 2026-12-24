@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
@@ -36,20 +38,20 @@ internal fun RyoniAccess(s:HubState,a:Actions) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.padding(horizontal=16.dp,vertical=8.dp)) { WorkspaceSwitch(Page.Ryoni,a::open) }
         when {
-            pc!=null -> RyoniIntro("Allow Ryoni on ${pc.name}",
-                "In Super + K, open Phone → Access → Tools. Select this phone and turn on Ryoni workspace.") {
-                Action("Check access",icons.Refresh,onClick=a::refresh)
+            pc!=null -> RyoniIntro(trf("Allow Ryoni on %s",pc.name),
+                tr("In Super + K, open Phone → Access → Tools. Select this phone and turn on Ryoni workspace.")) {
+                Action(tr("Check access"),icons.Refresh,onClick=a::refresh)
             }
-            peer==null -> RyoniIntro("Bring Ryoni with you",
-                "Continue your project chats and answer requests from your phone. Open Super + K → Phone on your computer to pair.") {
-                Action("Pair a computer",icons.QrCodeScanner) { a.open(Page.Pair) }
-                TextButton({ a.open(Page.Network) },shape=form.action) { Text("Connect over Tailscale") }
+            peer==null -> RyoniIntro(tr("Bring Ryoni with you"),
+                tr("Continue your project chats and answer requests from your phone. Open Super + K → Phone on your computer to pair.")) {
+                Action(tr("Pair a computer"),icons.QrCodeScanner) { a.open(Page.Pair) }
+                TextButton({ a.open(Page.Network) },shape=form.action) { Text(tr("Connect over Tailscale")) }
             }
-            else -> RyoniIntro(peer.name,s.offlineReason ?: "Connecting to Ryoni…") {
+            else -> RyoniIntro(peer.name,s.offlineReason ?: tr("Connecting to Ryoni…")) {
                 if (s.offlineReason==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else Action("Try again",icons.Refresh,onClick=a::refresh)
-                TextButton({ a.open(Page.Network) },shape=form.action) { Text("Connect over Tailscale") }
-                TextButton({ a.open(Page.Pair) },shape=form.action) { Text("Pair another computer") }
+                else Action(tr("Try again"),icons.Refresh,onClick=a::refresh)
+                TextButton({ a.open(Page.Network) },shape=form.action) { Text(tr("Connect over Tailscale")) }
+                TextButton({ a.open(Page.Pair) },shape=form.action) { Text(tr("Pair another computer")) }
             }
         }
     }

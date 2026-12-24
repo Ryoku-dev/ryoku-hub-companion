@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -22,7 +24,7 @@ internal fun playlistCovers(songs: List<RyoTrack>) = songs.asSequence()
 
 private fun playlistSummary(songs: List<RyoTrack>): String {
     val minutes = songs.sumOf { it.durationMs } / 60_000
-    return songCount(songs.size) + if (minutes > 0 && songs.all { it.durationMs > 0 }) " · $minutes min" else ""
+    return songCount(songs.size) + if (minutes > 0 && songs.all { it.durationMs > 0 }) trf(" · %d min",minutes) else ""
 }
 
 @Composable
@@ -84,32 +86,32 @@ internal fun Playlists(groups: List<RyoGroup>, folders: List<RyoFolder>, a: RyoS
     var folderSheet by remember { mutableStateOf(false) }
     val matches = remember(groups,query) { groups.asReversed().filter { it.title.contains(query.trim(),true) } }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        Header("Playlists",back)
+        Header(tr("Playlists"),back)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(a::pickFolder) { Text("Scan folder") }
-            TextButton(a::pickPlaylist) { Text("Import M3U") }
-            if (folders.isNotEmpty()) TextButton({ folderSheet = true }) { Text("Scanned folders") }
-            TextButton({ a.excludeFolder(null) }) { Text("Restore excluded folders") }
+            TextButton(a::pickFolder) { Text(tr("Scan folder")) }
+            TextButton(a::pickPlaylist) { Text(tr("Import M3U")) }
+            if (folders.isNotEmpty()) TextButton({ folderSheet = true }) { Text(tr("Scanned folders")) }
+            TextButton({ a.excludeFolder(null) }) { Text(tr("Restore excluded folders")) }
         }
         if (groups.isEmpty()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp,Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 PlaylistSleeve("RyoTunes",emptyList(),a,Modifier.widthIn(max = 220.dp).fillMaxWidth(.72f),record = true)
-                Text("Your first playlist",Modifier.padding(vertical = 10.dp),style = type.headlineSmall)
-                Action("New playlist",icons.Add) { a.sheets.naming = true }
-                Action("Add by link",icons.Link,filled = false) { a.sheets.importing = true }
+                Text(tr("Your first playlist"),Modifier.padding(vertical = 10.dp),style = type.headlineSmall)
+                Action(tr("New playlist"),icons.Add) { a.sheets.naming = true }
+                Action(tr("Add by link"),icons.Link,filled = false) { a.sheets.importing = true }
             }
             return@Column
         }
-        if (keepFilter(query,groups.size,6)) MusicSearch(query,"Filter playlists",{ query = it })
+        if (keepFilter(query,groups.size,6)) MusicSearch(query,tr("Filter playlists"),{ query = it })
         LazyVerticalGrid(GridCells.Adaptive(128.dp),Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 8.dp,bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f)) { Action("New",icons.Add) { a.sheets.naming = true } }
-                    Box(Modifier.weight(1f)) { Action("By link",icons.Link,filled = false) { a.sheets.importing = true } }
+                    Box(Modifier.weight(1f)) { Action(tr("New"),icons.Add) { a.sheets.naming = true } }
+                    Box(Modifier.weight(1f)) { Action(tr("By link"),icons.Link,filled = false) { a.sheets.importing = true } }
                 }
             }
             items(matches,key = { it.id }) { list ->
@@ -118,11 +120,11 @@ internal fun Playlists(groups: List<RyoGroup>, folders: List<RyoFolder>, a: RyoS
                         PlaylistSleeve(list.title,list.songs,a,Modifier.fillMaxWidth())
                         if (list.songs.isNotEmpty()) IconButton({ a.listen(list.songs) },
                             Modifier.align(Alignment.BottomEnd).padding(6.dp).size(48.dp).background(Ink.copy(.80f),form.action)) {
-                            Icon(icons.PlayArrow,"Play ${list.title}",Modifier.size(28.dp),tint = Ivory)
+                            Icon(icons.PlayArrow,trf("Play %s",list.title),Modifier.size(28.dp),tint = Ivory)
                         }
                     }
                     Text(list.title,Modifier.padding(top = 9.dp),style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
-                    Text((if (list.id.startsWith("m3u:")) "From folder" else "On this phone") +
+                    Text((if (list.id.startsWith("m3u:")) tr("From folder") else tr("On this phone")) +
                         " · " + playlistSummary(list.songs),color = colors.onSurfaceVariant,style = type.bodyMedium)
                 }
             }
@@ -130,13 +132,13 @@ internal fun Playlists(groups: List<RyoGroup>, folders: List<RyoFolder>, a: RyoS
         }
     }
     if (folderSheet) MusicSheet({ folderSheet = false }) {
-        Text("Scanned folders",Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
+        Text(tr("Scanned folders"),Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
         folders.forEach { folder ->
-            Item(icons.Folder,folder.name,"Updates when this folder changes") {
+            Item(icons.Folder,folder.name,tr("Updates when this folder changes")) {
                 TextButton({
                     folderSheet = false
                     a.forgetFolder(folder.uri)
-                }) { Text("Stop") }
+                }) { Text(tr("Stop")) }
             }
         }
     }
@@ -159,10 +161,10 @@ internal fun PlaylistHero(name: String, songs: List<RyoTrack>, a: RyoSession, ca
             horizontalArrangement = Arrangement.spacedBy(4.dp,Alignment.CenterHorizontally)) {
             if (songs.isNotEmpty()) {
                 FilledIconButton({ a.listen(songs) },Modifier.size(56.dp),shape = form.action) {
-                    Icon(icons.PlayArrow,"Play all",Modifier.size(32.dp))
+                    Icon(icons.PlayArrow,tr("Play all"),Modifier.size(32.dp))
                 }
                 FilledTonalIconButton({ a.listen(songs,mixed = true) },Modifier.size(48.dp),shape = form.action) {
-                    Icon(icons.Shuffle,"Shuffle all")
+                    Icon(icons.Shuffle,tr("Shuffle all"))
                 }
             }
             actions()

@@ -1,5 +1,7 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -41,16 +43,16 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
             RyoCover(song,a,Modifier.fillMaxSize())
             if (selected) {
                 Box(Modifier.matchParentSize().background(Ink.copy(.58f)))
-                Icon(icons.GraphicEq,"Current song",tint = Ivory)
+                Icon(icons.GraphicEq,tr("Current song"),tint = Ivory)
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(song.title,style = type.titleMedium,color = if (selected) colors.primary else colors.onSurface,
                 maxLines = 1,overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (song.id in data.likes) Icon(Icons.Filled.Favorite,"Liked",Modifier.size(13.dp),tint = colors.primary)
-                if (saved.downloaded) Icon(icons.DownloadDone,"On this phone",Modifier.size(15.dp),tint = colors.primary)
-                if (saved.online) Icon(if (song.radio) icons.Radio else if (song.video) icons.Videocam else if (song.youtubeId != null) icons.PlayCircle else icons.Cloud,"Streaming",Modifier.size(15.dp),
+                if (song.id in data.likes) Icon(Icons.Filled.Favorite,tr("Liked"),Modifier.size(13.dp),tint = colors.primary)
+                if (saved.downloaded) Icon(icons.DownloadDone,tr("On this phone"),Modifier.size(15.dp),tint = colors.primary)
+                if (saved.online) Icon(if (song.radio) icons.Radio else if (song.video) icons.Videocam else if (song.youtubeId != null) icons.PlayCircle else icons.Cloud,tr("Streaming"),Modifier.size(15.dp),
                     tint = colors.onSurfaceVariant)
                 val album = a.sheets.credits[song.id]?.album ?: song.album
                 val line = if (song.youtubeId != null && song.artist.isNotBlank() && album.isNotBlank())
@@ -60,11 +62,11 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
             }
         }
         val progress = data.downloading[song.id]
-        if (progress != null) Text(if (progress < 0) "Saving…" else "$progress%",style = type.labelMedium,color = colors.primary)
+        if (progress != null) Text(if (progress < 0) tr("Saving…") else "$progress%",style = type.labelMedium,color = colors.primary)
         else if (song.radio || song.durationMs > 0)
             Text(if (song.radio) "LIVE" else ryoTime(song.durationMs),style = type.labelMedium,
                 color = if (song.radio) colors.primary else colors.onSurfaceVariant)
-        IconButton(::menu) { Icon(icons.MoreVert,"Options for ${song.title}",tint = colors.onSurfaceVariant) }
+        IconButton(::menu) { Icon(icons.MoreVert,trf("Options for %s",song.title),tint = colors.onSurfaceVariant) }
     }
 }
 
@@ -89,60 +91,60 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
     var finding by remember { mutableStateOf(false) }
     Column {
         Column(Modifier.padding(horizontal = 18.dp)) {
-            Header(if (list == null) group?.title ?: shelf.label else "Playlist",back) {
+            Header(if (list == null) group?.title ?: shelf.label else tr("Playlist"),back) {
                 if (list != null && (filtering || songs.isNotEmpty())) IconButton({
                     filtering = !filtering
                     query = ""
-                }) { Icon(if (filtering) icons.Close else icons.Search, if (filtering) "Close filter" else "Filter songs") }
+                }) { Icon(if (filtering) icons.Close else icons.Search, if (filtering) tr("Close filter") else tr("Filter songs")) }
                 if (shelf == RyoShelf.Albums) DownloadButton(a,songs)
                 Box {
-                    IconButton({ options = true }) { Icon(icons.MoreVert,"List options") }
+                    IconButton({ options = true }) { Icon(icons.MoreVert,tr("List options")) }
                     DropdownMenu(options,{ options = false },shape = form.panel) {
                         if (shelf == RyoShelf.Downloads && songs.any { it.youtubeId != null && it.album.isBlank() }) {
-                            DropdownMenuItem({ Text(if (finding) "Finding albums…" else "Find missing albums") },{
+                            DropdownMenuItem({ Text(if (finding) tr("Finding albums…") else tr("Find missing albums")) },{
                                 options = false
                                 finding = true
                                 scope.launch {
                                     try {
                                         val count = a.findAlbums()
                                         a.sheets.message = when (count) {
-                                            0 -> "No albums found. Check your connection and try again."
-                                            1 -> "Updated one song."
-                                            else -> "Updated $count songs."
+                                            0 -> tr("No albums found. Check your connection and try again.")
+                                            1 -> tr("Updated one song.")
+                                            else -> trf("Updated %d songs.",count)
                                         }
                                     } catch (e: CancellationException) { throw e }
-                                    catch (_: Exception) { a.sheets.message = "Couldn’t update albums." }
+                                    catch (_: Exception) { a.sheets.message = tr("Couldn’t update albums.") }
                                     finally { finding = false }
                                 }
                             },enabled = !finding,leadingIcon = { Icon(icons.Album,null) })
                         }
                         if (list != null) {
-                            if (!managed) DropdownMenuItem({ Text("Add songs") },{ options = false; adding = true })
-                            DropdownMenuItem({ Text("Rename playlist") },{
+                            if (!managed) DropdownMenuItem({ Text(tr("Add songs")) },{ options = false; adding = true })
+                            DropdownMenuItem({ Text(tr("Rename playlist")) },{
                                 options = false
                                 a.sheets.editing = list
                                 a.sheets.naming = true
                             })
-                            DropdownMenuItem({ Text("Export M3U8") },{ options = false; exporting = true },
+                            DropdownMenuItem({ Text(tr("Export M3U8")) },{ options = false; exporting = true },
                                 enabled = songs.isNotEmpty() && songs.none { it.online })
-                            DropdownMenuItem({ Text("Delete playlist") },{ options = false; deleting = true })
+                            DropdownMenuItem({ Text(tr("Delete playlist")) },{ options = false; deleting = true })
                             HorizontalDivider()
                         }
-                        if (folder != null) DropdownMenuItem({ Text("Exclude folder") },
+                        if (folder != null) DropdownMenuItem({ Text(tr("Exclude folder")) },
                             { options = false; excluding = true })
                         if (entries.isNotEmpty()) {
-                            DropdownMenuItem({ Text(if (list == null) "Share song list" else "Share playlist") },{
+                            DropdownMenuItem({ Text(if (list == null) tr("Share song list") else tr("Share playlist")) },{
                                 options = false
                                 a.shareList(group?.title ?: shelf.label,entries)
                             },leadingIcon = { Icon(icons.Share,null) })
-                            DropdownMenuItem({ Text("Add to queue") },{
+                            DropdownMenuItem({ Text(tr("Add to queue")) },{
                                 options = false
                                 a.enqueue(entries)
-                                a.sheets.message = "Added to queue"
+                                a.sheets.message = tr("Added to queue")
                             })
-                            DropdownMenuItem({ Text("Add to playlist") },{ options = false; a.sheets.adding = entries })
+                            DropdownMenuItem({ Text(tr("Add to playlist")) },{ options = false; a.sheets.adding = entries })
                         }
-                        Text("Sort by",Modifier.padding(horizontal = 12.dp,vertical = 6.dp),style = type.labelMedium)
+                        Text(tr("Sort by"),Modifier.padding(horizontal = 12.dp,vertical = 6.dp),style = type.labelMedium)
                         RyoOrder.entries.forEach { sort ->
                             DropdownMenuItem({ Text(sort.label) },{ order = sort; options = false },
                                 trailingIcon = { if (order == sort) Icon(icons.Check,null) })
@@ -151,13 +153,13 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                 }
             }
             val showFilter = if (list != null) filtering else search || desktop != null || keepFilter(query,songs.size,9)
-            if (showFilter) MusicSearch(query,if (search) "Song, artist, album or genre" else "Filter songs",
+            if (showFilter) MusicSearch(query,if (search) tr("Song, artist, album or genre") else tr("Filter songs"),
                     { query = it },focus = search || filtering)
         }
         LazyColumn(Modifier.fillMaxSize(),state = scroll,contentPadding = PaddingValues(bottom = 24.dp)) {
             if (desktop != null) {
                 desktop()
-                if (entries.isNotEmpty() || data.pending.isNotEmpty()) item { MusicHeading("On this phone") }
+                if (entries.isNotEmpty() || data.pending.isNotEmpty()) item { MusicHeading(tr("On this phone")) }
             }
             if (shelf == RyoShelf.Downloads && data.pending.isNotEmpty()) {
                 items(data.pending,key = { "pending/${it.id}" }) { track ->
@@ -169,10 +171,10 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
             if (list != null && !filtering) {
                 item {
                     PlaylistHero(list.name,entries,a) {
-                        if (!managed && entries.isEmpty()) Action("Add songs",icons.Add) { adding = true }
+                        if (!managed && entries.isEmpty()) Action(tr("Add songs"),icons.Add) { adding = true }
                         if (entries.isNotEmpty()) {
                             if (!managed) FilledTonalIconButton({ adding = true },Modifier.size(48.dp),shape = form.action) {
-                                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd,"Add songs")
+                                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd,tr("Add songs"))
                             }
                             DownloadButton(a,songs)
                         }
@@ -183,8 +185,8 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                     desktop != null -> Unit
                     query.isNotBlank() || filtering -> EmptySongs(a,true)
                     shelf == RyoShelf.Liked || shelf == RyoShelf.Top || shelf == RyoShelf.Recent -> {
-                        Text(if (shelf == RyoShelf.Liked) "Tap the heart on a song to save it here."
-                            else "Songs you play will appear here.",Modifier.padding(20.dp),color = colors.onSurfaceVariant)
+                        Text(if (shelf == RyoShelf.Liked) tr("Tap the heart on a song to save it here.")
+                            else tr("Songs you play will appear here."),Modifier.padding(20.dp),color = colors.onSurfaceVariant)
                     }
                     else -> EmptySongs(a,false)
                 }
@@ -197,14 +199,14 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
                         if (shelf == RyoShelf.Albums) Text(entries.first().byline(),style = type.titleMedium,
                             maxLines = 2,overflow = TextOverflow.Ellipsis)
                         val length = remember(entries) { entries.sumOf { it.durationMs } / 60000 }
-                        val detail = if (album && length > 0) " · $length min" else ""
+                        val detail = if (album && length > 0) trf(" · %d min",length) else ""
                         Text(songCount(entries.size) + detail,style = type.bodyMedium,color = colors.onSurfaceVariant)
                     }
                     FilledTonalIconButton({ a.listen(entries,mixed = true) },Modifier.size(48.dp),shape = form.action) {
-                        Icon(icons.Shuffle,"Shuffle all")
+                        Icon(icons.Shuffle,tr("Shuffle all"))
                     }
                     FilledIconButton({ a.listen(entries) },Modifier.size(54.dp),shape = form.action) {
-                        Icon(icons.PlayArrow,"Play all",Modifier.size(32.dp))
+                        Icon(icons.PlayArrow,tr("Play all"),Modifier.size(32.dp))
                     }
                 }
             }
@@ -213,20 +215,20 @@ internal fun SongList(shelf: RyoShelf,group: RyoGroup?,list: RyoPlaylist?,songs:
             }
         }
     }
-    if (list != null && deleting) Confirm("Delete ${list.name}?",
-        "Your music files stay on this phone.","Delete",{ deleting = false }) {
+    if (list != null && deleting) Confirm(trf("Delete %s?",list.name),
+        tr("Your music files stay on this phone."),tr("Delete"),{ deleting = false }) {
         deleting = false
         a.delete(list.id)
         back?.invoke()
     }
     if (list != null && !managed && adding) AddSongs(list,data,a) { adding = false }
-    if (list != null && exporting) Confirm("Export M3U8", "Save beside your music. The playlist doesn’t copy audio.",
-        "Choose location", { exporting = false }, enabled = songs.isNotEmpty() && songs.none { it.online }) {
+    if (list != null && exporting) Confirm(tr("Export M3U8"), tr("Save beside your music. The playlist doesn’t copy audio."),
+        tr("Choose location"), { exporting = false }, enabled = songs.isNotEmpty() && songs.none { it.online }) {
         exporting = false
         a.exportPlaylist(songs)
     }
-    if (folder != null && excluding) Confirm("Exclude ${folder.title}?", "Hide this folder and subfolders? Files stay on disk.",
-        "Exclude", { excluding = false }) {
+    if (folder != null && excluding) Confirm(trf("Exclude %s?",folder.title), tr("Hide this folder and subfolders? Files stay on disk."),
+        tr("Exclude"), { excluding = false }) {
         excluding = false
         a.excludeFolder(folder.id)
         back?.invoke()
@@ -243,10 +245,10 @@ private fun AddSongs(list: RyoPlaylist,data: RyoLibrary,a: RyoSession,close: () 
     ModalBottomSheet(close,sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = form.shape(form.dialog),containerColor = colors.surface) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(horizontal = 18.dp)) {
-            Text("Add to ${list.name}",style = type.headlineSmall,modifier = Modifier.padding(bottom = 12.dp))
-            MusicSearch(query,"Filter songs",{ query = it })
+            Text(trf("Add to %s",list.name),style = type.headlineSmall,modifier = Modifier.padding(bottom = 12.dp))
+            MusicSearch(query,tr("Filter songs"),{ query = it })
             LazyColumn(Modifier.weight(1f)) {
-                if (results.isEmpty()) item { Text("No more matching songs", Modifier.padding(18.dp)) }
+                if (results.isEmpty()) item { Text(tr("No more matching songs"), Modifier.padding(18.dp)) }
                 items(results,key = { it.id }) { song ->
                     Row(Modifier.fillMaxWidth().clickable {
                         if (selected.remove(song.id) == null) selected[song.id] = song
@@ -258,7 +260,7 @@ private fun AddSongs(list: RyoPlaylist,data: RyoLibrary,a: RyoSession,close: () 
                     }
                 }
             }
-            Action("Add ${songCount(selected.size)}",icons.Add,enabled = selected.isNotEmpty()) {
+            Action(if (selected.size == 1) tr("Add 1 song") else trf("Add %d songs",selected.size),icons.Add,enabled = selected.isNotEmpty()) {
                 a.add(list.id,selected.values.toList())
                 close()
             }
@@ -275,6 +277,6 @@ private fun AlbumSleeve(songs: List<RyoTrack>, a: RyoSession) {
         lerp(colors.background,tint,.15f),Color.Transparent))).padding(vertical = 10.dp),
         contentAlignment = Alignment.Center) {
         RyoCover(track,a,Modifier.widthIn(max = 296.dp).fillMaxWidth(.72f).aspectRatio(1f)
-            .clip(form.shape(form.dialog)).clickable(onClickLabel = "Play album") { a.listen(songs) },true,art)
+            .clip(form.shape(form.dialog)).clickable(onClickLabel = tr("Play album")) { a.listen(songs) },true,art)
     }
 }

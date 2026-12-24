@@ -1,5 +1,6 @@
 package dev.ryoku.hub.desk
 
+import dev.ryoku.hub.tr
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -30,7 +31,7 @@ internal class AndroidDesk(private val host: ComponentActivity, private val hub:
         prefs.edit().putString(pc, pack.encode(local = true)).apply()
     }
 
-    private fun peer(pc: String) = hub.peer?.takeIf { it.id == pc } ?: error("Reconnect to this desktop.")
+    private fun peer(pc: String) = hub.peer?.takeIf { it.id == pc } ?: error(tr("Reconnect to this desktop."))
     private fun JSONObject.entry(): DeskItem {
         val kind = if (optBoolean("custom")) "cmd:" else "app:"
         return DeskItem(kind + getString("id"), getString("name"))
@@ -69,7 +70,7 @@ internal class AndroidDesk(private val host: ComponentActivity, private val hub:
 
     override suspend fun launch(pc: String, item: DeskItem) {
         if (item.kind == "phone") {
-            check(withContext(Dispatchers.IO) { item.id in launchers() }) { "That app is no longer installed." }
+            check(withContext(Dispatchers.IO) { item.id in launchers() }) { tr("That app is no longer installed.") }
             host.startActivity(Intent.makeMainActivity(ComponentName.unflattenFromString(item.id)))
         } else {
             require(item.kind == "app" || item.kind == "cmd")
@@ -111,7 +112,7 @@ internal class AndroidDesk(private val host: ComponentActivity, private val hub:
                     require(size < data.size)
                     decodePack(data.decodeToString(0,size))
                 }
-            } catch (_: Exception) { error("Choose a valid Ryoku Desk pack under 16 KB.") }
+            } catch (_: Exception) { error(tr("Choose a valid Ryoku Desk pack under 16 KB.")) }
         }
     }
 

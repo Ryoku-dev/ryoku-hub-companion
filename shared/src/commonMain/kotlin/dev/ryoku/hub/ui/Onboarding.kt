@@ -1,5 +1,6 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -41,7 +42,7 @@ internal fun Welcome(a: Actions) {
                     Text("Ryoku Hub", Modifier.weight(1f).padding(start = 10.dp),
                         style = type.titleLarge.copy(fontWeight = FontWeight.Bold), color = Ivory)
                     IconButton({ a.open(Page.Appearance) }, Modifier.size(48.dp).background(Ink.copy(.6f), form.action)) {
-                        Icon(icons.Palette, "Appearance", tint = Ivory)
+                        Icon(icons.Palette, tr("Appearance"), tint = Ivory)
                     }
                 }
             }
@@ -50,13 +51,13 @@ internal fun Welcome(a: Actions) {
                 alpha = enter.value
             }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(buildAnnotatedString {
-                    append("Copy here.\nPaste on Ryoku")
+                    append(tr("Copy here.\nPaste on Ryoku"))
                     withStyle(SpanStyle(color = Sun)) { append(".") }
                 }, Modifier.semantics { heading() }, color = Ivory,
                     style = type.displayMedium.copy(fontSize = titleSize.sp, lineHeight = (titleSize + 4).sp))
                 Text(buildAnnotatedString {
-                    append("On your computer, press Super + K and open ")
-                    withStyle(SpanStyle(color = Ivory, fontWeight = FontWeight.Medium)) { append("Phone") }
+                    append(tr("On your computer, press Super + K and open "))
+                    withStyle(SpanStyle(color = Ivory, fontWeight = FontWeight.Medium)) { append(tr("Phone")) }
                     append(".")
                 }, style = type.bodyLarge, color = colors.onSurfaceVariant)
             }
@@ -64,11 +65,11 @@ internal fun Welcome(a: Actions) {
             Spacer(Modifier.weight(1f))
             Column(Modifier.padding(horizontal = inset).padding(bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Action("Pair a computer", icons.QrCodeScanner) { a.open(Page.Pair) }
-                TextButton({ a.open(Page.Network) }) { Text("Connect over Tailscale", color = Ivory) }
+                Action(tr("Pair a computer"), icons.QrCodeScanner) { a.open(Page.Pair) }
+                TextButton({ a.open(Page.Network) }) { Text(tr("Connect over Tailscale"), color = Ivory) }
                 TextButton({ a.open(Page.RyoTunes) }) {
                     Icon(icons.Headphones,null,Modifier.size(19.dp))
-                    Text("Open RyoTunes on this phone",Modifier.padding(start = 8.dp))
+                    Text(tr("Open RyoTunes on this phone"),Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -78,9 +79,9 @@ internal fun Welcome(a: Actions) {
 @Composable
 internal fun Appearance(s: HubState, a: Actions) {
     ScrollPage {
-        Header("Appearance", a::back)
-        Text("Choose your style", style = type.headlineLarge)
-        Text("Pick a look or match your computer.",style = type.bodyLarge, color = colors.onSurfaceVariant)
+        Header(tr("Appearance"), a::back)
+        Text(tr("Choose your style"), style = type.headlineLarge)
+        Text(tr("Pick a look or match your computer."),style = type.bodyLarge, color = colors.onSurfaceVariant)
         Design.entries.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (design in pair) {
@@ -113,14 +114,14 @@ internal fun Appearance(s: HubState, a: Actions) {
             }
         }
         Panel {
-            Toggle(icons.Sync,"Follow desktop","Match its style, colours and light or dark mode.",s.follow) {
+            Toggle(icons.Sync,tr("Follow desktop"),tr("Match its style, colours and light or dark mode."),s.follow) {
                 a.appearance(s.design,s.dark,it)
             }
-            if (s.synced == null) Toggle(icons.DarkMode,"Dark mode","",s.dark) {
+            if (s.synced == null) Toggle(icons.DarkMode,tr("Dark mode"),"",s.dark) {
                 a.appearance(s.design,it,s.follow)
             }
         }
-        if (s.onboarding) Action("Done", icons.Check, onClick = a::back)
+        if (s.onboarding) Action(tr("Done"), icons.Check, onClick = a::back)
     }
 }
 
@@ -129,41 +130,41 @@ internal fun Pairing(s: HubState, a: Actions) {
     var manual by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf("") }
     ScrollPage {
-        Header(if (s.onboarding) "Pair your computer" else "Add computer", a::back)
+        Header(if (s.onboarding) tr("Pair your computer") else tr("Add computer"), a::back)
         PairIllustration()
         if (s.pairing) {
-            Text("Connecting…", style = type.headlineSmall)
+            Text(tr("Connecting…"), style = type.headlineSmall)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
-            Text("Super + K → Phone → Pair phone", Modifier.semantics { heading() }, style = type.titleLarge)
-            Text("Only pair with a computer you trust. Sharing, remote control and Ryoni approvals start on. Manage them in Phone → Access.",
+            Text(tr("Super + K → Phone → Pair phone"), Modifier.semantics { heading() }, style = type.titleLarge)
+            Text(tr("Only pair with a computer you trust. Sharing, remote control and Ryoni approvals start on. Manage them in Phone → Access."),
                 style = type.bodyMedium, color = colors.onSurfaceVariant)
             val options = s.phoneOptions
             Panel {
-                Toggle(icons.ContentPaste,"Sync clipboard","Share new text while Hub is open.",options.clipboard) {
+                Toggle(icons.ContentPaste,tr("Sync clipboard"),tr("Share new text while Hub is open."),options.clipboard) {
                     a.phoneOptions(options.copy(clipboard = it))
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                Toggle(icons.Devices,"Stay connected","Get files and Ryoni alerts in the background.",options.alerts) {
+                Toggle(icons.Devices,tr("Stay connected"),tr("Get files and Ryoni alerts in the background."),options.alerts) {
                     a.phoneOptions(options.copy(alerts = it))
                 }
             }
-            if (s.computers.isNotEmpty()) Text("Saved computers keep their settings.",
+            if (s.computers.isNotEmpty()) Text(tr("Saved computers keep their settings."),
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
-            Action("Scan QR code",icons.QrCodeScanner) { a.scan() }
-            Action("Open a QR image",icons.Image,filled = false) { a.chooseCode() }
-            Panel { Item(icons.Hub,"Use Tailscale","Pair across different networks.",{ a.open(Page.Network) }) }
+            Action(tr("Scan QR code"),icons.QrCodeScanner) { a.scan() }
+            Action(tr("Open a QR image"),icons.Image,filled = false) { a.chooseCode() }
+            Panel { Item(icons.Hub,tr("Use Tailscale"),tr("Pair across different networks."),{ a.open(Page.Network) }) }
             if (manual) {
                 OutlinedTextField(link,{ link = it.take(1024) },Modifier.fillMaxWidth(),
-                    label = { Text("Pairing link") },singleLine = true,
+                    label = { Text(tr("Pairing link")) },singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                Action("Connect",icons.Link,filled = false,enabled = link.isNotBlank()) {
+                Action(tr("Connect"),icons.Link,filled = false,enabled = link.isNotBlank()) {
                     a.pair(link); link = ""
                 }
-            } else TextButton({ manual = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("Use a pairing link") }
+            } else TextButton({ manual = true }, Modifier.align(Alignment.CenterHorizontally)) { Text(tr("Use a pairing link")) }
             if (s.onboarding) TextButton({ a.open(Page.Home) }, Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Set up later", color = colors.onSurfaceVariant)
+                Text(tr("Set up later"), color = colors.onSurfaceVariant)
             }
         }
     }
@@ -172,9 +173,9 @@ internal fun Pairing(s: HubState, a: Actions) {
 @Composable
 internal fun Scanner(a: Actions, camera: @Composable (Modifier) -> Unit) {
     ScrollPage {
-        Header("Pair computer", a::back)
-        Text("Scan the code", style = type.headlineLarge)
-        Text("Fit the QR code from the Phone tab inside the frame.",
+        Header(tr("Pair computer"), a::back)
+        Text(tr("Scan the code"), style = type.headlineLarge)
+        Text(tr("Fit the QR code from the Phone tab inside the frame."),
             style = type.bodyLarge, color = colors.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(form.shape(form.dialog)).background(Ink)) {
@@ -191,7 +192,7 @@ internal fun Scanner(a: Actions, camera: @Composable (Modifier) -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Action("Open a QR image",icons.Image,filled = false) {
+        Action(tr("Open a QR image"),icons.Image,filled = false) {
             a.back()
             a.chooseCode()
         }

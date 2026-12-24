@@ -1,5 +1,7 @@
 package dev.ryoku.hub.binder
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.drawable.AnimatedImageDrawable
@@ -47,7 +49,7 @@ internal fun BinderHost(link: LinkClient, peer: Peer, back: () -> Unit) {
                 throw e
             } catch (e: Exception) {
                 ensureActive()
-                view = view.copy(error = (e as? LinkException)?.message ?: "Can’t open this image. Try another file.")
+                view = view.copy(error = (e as? LinkException)?.message ?: tr("Can’t open this image. Try another file."))
             } finally {
                 if (isActive) view = view.copy(busy = null)
             }
@@ -57,7 +59,7 @@ internal fun BinderHost(link: LinkClient, peer: Peer, back: () -> Unit) {
         cancel()
         if (refresh) { own = null; motion = null }
         view = BinderView(cards = view.cards,image = own?.image)
-        if (own == null) work("Drawing your card…") {
+        if (own == null) work(tr("Drawing your card…")) {
             own = client.still()
             view = view.copy(image = own?.image)
         }
@@ -66,13 +68,13 @@ internal fun BinderHost(link: LinkClient, peer: Peer, back: () -> Unit) {
         cancel()
         if (refresh) client.clearPreviews()
         view = BinderView(tab = BinderTab.Friends,cards = if (refresh) null else view.cards)
-        if (view.cards == null) work("Opening Binder…") {
+        if (view.cards == null) work(tr("Opening Binder…")) {
             view = view.copy(cards = client.list())
         }
     }
     fun detail(card: BinderEntry) {
         view = BinderView(tab = BinderTab.Detail,cards = view.cards,selected = card)
-        work("Opening card…") { view = view.copy(image = client.still(card.id).image) }
+        work(tr("Opening card…")) { view = view.copy(image = client.still(card.id).image) }
     }
     fun close() {
         val previous = view.tab
@@ -90,14 +92,14 @@ internal fun BinderHost(link: LinkClient, peer: Peer, back: () -> Unit) {
         view = BinderView(tab = BinderTab.Scan,cards = view.cards)
     }
     fun review(picked: Boolean = false, load: suspend () -> CardImage) {
-        work("Preparing picture…") {
+        work(tr("Preparing picture…")) {
             val photo = load()
             pending = photo
             view = BinderView(tab = BinderTab.Review,cards = view.cards,image = photo.image,picked = picked)
         }
     }
     val permission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        if (granted) scanner() else view = view.copy(error = "Allow camera access to scan, or choose Open image in Collection.")
+        if (granted) scanner() else view = view.copy(error = tr("Allow camera access to scan, or choose Open image in Collection."))
     }
     val pick = rememberLauncherForActivityResult(OpenDocument()) { uri ->
         if (uri != null) review(picked = true) { context.openCard(uri) }
@@ -123,24 +125,24 @@ internal fun BinderHost(link: LinkClient, peer: Peer, back: () -> Unit) {
             }
             BinderEvent.Add -> {
                 val photo = pending ?: return
-                work("Reading card…") {
+                work(tr("Reading card…")) {
                     val card = client.collect(photo.bytes)
                     pending = null
                     val cards = try { client.list() } catch (_: LinkException) { view.cards.orEmpty() }
                     view = BinderView(tab = BinderTab.Friends,cards = listOf(card) + cards.filterNot { it.id == card.id },
-                        message = "${card.name} is in your Binder")
+                        message = trf("%s is in your Binder",card.name))
                 }
             }
             BinderEvent.Motion -> {
                 if (motion != null) view = view.copy(moving = !view.moving,error = null)
-                else work("Making animation…") {
+                else work(tr("Making animation…")) {
                     motion = client.animation()
                     view = view.copy(moving = true)
                 }
             }
             BinderEvent.Share -> {
                 val data = (if (view.moving) motion?.bytes else own?.bytes) ?: return
-                work("Preparing share…") { context.shareCard(data,view.moving) }
+                work(tr("Preparing share…")) { context.shareCard(data,view.moving) }
             }
         }
     }

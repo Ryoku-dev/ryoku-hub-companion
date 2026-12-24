@@ -1,5 +1,8 @@
 package dev.ryoku.hub.ui
 
+import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
+
 private val Turn.activityOnly get() = !mine && text.isBlank() && tools.isNotEmpty()
 
 internal fun List<Turn>.transcriptRows():List<Turn> {
@@ -35,8 +38,8 @@ internal val WorkStep.done get() = state in listOf("complete","completed","done"
 
 internal fun List<WorkStep>.activitySummary():String {
     val failures=count { it.failed }
-    if (failures>0) return "$failures failed"
-    lastOrNull { it.active }?.let { return if (size==1) "Running" else "Running · "+it.name }
+    if (failures>0) return trf("%d failed",failures)
+    lastOrNull { it.active }?.let { return if (size==1) tr("Running") else trf("Running · %s",it.name) }
     return groupingBy { it.name }.eachCount().entries.sortedByDescending { it.value }.take(2)
         .joinToString("  ·  ") { (name,n) ->
             val verb=when (name) {
@@ -46,10 +49,26 @@ internal fun List<WorkStep>.activitySummary():String {
                 else -> name
             }
             when {
-                n==1 -> verb
-                verb=="search" -> "$n searches"
-                verb in listOf("command","plan update","read","edit","write","wait") -> "$n ${verb}s"
+                n==1 -> oneStep(verb)
+                verb=="search" -> trf("%d searches",n)
+                verb=="command" -> trf("%d commands",n)
+                verb=="plan update" -> trf("%d plan updates",n)
+                verb=="read" -> trf("%d reads",n)
+                verb=="edit" -> trf("%d edits",n)
+                verb=="write" -> trf("%d writes",n)
+                verb=="wait" -> trf("%d waits",n)
                 else -> "$verb ×$n"
             }
         }
+}
+
+private fun oneStep(verb: String) = when (verb) {
+    "search" -> tr("search")
+    "command" -> tr("command")
+    "plan update" -> tr("plan update")
+    "read" -> tr("read")
+    "edit" -> tr("edit")
+    "write" -> tr("write")
+    "wait" -> tr("wait")
+    else -> verb
 }
