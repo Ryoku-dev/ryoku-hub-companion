@@ -11,6 +11,7 @@ class TranslationsTest {
     @Test fun phoneLanguagePicksTheCatalogue() {
         assertEquals("pt_BR", translationLanguage("pt"))
         assertEquals("de", translationLanguage("de"))
+        assertEquals("it", translationLanguage("it"))
         assertNull(translationLanguage("en"))
         assertNull(translationLanguage("ja"))
     }

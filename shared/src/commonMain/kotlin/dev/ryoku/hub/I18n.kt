@@ -11,7 +11,7 @@ fun useTranslations(translations: Map<String, String>) { table = translations }
 
 /** The catalogue for a phone language, or null for English. */
 fun translationLanguage(language: String): String? = when (language) {
-    "es", "de", "ru", "fr", "hi" -> language
+    "es", "de", "ru", "fr", "hi", "it" -> language
     "pt" -> "pt_BR"
     else -> null
 }
