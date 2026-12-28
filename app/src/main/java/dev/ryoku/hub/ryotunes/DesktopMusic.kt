@@ -48,11 +48,17 @@ internal class DesktopMusic(
     private val progress = mutableStateMapOf<String,Int>()
     private var handingOff = false
     override val computer get() = hub.state.selected
+    override val musicAccess get() = hub.state.desktop?.music == true
+    override val canOpenDesktop get() = hub.state.desktop?.controls == true
     override val unavailable get() = when {
         hub.state.desktop == null -> tr("Connect to your desktop to see its downloads.")
         hub.state.desktop?.music != true || hub.state.desktop?.files != true ->
             tr("Enable Music and Files in Super + K → Phone.")
         else -> null
+    }
+
+    override fun openDesktop(computer: Computer) {
+        if (canOpenDesktop && musicAccess && computer == this.computer) hub.control("openTunes")
     }
 
     override suspend fun page(computer: Computer, offset: Int): DownloadPage {

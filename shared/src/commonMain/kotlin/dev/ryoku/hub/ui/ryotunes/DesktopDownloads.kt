@@ -24,6 +24,10 @@ data class DownloadPage(val items: List<DesktopDownload>, val next: Int?)
 interface DesktopLibrary {
     val computer: Computer?
     val unavailable: String?
+    // The desktop grants RyoTunes and window control separately, and the library needs only the first.
+    val musicAccess: Boolean
+    val canOpenDesktop: Boolean
+    fun openDesktop(computer: Computer)
     suspend fun shelf(computer: Computer, kind: Shelf, playlist: String?, offset: Int): DesktopShelf
     fun playOnDesktop(computer: Computer, entry: MusicItem)
     suspend fun page(computer: Computer, offset: Int): DownloadPage

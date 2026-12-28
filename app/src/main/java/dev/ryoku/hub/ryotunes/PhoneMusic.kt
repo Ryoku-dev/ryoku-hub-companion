@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import java.security.KeyStore
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.runtime.*
@@ -21,6 +22,7 @@ class HubApp : Application() {
     override fun onCreate() {
         super.onCreate()
         dev.ryoku.hub.loadTranslations(resources)
+        scope.launch(Dispatchers.IO) { dropGoogleAccess() }
     }
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -29,7 +31,21 @@ class HubApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     internal val collection by lazy { RyoCollection(this,scope) }
     internal val player by lazy { RyoPlayer(this,scope,collection::played) }
+
+    // The old RyoTunes sign-in left a Google refresh token and the key that sealed it.
+    private fun dropGoogleAccess() {
+        val stored = getSharedPreferences("youtube-access",0)
+        val keys = legacyGoogleKeys(stored.all.keys)
+        if (keys.isEmpty()) return
+        stored.edit().apply { keys.forEach { remove(it) } }.apply()
+        runCatching {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (store.containsAlias("dev.ryoku.hub.youtube")) store.deleteEntry("dev.ryoku.hub.youtube")
+        }
+    }
 }
+
+internal fun legacyGoogleKeys(stored: Set<String>) = listOf("linked","refresh").filter { it in stored }
 
 internal class PhoneMusic(
     private val activity: ComponentActivity,
@@ -125,7 +141,6 @@ internal class PhoneMusic(
     override fun cancelDownload(track: RyoTrack) = catalog.cancelDownload(track)
     override fun removeDownload(track: RyoTrack) = catalog.removeDownload(track)
     override suspend fun findAlbums() = catalog.findAlbums()
-    override val youtubeAccount = dev.ryoku.hub.ryotunes.youtube.PhoneYouTubeAccount(activity,hub)
     override fun playlistId(url: String) = dev.ryoku.hub.ryotunes.youtube.playlistId(url)
     override suspend fun youtubeCollection(id: String) = youtubeMusic.collection(id)
     @Composable override fun Video(player: RyoPlayback, modifier: androidx.compose.ui.Modifier, onClose: () -> Unit) =

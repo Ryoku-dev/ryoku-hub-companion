@@ -11,6 +11,25 @@ data class YouTubeCard(val id: String, val title: String, val subtitle: String, 
 }
 
 data class YouTubeShelf(val title: String, val cards: List<YouTubeCard>)
+
+data class YouTubeLibrary(
+    val songs: List<RyoTrack> = emptyList(),
+    val playlists: List<YouTubeCard> = emptyList(),
+    val next: String? = null
+) {
+    suspend fun allSongs(load: suspend (String) -> YouTubeLibrary): List<RyoTrack> {
+        val items = songs.toMutableList()
+        val seen = mutableSetOf<String>()
+        var cursor = next
+        while (cursor != null) {
+            check(seen.add(cursor))
+            val page = load(cursor)
+            items.addAll(page.songs)
+            cursor = page.next
+        }
+        return items.distinctBy { it.id }
+    }
+}
 data class YouTubePage(
     val songs: List<RyoTrack> = emptyList(), val shelves: List<YouTubeShelf> = emptyList(),
     val heading: String = "", val top: YouTubeCard? = null,

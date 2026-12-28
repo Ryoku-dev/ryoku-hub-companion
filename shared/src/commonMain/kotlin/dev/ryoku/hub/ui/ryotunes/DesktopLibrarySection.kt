@@ -18,8 +18,13 @@ import kotlinx.coroutines.launch
 data class DesktopSong(val entry: MusicItem, val playable: RyoTrack?)
 data class DesktopShelf(val items: List<DesktopSong>, val next: Int?)
 
-private fun DesktopShelf.youtubeSongs() = YouTubeLibrary(
-    songs = items.mapNotNull { it.playable }, next = next?.toString()
+internal fun DesktopShelf.asLibrary() = YouTubeLibrary(
+    items.mapNotNull { it.playable },
+    items.filter { it.entry.playlist }.map { row ->
+        val entry = row.entry
+        YouTubeCard(entry.id,entry.title,if (entry.count >= 0) songCount(entry.count) else "","")
+    },
+    next?.toString()
 )
 
 private class ShelfBrowser {
@@ -44,7 +49,7 @@ private class ShelfBrowser {
 internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: String?) {
     val library = a.desktopLibrary
     val pc = library.computer
-    if (pc == null || a.youtubeAccount.desktop != pc) {
+    if (pc == null || !library.musicAccess) {
         Panel {
             Item(icons.Computer,pc?.name ?: tr("Connect RyoTunes"),if (pc == null) tr("Browse your desktop music here")
                 else tr("Check the connection and Music access in Super + K"),a::connectDevices)
@@ -77,8 +82,8 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
             else IconButton({ revision++ }) { Icon(icons.Refresh,tr("Sync desktop library")) }
         }
         if (likes.failed && lists.failed) {
-            Text(trf("Check your music source and sign-in on %s.",pc.name),style = type.bodyMedium,color = colors.onSurfaceVariant)
-            if (a.youtubeAccount.canOpenDesktop) TextButton({ a.youtubeAccount.openDesktop(pc) }) { Text(tr("Open RyoTunes on PC")) }
+            Text(tr("Couldn’t load your library. Check your connection and retry."),style = type.bodyMedium,color = colors.onSurfaceVariant)
+            if (library.canOpenDesktop) TextButton({ library.openDesktop(pc) }) { Text(tr("Open RyoTunes on PC")) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (kind in listOf(Shelf.Liked,Shelf.Playlists)) {
@@ -116,8 +121,8 @@ internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: Stri
                 val first = current.page
                 IconButton({
                     a.sheets.downloads = DownloadRequest(playable) {
-                        first.youtubeSongs().allSongs { offset ->
-                            library.shelf(pc,kind,playlistId,offset.toInt()).youtubeSongs()
+                        first.asLibrary().allSongs { offset ->
+                            library.shelf(pc,kind,playlistId,offset.toInt()).asLibrary()
                         }
                     }
                     dismiss()

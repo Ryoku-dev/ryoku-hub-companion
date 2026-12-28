@@ -1,6 +1,7 @@
 package dev.ryoku.hub.ui
 
 import dev.ryoku.hub.tr
+import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -24,7 +25,7 @@ private val historySaver = listSaver<List<YouTubeCard>, String>(
 @Composable
 internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,active: String?,
                             searching: Boolean,settled: Boolean,open: OpenShelf,search: () -> Unit) {
-    var account by rememberSaveable { mutableStateOf(false) }
+    var library by rememberSaveable { mutableStateOf(false) }
     var history by rememberSaveable(stateSaver = historySaver) { mutableStateOf(emptyList()) }
     var text by rememberSaveable { mutableStateOf("") }
     var shared by rememberSaveable { mutableStateOf<String?>(null) }
@@ -32,7 +33,6 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
     var retry by remember { mutableIntStateOf(0) }
     val collection = history.lastOrNull()
     val home = !searching && collection == null
-    if (home) LaunchedEffect(a.youtubeAccount) { a.youtubeAccount.restore() }
     val section = when {
         home -> YouTubeSection.Home
         collection != null -> YouTubeSection.Collection
@@ -84,8 +84,8 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { error = e }
     }
-    if (home && account) {
-        AccountPage(a,data,active) { account = false }
+    if (home && library) {
+        DesktopLibraryPage(a,data,active) { library = false }
         return
     }
     Column(Modifier.fillMaxSize()) {
@@ -133,11 +133,10 @@ internal fun YouTubeBrowser(a: RyoSession,data: RyoLibrary,index: RyoIndex,activ
                         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Text("YouTube Music",Modifier.weight(1f),style = type.titleLarge,maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
-                        if (a.youtubeAccount.authorizing) {
-                            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp),strokeWidth = 2.dp)
-                        } else if (a.youtubeAccount.signedIn) {
-                            FilledTonalButton({ account = true },shape = form.action) { Text(tr("Account")) }
-                        } else FilledTonalButton({ account = true },shape = form.action) { Text(tr("Sign in")) }
+                        IconButton({ library = true }) {
+                            val pc = a.desktopLibrary.computer?.name
+                            Icon(icons.Computer,pc?.let { trf("Library on %s",it) } ?: tr("Library on your computer"))
+                        }
                         IconButton(search) { Icon(icons.Search,tr("Search YouTube Music")) }
                     }
                 }
