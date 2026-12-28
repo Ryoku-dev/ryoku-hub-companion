@@ -113,7 +113,8 @@ fun WaitingSheet(job:WaitingJob,dismiss:()->Unit,asking:(Boolean)->Unit={},save:
             if (job.turn.state==PendingState.Unsure) Text(pendingDoubt(job.turn),style=type.bodyMedium,
                 color=colors.onSurfaceVariant)
             words?.let { typed ->
-                OutlinedTextField(typed,{ if (it.length<=4000) words=it },Modifier.fillMaxWidth(),minLines=3,maxLines=7,shape=form.panel)
+                OutlinedTextField(typed,{ if (it.length<=4000) words=it },Modifier.fillMaxWidth(),minLines=3,maxLines=7,shape=form.panel,
+                    label={ Text(tr("Task")) })
                 Action(tr("Save"),icons.Check,enabled=typed.isNotBlank()) { save(typed.trim()) }
                 return@Column
             }
