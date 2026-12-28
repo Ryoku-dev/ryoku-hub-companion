@@ -1389,6 +1389,30 @@ class RyoniDeskTest {
             assertEquals(listOf("Going out"), fake.said)
         }
 
+    // The sender can take a waiting job while the Edit sheet still holds the typed words. The sheet
+    // must learn the desk refused, keep the words, and say the sentence the desk answered with.
+    @Test fun typedWordsStayWhenTheSenderTookTheJob() =
+        runBlocking {
+            val fake = Fake()
+            val where = desk(fake, this)
+            where.refresh(peer)
+            val held = CompletableDeferred<Unit>()
+            fake.gate = held
+            fake.entered = CompletableDeferred()
+            where.add(message("Going out"))
+            fake.entered!!.await()
+            val stuck = where.jobs.value.single()
+            assertEquals(JobState.Sending, stuck.state)
+            assertEquals(
+                "Hub is still sending that message. Wait for it to finish.",
+                saveTyped(where, peer, stuck.id, "new words"),
+            )
+            assertEquals("Going out", where.jobs.value.single().text)
+            held.complete(Unit)
+            await { where.jobs.value.isEmpty() }
+            assertEquals("Your computer is not answering.", saveTyped(where, peer, stuck.id, "new words"))
+        }
+
     @Test fun deletingTheCopiesKeepsWhatThePhoneStillOwes() =
         runBlocking {
             val fake = Fake()

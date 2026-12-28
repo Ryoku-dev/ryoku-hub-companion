@@ -99,7 +99,7 @@ private fun PhoneRow(open:()->Unit,mark:@Composable ()->Unit,words:@Composable C
 // One waiting job in full, with the moves its state allows. asking says whether "Remove it?" is up.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WaitingSheet(job:WaitingJob,dismiss:()->Unit,asking:(Boolean)->Unit={},save:(String)->Unit={},act:(String)->Unit) {
+fun WaitingSheet(job:WaitingJob,dismiss:()->Unit,asking:(Boolean)->Unit={},save:(String)->Unit={},trouble:String?=null,act:(String)->Unit) {
     // A task has no page of its own to go back to, so its words are changed here.
     var words by rememberSaveable(job.turn.id) { mutableStateOf<String?>(null) }
     var removing by remember(job.turn.id) { mutableStateOf(false) }
@@ -115,6 +115,7 @@ fun WaitingSheet(job:WaitingJob,dismiss:()->Unit,asking:(Boolean)->Unit={},save:
             words?.let { typed ->
                 OutlinedTextField(typed,{ if (it.length<=4000) words=it },Modifier.fillMaxWidth(),minLines=3,maxLines=7,shape=form.panel,
                     label={ Text(tr("Task")) })
+                if (!trouble.isNullOrEmpty()) Text(trouble,style=type.bodyMedium,color=colors.primary)
                 Action(tr("Save"),icons.Check,enabled=typed.isNotBlank()) { save(typed.trim()) }
                 return@Column
             }

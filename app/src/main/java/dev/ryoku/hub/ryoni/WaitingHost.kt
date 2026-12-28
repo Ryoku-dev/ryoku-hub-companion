@@ -96,6 +96,8 @@ internal fun WaitingJobSheet(desk:RyoniDesk,peer:Peer,waiting:WaitingJob,memory:
     var replacing by remember(id) { mutableStateOf(false) }
     var leaving by remember(id) { mutableStateOf(false) }
     var removing by remember(id) { mutableStateOf(false) }
+    var typing by remember(id) { mutableStateOf(false) }
+    var trouble by remember(id) { mutableStateOf<String?>(null) }
     val box=ownKey(peer.id,newTask)
     // Nothing sends the order from under an open sheet or its question. Closed, turned or left for another
     // app, it is let go and goes out like any other. Left on a question the screen going off is no answer:
@@ -120,7 +122,19 @@ internal fun WaitingJobSheet(desk:RyoniDesk,peer:Peer,waiting:WaitingJob,memory:
         }
     }
     fun takeBack() = leave { takeBack(desk,peer.id,id,drafts,memory) }
-    WaitingSheet(waiting,dismiss,{ removing=it },{ words -> leave { desk.edit(peer.id,id,text=words) } }) { option ->
+    // The background sender can take the job while the words are still being typed. A refused save keeps
+    // the sheet open and says the sentence the desk gave; the words never vanish without a word.
+    fun keep(words:String) {
+        if (typing) return
+        typing=true
+        trouble=null
+        scope.launch {
+            trouble=saveTyped(desk,peer.id,id,words)
+            typing=false
+            if (trouble==null) dismiss()
+        }
+    }
+    WaitingSheet(waiting,dismiss,{ removing=it },::keep,trouble) { option ->
         when (option) {
             // Closing lets go of it, and letting go sends.
             "send" -> dismiss()
@@ -136,3 +150,10 @@ internal fun WaitingJobSheet(desk:RyoniDesk,peer:Peer,waiting:WaitingJob,memory:
     }
     if (replacing) ReplaceDraft({ replacing=false }) { takeBack() }
 }
+
+// Save the words typed in the sheet: null when the desk took them, else the sentence it answered with.
+// Every refusal leaves the job as it was, so the sheet can keep the words and show this.
+internal suspend fun saveTyped(desk:RyoniDesk,peer:String,id:String,words:String):String? =
+    try { desk.edit(peer,id,text=words); null }
+    catch (e:CancellationException) { throw e }
+    catch (e:LinkException) { e.message ?: tr("Your computer is not answering.") }
