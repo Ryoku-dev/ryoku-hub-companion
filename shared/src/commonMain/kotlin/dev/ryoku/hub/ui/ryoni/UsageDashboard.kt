@@ -22,7 +22,8 @@ data class UsageDay(val date:String,val tokens:Long,val cost:String,val amount:D
 data class UsageSource(val name:String,val tokens:Long,val cost:String)
 data class UsageLimit(val title:String,val used:Float?,val reset:String,val balance:String)
 data class ProwlTotals(val indexed:Int,val queries:Long,val saved:Long,val answers:Long,val incomplete:Boolean)
-data class WorkSummary(val title:String,val detail:String,val date:String,val failed:Boolean=false,val reason:String="")
+// bot names who owes the row, so a reason never lands on another bot's line.
+data class WorkSummary(val title:String,val detail:String,val date:String,val failed:Boolean=false,val reason:String="",val bot:String="")
 data class UsageSummary(val days:Int,val chats:Int,val total:Long,val input:Long,val output:Long,val cacheRead:Long,val cacheWrite:Long,
                         val calls:Long,val cost:String,val limited:Boolean,val daily:List<UsageDay>,
                         val providers:List<UsageSource>,val limits:List<UsageLimit>,val prowl:ProwlTotals?,

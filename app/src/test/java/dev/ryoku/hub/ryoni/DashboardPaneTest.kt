@@ -27,4 +27,14 @@ class DashboardPaneTest {
             WorkItem("Wait","Its own words","Pip","held",updated=4))
         assertEquals(listOf("Pick a model first.",""),data.explained(tasks).recent.map { it.reason })
     }
+
+    // Two computers, two bots, one title: a row must carry its own bot's reason, not the newest one's.
+    @Test fun twoBotsOneTitleGetTheirOwnReasons() {
+        val data=JSONObject("""{"usage":{"totals":{}},"recent":[
+          {"title":"Ship","bot":"Orbit","state":"held","failed":true},
+          {"title":"Ship","bot":"Pip","state":"held","failed":true}]}""").summary()
+        val tasks=listOf(WorkItem("Ship","Orbit out of credits","Orbit","held",updated=1,failed=true),
+            WorkItem("Ship","Pip hit a model error","Pip","held",updated=2,failed=true))
+        assertEquals(listOf("Orbit out of credits","Pip hit a model error"),data.explained(tasks).recent.map { it.reason })
+    }
 }

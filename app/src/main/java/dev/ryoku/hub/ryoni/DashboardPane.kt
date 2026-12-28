@@ -24,7 +24,8 @@ internal fun JSONObject.summary():UsageSummary {
         // The same word the task board has for the stage the computer names.
         val state=WorkItem("","","",it.optString("state"),failed=it.optBoolean("failed")).status
         WorkSummary(it.optString("title"),listOf(it.optString("bot"),state)
-            .filter { part->part.isNotEmpty() }.joinToString(" · "),stamp(it.optLong("at")),it.optBoolean("failed"))
+            .filter { part->part.isNotEmpty() }.joinToString(" · "),stamp(it.optLong("at")),it.optBoolean("failed"),
+            bot=it.optString("bot"))
     }
     return UsageSummary(usage.optInt("days"),usage.optInt("conversations"),totals.optLong("tokens"),totals.optLong("input"),
         totals.optLong("output"),totals.optLong("cacheRead"),totals.optLong("cacheWrite"),totals.optLong("calls"),
@@ -59,9 +60,10 @@ internal fun JSONObject.summary():UsageSummary {
         },work("recent"),work("upcoming"))
 }
 
-// The usage page says that a task failed, the task list also why.
+// The usage page says that a task failed, the task list also why. A reason belongs to one bot: two
+// bots with a task of the same title must not get each other's.
 internal fun UsageSummary.explained(tasks:List<WorkItem>) = copy(recent=recent.map { row ->
-    if (!row.failed) row else row.copy(reason=tasks.filter { it.failed && it.title==row.title }
+    if (!row.failed) row else row.copy(reason=tasks.filter { it.failed && it.title==row.title && it.bot==row.bot }
         .maxByOrNull { it.updated }?.detail.orEmpty())
 })
 
