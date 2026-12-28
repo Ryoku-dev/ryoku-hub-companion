@@ -105,6 +105,12 @@ internal fun List<ThreadItem>.previewLimit(position:Int,drafts:Set<String>):Int 
     return if (position<3 || priority>0) maxOf(4,priority) else 0
 }
 
+// The number the Drafts chip shows. It runs through the same filter the chip opens, so the number and
+// the rows under it cannot drift apart on one computer, on two, or with a project chosen. begun counts
+// the new threads the phone holds words for, which ride above the rows as their own lines.
+internal fun WorkIndex.draftCount(project:String,drafts:Set<String>,begun:Int):Int =
+    threadGroups(project,"",ThreadFilter.Drafts,drafts).values.sumOf { it.size }+begun
+
 internal fun ThreadItem.organizeActions() = when (state) {
     "attention" -> emptyList()
     "working" -> listOf("snooze")
@@ -173,7 +179,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
         val rows = index.threads.filter { project.isEmpty() || it.projectKey==project }
         listOf(ThreadFilter.Attention to rows.count { it.state=="attention" },
             ThreadFilter.Working to rows.count { it.state=="working" },
-            ThreadFilter.Drafts to rows.count { it.key in drafts }+begun.size)
+            ThreadFilter.Drafts to index.draftCount(project,drafts,begun.size))
     }
     fun switch(next:ThreadFilter) {
         filter = if (next==filter) ThreadFilter.Recent else next

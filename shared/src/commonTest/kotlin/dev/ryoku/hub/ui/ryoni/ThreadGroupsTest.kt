@@ -30,6 +30,19 @@ class ThreadGroupsTest {
         assertEquals(listOf("3"),rows(ThreadFilter.History,query="topic 3"))
     }
 
+    // The number on the Drafts chip runs through the same filter the chip opens: it agrees across two
+    // projects and with one chosen, begun rows ride on top, and a thread that only waits is none.
+    @Test fun draftChipCountMatchesTheRowsUnderIt() {
+        val drafts=setOf("1","2","6","no-such-thread")
+        for (project in listOf("",hub.id,tunes.id)) {
+            val shown=index.threadGroups(project,"",ThreadFilter.Drafts,drafts).values.flatten()
+            assertEquals(shown.size+3,index.draftCount(project,drafts,3),"project $project")
+        }
+        assertEquals(2,index.threadGroups(hub.id,"",ThreadFilter.Drafts,drafts).values.sumOf { it.size })
+        assertEquals(3,index.threadGroups("","",ThreadFilter.Drafts,drafts).values.sumOf { it.size })
+        assertEquals(0,index.draftCount("",setOf(),0))
+    }
+
     @Test fun workingThreadsAndDraftsStayVisiblePastTheOverviewLimit() {
         val focused=(1..5).map { thread(it.toString(),hub,"attention") }+
             thread("6",hub,"working")+thread("7",hub)+thread("8",hub)
