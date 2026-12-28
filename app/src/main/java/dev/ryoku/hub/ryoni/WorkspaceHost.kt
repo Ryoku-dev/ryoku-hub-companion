@@ -230,7 +230,7 @@ internal fun WorkspaceHost(desk:RyoniDesk, link:LinkClient, paired:List<Peer>, s
 
     fun respond(item:Review,reply:Reply,owner:String) {
         val to=peerOf(owner) ?: return
-        if (blockOf(owner).isNotEmpty() || error!=null) return
+        if (blockOf(owner).isNotEmpty()) return
         action(owner) {
             try { link.onDesktop(to) { json("ryoni/review/"+item.id.ticket(),item.payload(reply)) } }
             catch (e:LinkException) { if (e.reason=="approvals") refusals[owner]=rights(owner); throw e }
@@ -618,6 +618,7 @@ internal fun WorkspaceHost(desk:RyoniDesk, link:LinkClient, paired:List<Peer>, s
                         trashed?.let { row -> DeletedNote(row.title,liveOf(row.peer) && !commands.on(row.peer),{ restore(row) },
                             Modifier.align(Alignment.BottomCenter)) }
                     },unsent=ownKey(writer(project),newTask).let { !drafts[it].isNullOrBlank() || it in memory.media },
+                    begun=begunThreads(shown,drafts,memory.media),openBegun={ openTask(it,"") },
                     queued=queued,openJob={ held=it.turn.id },done=done)
             }
             WorkTab.Dashboard -> owned {
@@ -671,7 +672,7 @@ internal fun WorkspaceHost(desk:RyoniDesk, link:LinkClient, paired:List<Peer>, s
             WorkTab.Review -> ReviewPane(listed.reviews,attention,{ blockOf(it.peer) },
                 (listed.reviews.filter { it.waits }.map { it.peer }+questions.map { it.peer }).distinct().map(::blockOf)
                     .filter { it.isNotEmpty() }.distinct().joinToString("\n"),
-                { !commands.on(it.peer) && error==null },::change,{ item,reply -> respond(item,reply,item.peer) },
+                { !commands.on(it.peer) },::change,{ item,reply -> respond(item,reply,item.peer) },
                 questions.size,names,on={ nameOf(it.peer) },away=away,move=blankMove) {select(WorkTab.Tasks)}
             WorkTab.Bots -> owned {
                 if (!hereLive) DeskWaiting(trf("Bots answer when %s is on.",hereName),::reload)

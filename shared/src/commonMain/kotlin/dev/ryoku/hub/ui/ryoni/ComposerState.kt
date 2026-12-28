@@ -60,8 +60,8 @@ internal fun pendingLine(turn:PendingTurn):String = when (turn.state) {
 internal fun pendingRuns(state:PendingState,busy:Boolean) =
     state==PendingState.Sending || state==PendingState.Sent && busy
 
-// What a turn's menu holds: only the moves that fit it, in the order the person reads them. A task has
-// no composer to come back to, so its rows do not offer taking the words back.
+// What a turn's menu holds: only the moves that fit it, in the order the person reads them. A message
+// whose thread the list does not have has no composer to come back to: back is false for it.
 internal fun pendingOptions(turn:PendingTurn,back:Boolean=true):List<String> =
     listOf("send","edit","again","copy","remove").filter { fits(turn,it,back) }
 

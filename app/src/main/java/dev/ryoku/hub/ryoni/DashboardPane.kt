@@ -24,7 +24,7 @@ internal fun JSONObject.summary():UsageSummary {
         // The same word the task board has for the stage the computer names.
         val state=WorkItem("","","",it.optString("state"),failed=it.optBoolean("failed")).status
         WorkSummary(it.optString("title"),listOf(it.optString("bot"),state)
-            .filter { part->part.isNotEmpty() }.joinToString(" · "),stamp(it.optLong("at")))
+            .filter { part->part.isNotEmpty() }.joinToString(" · "),stamp(it.optLong("at")),it.optBoolean("failed"))
     }
     return UsageSummary(usage.optInt("days"),usage.optInt("conversations"),totals.optLong("tokens"),totals.optLong("input"),
         totals.optLong("output"),totals.optLong("cacheRead"),totals.optLong("cacheWrite"),totals.optLong("calls"),
@@ -59,6 +59,12 @@ internal fun JSONObject.summary():UsageSummary {
         },work("recent"),work("upcoming"))
 }
 
+// The usage page says that a task failed, the task list also why.
+internal fun UsageSummary.explained(tasks:List<WorkItem>) = copy(recent=recent.map { row ->
+    if (!row.failed) row else row.copy(reason=tasks.filter { it.failed && it.title==row.title }
+        .maxByOrNull { it.updated }?.detail.orEmpty())
+})
+
 @Composable
 internal fun DashboardPane(desk:RyoniDesk,peer:Peer,refresh:Int,index:WorkIndex,reviews:Int,live:Boolean,
                            select:(WorkTab)->Unit) {
@@ -75,6 +81,6 @@ internal fun DashboardPane(desk:RyoniDesk,peer:Peer,refresh:Int,index:WorkIndex,
         numbers.savedAt>0L -> trf("Saved %s",savedClock(numbers.savedAt))
         else -> ""
     }
-    UsageDashboard(numbers?.usage,null,{retry++},index.threads.count {it.state=="working"},reviews,
+    UsageDashboard(numbers?.usage?.explained(index.tasks),null,{retry++},index.threads.count {it.state=="working"},reviews,
         index.tasks.count {it.state !in listOf("done","canceled","cancelled","complete")},select,saved)
 }

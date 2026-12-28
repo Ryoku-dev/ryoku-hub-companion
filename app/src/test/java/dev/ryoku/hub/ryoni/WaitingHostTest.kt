@@ -1,10 +1,12 @@
 package dev.ryoku.hub.ryoni
 
+import dev.ryoku.hub.ui.BegunThread
 import dev.ryoku.hub.ui.Computer
 import dev.ryoku.hub.ui.PendingState
 import dev.ryoku.hub.ui.Project
 import dev.ryoku.hub.ui.ThreadItem
 import dev.ryoku.hub.ui.WorkIndex
+import dev.ryoku.hub.ui.ownKey
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -40,6 +42,17 @@ class WaitingHostTest {
         assertEquals(listOf(peer, other, peer), rows.map { it.peer })
         // One computer: the rows as they were, and only its own.
         assertEquals(listOf("No project", "No project"), waitingRows(jobs, two.take(1), pages).map { it.where })
+    }
+
+    @Test fun aNewThreadBegunAndLeftHasARow() {
+        val other = "d".repeat(32)
+        val two = listOf(Computer(peer, "desktop"), Computer(other, "laptop"))
+        val picture = Attachment("a.png", "image/png", "eA==", null)
+        val drafts = mapOf(ownKey(peer, newTask) to "\nFirst line\nsecond", ownKey(other, newTask) to "  ", ownKey(other, known) to "a reply")
+        assertEquals(listOf(BegunThread(peer, "First line", "desktop")), begunThreads(two, drafts, emptyMap()))
+        assertEquals(listOf(BegunThread(peer, "First line")), begunThreads(two.take(1), drafts, emptyMap()))
+        // Only a picture: still something somebody would miss.
+        assertEquals(listOf(BegunThread(other, "")), begunThreads(two.drop(1), drafts, mapOf(ownKey(other, newTask) to listOf(picture))))
     }
 
     // A computer that is away or locked takes nothing now, and its rows say so to the sheet.

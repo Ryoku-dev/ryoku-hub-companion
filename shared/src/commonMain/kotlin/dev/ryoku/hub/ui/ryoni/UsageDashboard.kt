@@ -22,7 +22,7 @@ data class UsageDay(val date:String,val tokens:Long,val cost:String,val amount:D
 data class UsageSource(val name:String,val tokens:Long,val cost:String)
 data class UsageLimit(val title:String,val used:Float?,val reset:String,val balance:String)
 data class ProwlTotals(val indexed:Int,val queries:Long,val saved:Long,val answers:Long,val incomplete:Boolean)
-data class WorkSummary(val title:String,val detail:String,val date:String)
+data class WorkSummary(val title:String,val detail:String,val date:String,val failed:Boolean=false,val reason:String="")
 data class UsageSummary(val days:Int,val chats:Int,val total:Long,val input:Long,val output:Long,val cacheRead:Long,val cacheWrite:Long,
                         val calls:Long,val cost:String,val limited:Boolean,val daily:List<UsageDay>,
                         val providers:List<UsageSource>,val limits:List<UsageLimit>,val prowl:ProwlTotals?,
@@ -133,6 +133,8 @@ fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,r
                     Column(Modifier.weight(1f)) {
                         Text(row.title,style=type.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                         Text(row.detail,style=type.bodySmall,color=colors.onSurfaceVariant)
+                        if (row.reason.isNotBlank()) Text(row.reason,style=type.bodySmall,color=colors.primary,
+                            maxLines=3,overflow=TextOverflow.Ellipsis)
                     }
                     Text(row.date,style=type.labelMedium)
                     Icon(icons.ChevronRight,null,Modifier.size(18.dp))

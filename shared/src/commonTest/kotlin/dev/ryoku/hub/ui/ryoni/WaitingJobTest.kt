@@ -11,7 +11,7 @@ class WaitingJobTest {
     @Test fun aWaitingMessageCannotBeTurnedIntoANewThread() {
         assertEquals(listOf("send","copy","remove"),WaitingJob(turn,"local","Notes",thread="t").options())
         assertEquals(listOf("send","edit","copy","remove"),WaitingJob(turn,"local","No project").options())
-        assertEquals(listOf("send","copy","remove"),WaitingJob(turn,"","New task",task=true).options())
+        assertEquals(listOf("send","edit","copy","remove"),WaitingJob(turn,"","New task",task=true).options())
     }
 
     @Test fun nothingIsOfferedToGoNowWhileItsComputerDoesNotAnswer() {

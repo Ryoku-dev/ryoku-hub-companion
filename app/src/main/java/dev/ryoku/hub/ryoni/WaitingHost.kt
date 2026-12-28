@@ -37,6 +37,15 @@ internal fun waitingJobs(jobs:List<OutboxJob>,peer:String,index:WorkIndex,name:S
                 files=job.attachments.map { JobFile(it.name,it.data.isNotEmpty()) },peer=job.peer)
         }
 
+// The new threads begun on this phone and not started, one for each computer.
+internal fun begunThreads(shown:List<Computer>,drafts:Map<String,String>,media:Map<String,List<Attachment>>):List<BegunThread> =
+    shown.mapNotNull { computer ->
+        val box=ownKey(computer.id,newTask)
+        val words=drafts[box].orEmpty().trim()
+        if (words.isEmpty() && media[box].isNullOrEmpty()) null
+        else BegunThread(computer.id,words.lineSequence().first(),if (shown.size>1) computer.name else "")
+    }
+
 // Puts a waiting order back on the new thread page: its words, its files and what was chosen for it.
 internal suspend fun takeBack(desk:RyoniDesk,peer:String,id:String,drafts:MutableMap<String,String>,memory:ConversationMemory) {
     val job=desk.jobs.value.firstOrNull { it.id==id && it.peer==peer } ?: return
@@ -111,7 +120,7 @@ internal fun WaitingJobSheet(desk:RyoniDesk,peer:Peer,waiting:WaitingJob,memory:
         }
     }
     fun takeBack() = leave { takeBack(desk,peer.id,id,drafts,memory) }
-    WaitingSheet(waiting,dismiss,{ removing=it }) { option ->
+    WaitingSheet(waiting,dismiss,{ removing=it },{ words -> leave { desk.edit(peer.id,id,text=words) } }) { option ->
         when (option) {
             // Closing lets go of it, and letting go sends.
             "send" -> dismiss()

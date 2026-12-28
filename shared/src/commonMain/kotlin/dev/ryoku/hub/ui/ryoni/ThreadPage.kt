@@ -150,7 +150,7 @@ fun ThreadPage(entry:ThreadItem,project:String,chat:Transcript?,editor:ThreadEdi
                 rows(held)
                 if (requests.isNotEmpty()) item("requests") {
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        for (item in requests) ReviewCard(item,why,!pending && error==null,reply,computer=editor.name)
+                        for (item in requests) ReviewCard(item,why,!pending,reply,computer=editor.name)
                         RequestsNote(why)
                     }
                 }

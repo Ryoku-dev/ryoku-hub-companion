@@ -124,6 +124,10 @@ internal fun ThreadItem.standing(done:Boolean):String = when {
     else -> ""
 }
 
+// A new thread somebody began to write and has not started: its computer, its first words, and where it
+// goes when there are several.
+data class BegunThread(val peer:String,val title:String,val where:String="")
+
 // What a thread's row says about the words the phone still owes it, and whether one of them came back
 // unsent. Only the refusal is the primary colour: a send that waits is the phone's own errand.
 internal fun waitingLine(rows:List<PendingTurn>):Pair<String,Boolean> = when {
@@ -140,6 +144,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                waiting:Map<String,List<PendingTurn>> = emptyMap(),
                organize:(ThreadItem,ThreadAction)->Unit = {_,_->}, moves:(ThreadItem)->ThreadMoves={ ThreadMoves() },
                unsent:Boolean=false,
+               begun:List<BegunThread> = emptyList(), openBegun:(String)->Unit = {},
                blank:ThreadsBlank?=null, blankMove:(ComputerMove)->Unit = {},
                queued:List<WaitingJob> = emptyList(), openJob:(WaitingJob)->Unit = {},
                bin:(()->Unit)?=null,
@@ -159,16 +164,16 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
     val selected = index.projects.find { it.key==project }
     val history = filter==ThreadFilter.History
     val overview = project.isEmpty() && query.isBlank() && (history || filter==ThreadFilter.Recent)
-    // A thread the phone still owes words belongs to Drafts as much as one with typed words in it.
+    // A thread the phone still owes words stays in view like a draft, but only typed words are one.
     val holding = drafts+waiting.keys
-    val groups = remember(index.threads,index.projects,project,query,filter,holding) {
-        index.threadGroups(project,query,filter,holding)
+    val groups = remember(index.threads,index.projects,project,query,filter,holding,drafts) {
+        index.threadGroups(project,query,filter,if (filter==ThreadFilter.Drafts) drafts else holding)
     }
-    val counts = remember(index.threads,project,holding) {
+    val counts = remember(index.threads,project,drafts,begun) {
         val rows = index.threads.filter { project.isEmpty() || it.projectKey==project }
         listOf(ThreadFilter.Attention to rows.count { it.state=="attention" },
             ThreadFilter.Working to rows.count { it.state=="working" },
-            ThreadFilter.Drafts to rows.count { it.key in holding })
+            ThreadFilter.Drafts to rows.count { it.key in drafts }+begun.size)
     }
     fun switch(next:ThreadFilter) {
         filter = if (next==filter) ThreadFilter.Recent else next
@@ -224,10 +229,13 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                 shape=form.action,label={ Text("${kind.label}  $n",style=type.labelMedium) },
                 leadingIcon=if (filter==kind) ({ Icon(icons.Check,null,Modifier.size(16.dp)) }) else null)
         }
-        val owed=if (filter==ThreadFilter.Recent || filter==ThreadFilter.Drafts) queued.shown(project,query) else emptyList()
+        val owed=if (filter==ThreadFilter.Recent) queued.shown(project,query) else emptyList()
+        val written=if (filter==ThreadFilter.Recent || filter==ThreadFilter.Drafts) begun.filter {
+            query.isBlank() || it.title.contains(query.trim(),true)
+        } else emptyList()
         // Rows keep their place by key, so a group that moves to the top would arrive above the screen.
         // A list that stood at its top stays there.
-        val head=if (owed.isNotEmpty()) "waiting" else groups.keys.firstOrNull()?.let { ownKey(it.peer,it.id) }.orEmpty()
+        val head=if (written.isNotEmpty()) "begun" else if (owed.isNotEmpty()) "waiting" else groups.keys.firstOrNull()?.let { ownKey(it.peer,it.id) }.orEmpty()
         var was by rememberSaveable { mutableStateOf(head) }
         if (head!=was) {
             Snapshot.withoutReadObservation {
@@ -236,7 +244,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
             was=head
         }
         PullToRefreshBox(refreshing,refresh,Modifier.fillMaxSize()) {
-            if (groups.isEmpty() && owed.isEmpty()) {
+            if (groups.isEmpty() && owed.isEmpty() && written.isEmpty()) {
                 when {
                     query.isNotBlank() -> RyoniIntro(tr("No matching threads")) {
                         TextButton(::closeSearch,shape=form.action) { Text(tr("Clear search")) }
@@ -259,6 +267,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                 }
             } else {
                 LazyColumn(Modifier.fillMaxSize(),state=list,contentPadding=PaddingValues(bottom=20.dp)) {
+                    begunRows(written,openBegun)
                     waitingGroup(owed,openJob)
                     groups.entries.forEachIndexed { position, (group,threads) ->
                         val id = group.key
@@ -266,7 +275,7 @@ fun ThreadList(index:WorkIndex, list:LazyListState, project:String, select:(Stri
                         val expanded=id in opened || (preview>0 && id !in closed)
                         val limit=if (overview && id !in more) maxOf(4,preview) else threads.size
                         item(key = "group/$id",contentType = "group") {
-                            if (position>0 || owed.isNotEmpty()) Spacer(Modifier.height(10.dp))
+                            if (position>0 || owed.isNotEmpty() || written.isNotEmpty()) Spacer(Modifier.height(10.dp))
                             ProjectHeader(group,threads.size,expanded,
                                 toggle={
                                     closed=if (expanded) closed+id else closed-id
