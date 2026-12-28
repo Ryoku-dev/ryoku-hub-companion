@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun Connections(s: HubState, a: Actions) {
@@ -22,7 +23,7 @@ internal fun Connections(s: HubState, a: Actions) {
             s.connectionDetail ?: tr("Get files, camera requests and Ryoni alerts when Hub is closed."),s.connected,a::connection)
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         Toggle(icons.ContentPaste,tr("Sync clipboard"),
-            if (s.desktop?.clipboard == false) tr("On Ryoku, open Super + K → Phone → Access → Share and enable Clipboard.")
+            if (s.desktop?.clipboard == false) trf("Turn on %s.",Pc.clipboard)
             else if (s.autoCopy == AutoCopy.Active) tr("Share new text while both devices are unlocked.")
             else tr("Share new text while Hub is open."),s.syncing,a::sync)
     }

@@ -19,7 +19,7 @@ internal fun RyoTrack.canDownload() = online && !radio && !isDesktopPreview && (
 internal fun RyoLibrary.toDownload(tracks: List<RyoTrack>): List<RyoTrack> {
     val skip = this.tracks.filter { it.downloaded }.mapTo(mutableSetOf()) { it.id }
     skip.addAll(downloading.keys)
-    pending.mapTo(skip) { it.id }
+    pending.filterNot { it.id in failed }.mapTo(skip) { it.id }
     return tracks.filter { it.canDownload() && skip.add(it.id) }
 }
 

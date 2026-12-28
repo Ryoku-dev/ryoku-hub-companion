@@ -49,11 +49,10 @@ private class ShelfBrowser {
 internal fun DesktopLibrarySection(a: RyoSession, data: RyoLibrary, active: String?) {
     val library = a.desktopLibrary
     val pc = library.computer
-    if (pc == null || !library.musicAccess) {
-        Panel {
-            Item(icons.Computer,pc?.name ?: tr("Connect RyoTunes"),if (pc == null) tr("Browse your desktop music here")
-                else tr("Check the connection and Music access in Super + K"),a::connectDevices)
-        }
+    val note = if (pc == null) tr("Browse your desktop music here")
+        else libraryNote(pc.name,library.reachable,library.musicAccess,library.locked,library.removed)
+    if (pc == null || note != null) {
+        Panel { Item(icons.Computer,pc?.name ?: tr("Connect RyoTunes"),note.orEmpty(),a::connectDevices) }
         return
     }
     val likes = remember(pc) { ShelfBrowser() }

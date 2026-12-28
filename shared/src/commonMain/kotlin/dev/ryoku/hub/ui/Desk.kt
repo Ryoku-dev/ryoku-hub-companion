@@ -13,6 +13,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import dev.ryoku.hub.Pc
+import dev.ryoku.hub.trf
 
 @Composable
 internal fun DeskSurface(s: HubState, a: Actions, edit: (() -> Unit)? = null, shortcuts: @Composable () -> Unit) {
@@ -52,7 +54,7 @@ internal fun DeskSurface(s: HubState, a: Actions, edit: (() -> Unit)? = null, sh
                             if (d.hasPlayer) Player(d,s.cover,a) else if (d.canLaunchTunes)
                                 Item(icons.GraphicEq,tr("Open RyoTunes"),action = { a.control("openTunes") })
                             Volume(d,a)
-                        } else if (d.vitals == null) Text(tr("Enable Preview or Controls in Super + K → Phone."))
+                        } else if (d.vitals == null) Text(trf("Turn on %s.",Pc.preview))
                         if (d.input) Action(tr("Trackpad"),icons.TouchApp,filled = false) { a.open(Page.Trackpad) }
                     }
                 }

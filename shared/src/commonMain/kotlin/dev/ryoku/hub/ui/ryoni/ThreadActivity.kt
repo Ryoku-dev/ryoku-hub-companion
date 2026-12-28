@@ -13,8 +13,9 @@ internal fun List<Turn>.transcriptRows():List<Turn> {
         if (!turn.activityOnly || getOrNull(i)?.activityOnly!=true) rows.add(turn)
         else {
             val tools=turn.tools.toMutableList()
-            while (getOrNull(i)?.activityOnly==true) tools.addAll(this[i++].tools)
-            rows.add(turn.copy(tools=tools))
+            var stopped=turn.stopped
+            while (getOrNull(i)?.activityOnly==true) this[i++].let { tools.addAll(it.tools); stopped=stopped || it.stopped }
+            rows.add(turn.copy(tools=tools,stopped=stopped))
         }
     }
     return rows
@@ -35,11 +36,20 @@ internal fun List<WorkStep>.stepRuns():List<Pair<WorkStep,Int>> {
 internal val WorkStep.failed get() = state in listOf("error","failed","failure")
 internal val WorkStep.active get() = state in listOf("running","in_progress","working")
 internal val WorkStep.done get() = state in listOf("complete","completed","done","success")
+internal val WorkStep.waiting get() = state=="waiting"
+internal val WorkStep.denied get() = state=="denied"
+
+// The engine calls a tool running from the call on, so while a request waits for the person it is not.
+internal fun List<WorkStep>.held(asked:Boolean) =
+    if (asked) map { if (it.active) it.copy(state="waiting") else it } else this
 
 internal fun List<WorkStep>.activitySummary():String {
     val failures=count { it.failed }
     if (failures>0) return trf("%d failed",failures)
+    if (any { it.waiting }) return tr("Waiting for you")
     lastOrNull { it.active }?.let { return if (size==1) tr("Running") else trf("Running · %s",it.name) }
+    val refused=count { it.denied }
+    if (refused>0) return if (size==1) tr("Refused") else trf("%d refused",refused)
     return groupingBy { it.name }.eachCount().entries.sortedByDescending { it.value }.take(2)
         .joinToString("  ·  ") { (name,n) ->
             val verb=when (name) {

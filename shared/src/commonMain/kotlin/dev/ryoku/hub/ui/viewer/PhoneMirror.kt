@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.ryoku.hub.Pc
 
 enum class PhoneMirrorState(val wire: String = "") {
     Looking, Starting, Error, Started("started"), Ready("ready"), Available("available"),
@@ -98,17 +99,17 @@ fun PhoneMirrorControls(state: PhoneMirrorState, error: String?, wireless: Boole
         PhoneMirrorState.Ready -> tr("Ready to mirror") to tr("Your computer can display and control this phone.")
         PhoneMirrorState.Available -> tr("Wireless debugging detected") to tr("Connect to this phone and open its screen on your desktop.")
         PhoneMirrorState.Pairing -> tr("Android is ready to pair") to
-            tr("In Super + K → Phone → Mirror screen, choose Pair with code. Enter the code Android shows on this phone.")
+            trf("On your computer, open %s. Enter the code Android shows on this phone.",Pc.scrcpy)
         PhoneMirrorState.Unauthorized -> tr("Waiting for Android") to
             tr("Check the debugging prompt on this phone. Approve only if you recognize the computer.")
-        PhoneMirrorState.Offline -> tr("Android connection offline") to tr("Unlock this phone and retry the connection in Super + K → Phone → Mirror screen.")
+        PhoneMirrorState.Offline -> tr("Android connection offline") to trf("Unlock this phone and retry the connection in %s.",Pc.scrcpy)
         PhoneMirrorState.Unseen -> if (wireless) tr("Wireless discovery can’t see this phone") to
-            tr("If wireless debugging is on, enter its current IP address and port in Super + K → Phone → Mirror screen → Manual setup.")
-            else tr("Use a USB cable") to tr("On Android 10, connect by USB and select this phone in Super + K → Phone → Mirror screen.")
+            trf("If wireless debugging is on, enter its current IP address and port in %s.",Pc.manualSetup)
+            else tr("Use a USB cable") to trf("On Android 10, connect by USB and select this phone in %s.",Pc.scrcpy)
         PhoneMirrorState.LanRequired -> tr("Switch to your local network") to
-            tr("Wireless mirroring needs the same local network. You can also select a USB device in Super + K → Phone → Mirror screen.")
+            trf("Wireless mirroring needs the same local network. You can also select a USB device in %s.",Pc.scrcpy)
         PhoneMirrorState.Tools -> tr("Install mirroring tools") to tr("Your computer needs adb and scrcpy to mirror this phone.")
-        PhoneMirrorState.Ambiguous -> tr("More than one match") to tr("Choose the correct device in Super + K → Phone → Mirror screen.")
+        PhoneMirrorState.Ambiguous -> tr("More than one match") to trf("Choose the correct device in %s.",Pc.manualSetup)
         PhoneMirrorState.Error -> tr("Mirror unavailable") to (error ?: tr("Check the connection and try again."))
     }
     val busy = state == PhoneMirrorState.Looking || state == PhoneMirrorState.Starting
@@ -133,7 +134,7 @@ fun PhoneMirrorControls(state: PhoneMirrorState, error: String?, wireless: Boole
             Item(icons.Link,tr("Pair Android for mirroring"),action = { help = !help }) {
                 Icon(if (help) icons.ExpandLess else icons.ExpandMore,null)
             }
-            if (help) Text(tr("Hub is already paired. Android needs separate permission for control. Under Wireless debugging, choose Pair device with pairing code. On your computer, open Super + K → Phone → Mirror screen → Pair with code."),
+            if (help) Text(trf("Hub is already paired. Android needs separate permission for control. Under Wireless debugging, choose Pair device with pairing code. On your computer, open %s.",Pc.pairWithCode),
                 Modifier.padding(start = 16.dp,end = 16.dp,bottom = 16.dp),style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
     }

@@ -1,6 +1,7 @@
 package dev.ryoku.hub.link
 
 import dev.ryoku.hub.tr
+import dev.ryoku.hub.ryoni.changesRead
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
@@ -18,6 +19,8 @@ import javax.net.ssl.X509TrustManager
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import dev.ryoku.hub.Pc
+import dev.ryoku.hub.trf
 
 private class DesktopTrust(pin: String) : X509TrustManager {
     private val expected = pin.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
@@ -70,11 +73,14 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
             connectTimeout = if (path == "status") 2300 else 5000
             readTimeout = when {
                 path == "status" -> 8000
+                changesRead(path, method) -> 140_000
                 path == "desk/commands" || path.startsWith("ryoni/") -> 65000
                 else -> 15000
             }
             requestMethod = method
             setRequestProperty("Accept-Encoding", "identity")
+            // The desktop reads this to know a Ryoni phone is asking, on every request it makes.
+            setRequestProperty("X-Ryoku-Ryoni", "1")
             if (token != null) {
                 setRequestProperty("Authorization", "Bearer $token")
                 if (method == "GET" && (path == "status" || path == "events")) {
@@ -109,15 +115,7 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
             write(connection, check)
             val code = connection.responseCode
             if (code !in 200..299) {
-                val message = runCatching { connection.errorStream?.use { it.json(4096).optString("error") } }.getOrNull()
-                throw LinkException(when {
-                    path == "pair" && method == "POST" && code == 401 -> tr("That code has expired or been used. Show a new code on your computer.")
-                    code == 401 -> tr("This computer removed your phone. Pair it again.")
-                    code == 403 -> tr("Unlock your computer and allow this feature in Ryoku Settings.")
-                    code == 413 -> tr("This item is too large to share.")
-                    code == 404 -> tr("That item is no longer available.")
-                    else -> message?.takeIf { it.isNotBlank() }?.take(180) ?: tr("The computer couldn’t finish that request.")
-                }, code)
+                throw httpFailure(path, method, code, runCatching { connection.errorStream?.use { it.json(4096) } }.getOrNull())
             }
             task.resume(connection.inputStream.use { read(it, check) })
         } catch (error: Exception) {
@@ -126,6 +124,25 @@ internal class Bridge(val host: String, private val port: Int, pin: String, priv
             connection.disconnect()
         }
     }
+}
+
+// A refused request carries a sentence and often a reason. The four named reasons keep the
+// desktop's own words, because they say what to do next and our fixed text cannot.
+// An older desktop sends no reason, so the locked case is recognised by its words.
+internal fun httpFailure(path: String, method: String, code: Int, body: JSONObject?): LinkException {
+    val sentence = body?.optString("error")?.takeIf { it.isNotBlank() }?.take(180)
+    val reason = body?.optString("code").orEmpty().takeIf { it in linkReasons }
+        ?: if (code == 403 && sentence?.contains("unlock your desktop", true) == true) "locked" else ""
+    val text = when {
+        reason != "" && sentence != null -> sentence
+        path == "pair" && method == "POST" && code == 401 -> tr("That code has expired or been used. Show a new code on your computer.")
+        code == 401 -> tr("This computer removed your phone. Pair it again.")
+        code == 403 && sentence?.contains("sharing is off", true) != true -> trf("Unlock your computer and turn on this feature in %s.",Pc.access)
+        code == 413 -> tr("This item is too large to share.")
+        code == 404 -> tr("That item is no longer available.")
+        else -> sentence ?: tr("The computer couldn’t finish that request.")
+    }
+    return LinkException(text, code, reason, true)
 }
 
 internal fun InputStream.json(limit: Int = 2 * 1024 * 1024): JSONObject {

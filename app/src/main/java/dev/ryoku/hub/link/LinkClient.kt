@@ -1,5 +1,6 @@
 package dev.ryoku.hub.link
 
+import dev.ryoku.hub.ryoni.ryoniDesk
 import dev.ryoku.hub.tr
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -31,6 +32,7 @@ class LinkClient(context: Context) {
     suspend fun forget(peer: Peer): Unit = io {
         val desktop = store.bridge(peer)
         store.forget(peer)
+        ryoniDesk(app, this).forget(peer.id)
         try {
             desktop.json("pair", method = "DELETE")
         } catch (_: IOException) { }
@@ -46,7 +48,10 @@ class LinkClient(context: Context) {
         if (!validSecret.matches(token) || !validId.matches(peer.id)) {
             throw LinkException(tr("This pairing code isn’t compatible with Ryoku Hub."))
         }
+        val replaced = store.peers().filter { it.pin == peer.pin && it.id != peer.id }
         store.put(peer, token)
+        // The same certificate is the same computer: what it is still owed goes over to the new id.
+        replaced.forEach { ryoniDesk(app, this).moved(it.id, peer.id) }
         peer
     }
 
@@ -185,6 +190,12 @@ class LinkClient(context: Context) {
         store.bridge(peer).upload(app.contentResolver, uri, progress, expected)
     }
 
+    // A file from the phone's own sealed copy.
+    internal suspend fun upload(peer: Peer, name: String, size: Long, file: () -> java.io.InputStream?,
+                                progress: Progress, landing: () -> Unit): Unit = io {
+        store.bridge(peer).upload(name, size, progress, landing, file)
+    }
+
     suspend fun receive(peer: Peer, file: RemoteFile, progress: Progress = { _, _ -> }): Uri = io {
         store.bridge(peer).download(app, file, null, progress)
     }
@@ -193,28 +204,32 @@ class LinkClient(context: Context) {
         store.bridge(peer).download(app, file, uri, progress)
     }
 
-    private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) {
-        try {
-            block()
-        } catch (error: LinkException) {
-            throw error
-        } catch (_: SSLException) {
-            throw LinkException(tr("Couldn’t verify this computer. Check the pairing code."))
-        } catch (_: GeneralSecurityException) {
-            throw LinkException(tr("Unlock your phone to access paired computers."))
-        } catch (_: SecurityException) {
-            throw LinkException(tr("Access was denied. Check permissions and try again."))
-        } catch (_: IllegalArgumentException) {
-            throw LinkException(tr("That item is unavailable. Choose it again."))
-        } catch (_: FileNotFoundException) {
-            throw LinkException(tr("That file is no longer available."))
-        } catch (_: SocketTimeoutException) {
-            throw LinkException(tr("The computer took too long to respond."))
-        } catch (_: JSONException) {
-            throw LinkException(tr("The computer sent an unreadable response."))
-        } catch (_: IOException) {
-            throw LinkException(tr("Check that Hub is on and both devices share a LAN or Tailscale network."))
-        }
+    private suspend fun <T> io(block: suspend () -> T): T = linkCall(block)
+}
+
+// What any failure on the way to a computer is told as. Outside the class so a test can reach it.
+internal suspend fun <T> linkCall(block: suspend () -> T): T = withContext(Dispatchers.IO) {
+    try {
+        block()
+    } catch (error: LinkException) {
+        throw error
+    } catch (error: SSLException) {
+        // Also how a reset arrives after the request was sent, so it is asked whether it was.
+        throw LinkException(tr("Couldn’t verify this computer. Check the pairing code."), reached = reachedBy(error))
+    } catch (_: GeneralSecurityException) {
+        throw LinkException(tr("Unlock your phone to access paired computers."))
+    } catch (_: SecurityException) {
+        throw LinkException(tr("Access was denied. Check permissions and try again."))
+    } catch (_: IllegalArgumentException) {
+        throw LinkException(tr("That item is unavailable. Choose it again."))
+    } catch (_: FileNotFoundException) {
+        throw LinkException(tr("That file is no longer available."))
+    } catch (error: SocketTimeoutException) {
+        throw LinkException(tr("The computer took too long to respond."), reached = reachedBy(error))
+    } catch (error: JSONException) {
+        throw LinkException(tr("The computer sent an unreadable response."), reached = true)
+    } catch (error: IOException) {
+        throw LinkException(tr("Check that Hub is on and both devices share a LAN or Tailscale network."), reached = reachedBy(error))
     }
 }
 

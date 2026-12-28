@@ -50,7 +50,8 @@ fun ProjectBrowser(project:String,files:List<ProjectFile>?,more:Boolean,selected
     val tree=remember(folder,query,files) { projectNodes(files.orEmpty(),folder,query) }
     val position=rememberLazyListState()
     LaunchedEffect(folder,query) {position.scrollToItem(0)}
-    fun back() {
+    // A lambda, not a function reference: a reference stays the one of the first draw, with no file open.
+    val back={
         when {
             selected!=null -> open(null)
             query.isNotEmpty() -> query=""
@@ -58,10 +59,10 @@ fun ProjectBrowser(project:String,files:List<ProjectFile>?,more:Boolean,selected
             else -> close()
         }
     }
-    BackHandler(onBack=::back)
+    BackHandler(onBack=back)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
-            Glyph(Icons.AutoMirrored.Outlined.ArrowBack,tr("Back"),::back)
+            Glyph(Icons.AutoMirrored.Outlined.ArrowBack,tr("Back"),back)
             Column(Modifier.weight(1f)) {
                 Text(selected?.path?.substringAfterLast('/') ?: tr("Files"),style=type.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Text(project+if (selected!=null) " / "+selected.path else "",style=type.bodySmall,

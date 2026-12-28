@@ -30,12 +30,17 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                       attachments:@Composable ()->Unit) {
     val info=chat?.progress ?: ProgressInfo()
     val busy=chat?.busy==true
-    val waiting=editor.pending || chat==null
+    val waiting=editor.pending
+    // A desktop from version 2 keeps an order the phone gave it, so a picture can wait on the phone
+    // while a turn runs, and a draft open there no longer holds a send here.
+    val holds=editor.version>=2
     val media=editor.media
     val text=editor.draft
     val content=text.isNotBlank() || media.count>0
-    val ready=!waiting && content && chat?.hasDraft==false && (!busy || media.count==0)
     var steering by remember(busy) { mutableStateOf(false) }
+    val verb=sendVerb(busy,steering,media.count)
+    val ready=content && !waiting && editor.allows(verb) &&
+        (holds || (chat?.hasDraft==false && (!busy || media.count==0)))
     var menu by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(false) }
     val haptics=LocalHapticFeedback.current
@@ -43,7 +48,6 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
     val ink by animateColorAsState(if (selected) colors.primary.copy(.56f) else colors.outlineVariant.copy(.55f),tween(form.press))
     val suggestions=remember(info.commands,text) { info.suggestions(text) }
     val shape=form.shape(form.dialog)
-    val verb=if (!busy) "send" else if (steering) "steer" else "queue"
     fun send() {
         if (!ready) return
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -52,8 +56,8 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 5.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (chat!=null && chat.queue.isNotEmpty()) QueuePanel(chat.queue,editor)
-        if (chat?.hasDraft==true) Text(tr("Finish the draft open on your computer to send here."),color = colors.primary,style = type.bodySmall)
-        if (media.count>0 && busy) Text(tr("Images and files can be sent once this turn finishes."),style = type.bodySmall)
+        if (!holds && chat?.hasDraft==true) Text(tr("Finish the draft open on your computer to send here."),color = colors.primary,style = type.bodySmall)
+        if (!holds && media.count>0 && busy) Text(tr("Images and files can be sent once this turn finishes."),style = type.bodySmall)
         if (suggestions.isNotEmpty()) Surface(shape = form.panel,color = colors.surfaceContainerHigh) {
             LazyColumn(Modifier.heightIn(max = 156.dp)) {
                 items(suggestions) { cmd ->
@@ -96,17 +100,23 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                             }
                         })
                     if (!busy) {
-                        IconButton({menu="models";editor.loadModels()},enabled=!waiting) {
-                            Icon(icons.Tune,trf("Choose model or effort, %s %s",model,info.effort),Modifier.size(21.dp),
-                                tint=colors.onSurfaceVariant)
+                        val choose=trf("Choose model or effort, %s %s",model,info.effort)
+                        WhyOff(editor.whyNot("model"),choose) {
+                            IconButton({menu="models";editor.loadModels()},enabled=editor.allows("model")) {
+                                Icon(icons.Tune,choose,Modifier.size(21.dp),
+                                    tint=colors.onSurfaceVariant.copy(if (editor.allows("model")) 1f else .38f))
+                            }
                         }
                     } else {
-                        if (content) TextButton({steering=!steering},shape=form.action,contentPadding=PaddingValues(horizontal=4.dp)) {
+                        if (content && media.count==0) TextButton({steering=!steering},shape=form.action,contentPadding=PaddingValues(horizontal=4.dp)) {
                             Text(if (steering) tr("Steer") else tr("Queue"),maxLines=1)
                             Icon(icons.SwapVert,tr("Switch between steering and queuing"),Modifier.size(15.dp))
                         }
-                        IconButton({editor.action(ThreadAction("stop"))},enabled=!waiting) {
-                            Icon(icons.StopCircle,tr("Stop response"),tint=colors.error)
+                        WhyOff(editor.whyNot("stop"),tr("Stop response")) {
+                            IconButton({editor.action(ThreadAction("stop"))},enabled=!waiting && editor.allows("stop")) {
+                                Icon(icons.StopCircle,tr("Stop response"),
+                                    tint=colors.error.copy(if (editor.allows("stop")) 1f else .38f))
+                            }
                         }
                     }
                     if (!busy && media.dictate!=null && !content) {
@@ -116,11 +126,18 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
                             Icon(icons.MicNone,tr("Dictate"),Modifier.size(22.dp))
                         }
                     } else if (!busy || content) FilledIconButton(::send,enabled=ready,shape=form.action) {
-                        Crossfade(verb,animationSpec=tween(form.press)) { mode ->
+                        Crossfade(sendLook(verb,editor.live),animationSpec=tween(form.press)) { mode ->
+                            // While the computer is quiet the phone takes the words and sends them later.
+                            val word=when(mode) {
+                                "queue" -> tr("Queue follow-up")
+                                "steer" -> tr("Steer this turn")
+                                "later" -> trf("Send when %s answers",editor.name)
+                                else -> tr("Send")
+                            }
                             when(mode) {
-                                "queue" -> Icon(icons.Schedule,tr("Queue follow-up"))
-                                "steer" -> Icon(icons.Directions,tr("Steer this turn"))
-                                else -> Icon(icons.ArrowUpward,tr("Send"))
+                                "queue","later" -> Icon(icons.Schedule,word)
+                                "steer" -> Icon(icons.Directions,word)
+                                else -> Icon(icons.ArrowUpward,word)
                             }
                         }
                     }
@@ -128,19 +145,28 @@ internal fun Composer(entry:ThreadItem,chat:Transcript?,editor:ThreadEditor,focu
             }
         }
     }
-    if (menu=="add") ModalBottomSheet({menu=""},shape=form.shape(form.dialog)) {
+    if (menu=="add") AddContext(media,{menu=""}) { close ->
+        if (info.commands.isNotEmpty() && text.isEmpty()) Item(icons.Terminal,tr("Commands"),tr("Browse slash commands"),{
+            close();editor.edit("/");focus.requestFocus()
+        })
+    }
+    if (menu=="models") ModelChooser(model,info,editor,{menu=""})
+}
+
+// What can go along with the words: the same sheet for a thread and for a new one.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AddContext(media:PromptMedia,close:()->Unit,more:@Composable (()->Unit)->Unit={}) {
+    ModalBottomSheet(close,shape=form.shape(form.dialog)) {
         Column(Modifier.padding(horizontal=12.dp).padding(bottom=14.dp)) {
             Text(tr("Add context"),Modifier.padding(horizontal=16.dp),style=type.titleLarge)
             if (media.count<2) {
-                Item(icons.Photo,tr("Photo"),tr("Choose an image from your phone"),{menu="";media.photo()})
-                Item(icons.AttachFile,tr("File"),tr("Attach text or code"),{menu="";media.file()})
+                Item(icons.Photo,tr("Photo"),tr("Choose an image from your phone"),{close();media.photo()})
+                Item(icons.AttachFile,tr("File"),tr("Attach text or code"),{close();media.file()})
             } else Item(icons.AttachFile,tr("Two files attached"),tr("Remove one to add another."))
-            if (info.commands.isNotEmpty() && text.isEmpty()) Item(icons.Terminal,tr("Commands"),tr("Browse slash commands"),{
-                menu="";editor.edit("/");focus.requestFocus()
-            })
+            more(close)
         }
     }
-    if (menu=="models") ModelChooser(model,info,editor,{menu=""})
 }
 
 @Composable
@@ -160,10 +186,14 @@ private fun QueuePanel(queue:List<QueuedMessage>,editor:ThreadEditor) {
                     Row(Modifier.padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
                         Text(line.text,Modifier.weight(1f),style=type.bodyMedium)
                         if (line.kind in listOf("followUp","steering")) {
-                            IconButton({editor.action(ThreadAction("editQueue",line.text,line.kind))},
-                                enabled = !editor.pending && editor.draft.isEmpty()) { Icon(icons.Edit,tr("Move back to composer")) }
-                            IconButton({editor.action(ThreadAction("remove",line.text,line.kind))},
-                                enabled = !editor.pending) { Icon(icons.Close,tr("Remove from queue")) }
+                            WhyOff(editor.whyNot("queueEdit"),tr("Move back to composer")) {
+                                IconButton({editor.action(ThreadAction("editQueue",line.text,line.kind))},
+                                    enabled = !editor.pending && editor.draft.isEmpty() && editor.allows("queueEdit")) { Icon(icons.Edit,tr("Move back to composer")) }
+                            }
+                            WhyOff(editor.whyNot("queueEdit"),tr("Remove from queue")) {
+                                IconButton({editor.action(ThreadAction("remove",line.text,line.kind))},
+                                    enabled = !editor.pending && editor.allows("queueEdit")) { Icon(icons.Close,tr("Remove from queue")) }
+                            }
                         }
                     }
                 }
@@ -189,6 +219,7 @@ private fun ModelChooser(model:String,info:ProgressInfo,editor:ThreadEditor,dism
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 info.levels.forEach { level ->
                     FilterChip(level==info.effort,{dismiss();editor.action(ThreadAction("effort",level))},
+                        enabled=editor.allows("effort"),
                         label={Text(if (level=="xhigh") tr("Extra high") else level.replaceFirstChar { it.uppercase() })},shape=form.action)
                 }
             }
@@ -203,7 +234,7 @@ private fun ModelChooser(model:String,info:ProgressInfo,editor:ThreadEditor,dism
                     LazyColumn(Modifier.heightIn(max=420.dp)) {
                         if (matches.isEmpty()) item { Text(tr("No models match your search."),style=type.bodyMedium) }
                         items(matches,key={it.id}) { row ->
-                            Row(Modifier.fillMaxWidth().clickable(enabled=!editor.pending) {
+                            Row(Modifier.fillMaxWidth().clickable(enabled=!editor.pending && editor.allows("model")) {
                                 dismiss();editor.action(ThreadAction("model",row.id))
                             }.padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {

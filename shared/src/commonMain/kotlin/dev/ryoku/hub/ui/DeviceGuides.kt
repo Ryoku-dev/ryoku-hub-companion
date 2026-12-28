@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun RemoteTools(desktop: Desktop?, a: Actions) {
@@ -32,7 +33,6 @@ internal fun RemoteTools(desktop: Desktop?, a: Actions) {
             if (material) spring(.6f,800f) else tween(design.press,easing = design.curve))
         val shape = design.shape(corner.value.toInt())
         val accent = if (pad) colors.onPrimaryContainer else colors.onSurface
-        val enabled = !pad || desktop?.input == true
         Column(modifier.clip(shape).background(if (pad) colors.primaryContainer else colors.surfaceContainer)
             .then(if (material) Modifier else Modifier.border(1.dp,colors.outlineVariant,shape))
             .clickable(interaction, LocalIndication.current, role = Role.Button) {
@@ -64,7 +64,7 @@ internal fun RemoteTools(desktop: Desktop?, a: Actions) {
                 }
             }
             Text(if (pad) tr("Trackpad") else tr("Mirror screen"),style = type.titleMedium,color = accent)
-            Text(if (pad) (if (enabled) tr("Mouse & keyboard") else tr("Set up access")) else tr("Both directions"),
+            Text(if (pad) trackpadHint(desktop) else tr("Both directions"),
                 style = type.bodySmall,color = accent)
         }
     }
@@ -116,13 +116,13 @@ internal fun Network(s: HubState, a: Actions) {
                 if (vpn) {
                     Text(tr("Away from home"),style = type.headlineSmall)
                     Steps(tr("Join the same tailnet") to tr("Open Tailscale on your phone and computer. Sign in to the same network and turn both connections on."),
-                        tr("Choose Tailscale on Ryoku") to tr("In Super + K → Phone, choose Pair phone. Select the Tailscale address and show the code."),
+                        tr("Choose Tailscale on Ryoku") to trf("On your computer, open %1\$s. Choose %2\$s, %3\$s, then %4\$s.",Pc.path(),"Tailscale",Pc.startSharing,Pc.showCode),
                         tr("Scan once") to tr("Scan the QR on this phone within two minutes. If you’ve already paired, try the connection below instead."))
                     Action(tr("Open or install Tailscale"),Icons.AutoMirrored.Outlined.OpenInNew,filled = false,onClick = a::openTailscale)
                 } else {
                     Text(tr("On the same network"),style = type.headlineSmall)
                     Steps(tr("Join the same router") to tr("Use Wi-Fi on this phone. Your computer can use Wi-Fi or Ethernet."),
-                        tr("Get a code") to tr("Open Super + K → Phone on your computer. Start sharing, choose Local network and show the QR code."))
+                        tr("Get a code") to trf("On your computer, open %1\$s. Choose %2\$s, %3\$s, then %4\$s.",Pc.path(),Pc.localNetwork,Pc.startSharing,Pc.showCode))
                 }
                 val here = d != null && (d.route == "Tailscale") == vpn
                 if (s.selected != null && !here && (!vpn || d?.tailscale != false)) {
@@ -161,7 +161,7 @@ internal fun Mirror(s: HubState, a: Actions) {
         else {
             Panel {
                 Item(icons.DesktopAccessDisabled,tr("Allow phone mirroring"),
-                    trf("On %s, open Super + K → Phone → Mirror screen. Turn on Mirror phone for this device.",d.name))
+                    trf("Turn on %s for this phone.",Pc.mirrorPhone))
             }
             Action(tr("Check access"),icons.Refresh,onClick = a::refresh)
         }

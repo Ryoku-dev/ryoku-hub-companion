@@ -44,9 +44,10 @@ import java.util.Base64
 internal data class Attachment(val name:String, val mime:String, val data:String, val preview:ImageBitmap?, val text:String="")
 internal class MediaTools(val photo:()->Unit, val file:()->Unit, val dictate:(()->Unit)?, val loading:Boolean)
 private const val imageLimit = 2_000_000
+internal const val imageCount = 2
 private const val textLimit = 12_000
 private val textError get() = tr("Attach up to 12,000 characters of text.")
-private val photoError get() = tr("Attach up to two images per message.")
+internal val photoError get() = tr("Attach up to two images per message.")
 private val documents = arrayOf("text/*","application/json","application/xml","application/yaml",
     "application/javascript","application/x-sh","application/octet-stream","image/*")
 
@@ -60,7 +61,7 @@ internal fun List<Attachment>.withAttachments(text:String) = buildString {
 }
 
 internal fun List<Attachment>.adding(file:Attachment):List<Attachment> {
-    if (file.data.isNotEmpty() && count { it.data.isNotEmpty() }>=2) throw LinkException(photoError)
+    if (file.data.isNotEmpty() && count { it.data.isNotEmpty() }>=imageCount) throw LinkException(photoError)
     if (sumOf { it.text.length }+file.text.length>textLimit) throw LinkException(textError)
     if (any { it.data==file.data && it.text==file.text && it.name==file.name }) throw LinkException(tr("Already attached."))
     return this+file
@@ -131,7 +132,7 @@ private suspend fun Context.readAttachment(uri:Uri, photo:Boolean, files:List<At
     val mime=contentResolver.getType(uri).orEmpty().substringBefore(';').lowercase()
     val image=photo || mime.startsWith("image/")
     if (image) {
-        if (files.count { it.data.isNotEmpty() }>=2) throw LinkException(photoError)
+        if (files.count { it.data.isNotEmpty() }>=imageCount) throw LinkException(photoError)
         if (info.size>cardLimit) throw LinkException(tr("Choose an image under 16 MB."))
     } else {
         if (mime.isNotBlank() && !mime.startsWith("text/") && mime !in documents) throw LinkException(tr("Choose an image or plain text file."))
@@ -188,7 +189,7 @@ internal fun rememberMedia(thread:String,files:List<Attachment>,update:(List<Att
         catch (_:SecurityException) { error(tr("Android blocked access. Check your settings.")) }
     }
     MediaTools(
-        photo={ if (current.count { it.data.isNotEmpty() }>=2) error(photoError)
+        photo={ if (current.count { it.data.isNotEmpty() }>=imageCount) error(photoError)
             else launch { photos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) } },
         file={ launch { docs.launch(documents) } },
         dictate=recognition?.let { intent -> { launch { voice.launch(intent) } } },

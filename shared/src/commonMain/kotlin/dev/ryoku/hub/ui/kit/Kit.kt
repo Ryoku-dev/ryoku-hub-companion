@@ -10,6 +10,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.dp
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun Kit(s: HubState, a: Actions) {
@@ -30,7 +31,7 @@ internal fun Kit(s: HubState, a: Actions) {
                 Text(tr("Download on your computer"),style = type.headlineSmall,textAlign = TextAlign.Center)
                 Text(tr("Share a link from your browser, then follow its progress here."),
                     style = type.bodyLarge,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
-                Panel { Item(icons.Lock,tr("On your computer"),tr("Super + K → Phone → Access → Tools → Downloads")) }
+                Panel { Item(icons.Lock,tr("On your computer"),Pc.downloads) }
             }
         }
     }

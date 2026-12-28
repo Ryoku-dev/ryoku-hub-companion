@@ -46,4 +46,14 @@ class ThreadGroupsTest {
         assertEquals(listOf("reopen"),thread("4",hub,"settled").organizeActions())
         assertContains(thread("5",hub,"snoozed").organizeActions(),"wake")
     }
+
+    @Test fun everyRowSaysHowItStands() {
+        fun row(state:String,failed:Boolean=false) = ThreadItem("a","A","local",state,"","","",failed=failed)
+        assertEquals("Needs you",row("attention").standing(true))
+        assertEquals("Working",row("working",true).standing(true))
+        assertEquals("Failed",row("idle",true).standing(true))
+        assertEquals("Done",row("idle").standing(true))
+        assertEquals("Settled",row("settled",true).standing(true))
+        assertEquals("",row("idle").standing(false))
+    }
 }

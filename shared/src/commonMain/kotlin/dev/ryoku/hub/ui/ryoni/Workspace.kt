@@ -7,7 +7,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.lazy.*
@@ -21,13 +21,33 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
-data class Project(val id:String, val name:String, val local:Boolean)
+data class Project(val id:String, val name:String, val local:Boolean, val peer:String="")
 data class ThreadItem(val id:String,val title:String,val project:String,val state:String,val model:String,
-                      val permission:String,val age:String)
+                      val permission:String,val age:String,val updated:Long=0,val peer:String="",
+                      // Its last run ended in an error and nothing ran since.
+                      val failed:Boolean=false)
 data class WorkItem(val title:String,val detail:String,val bot:String,val state:String,
-                    val id:String="",val flow:Boolean=false,val age:String="")
+                    val id:String="",val flow:Boolean=false,val age:String="",val peer:String="",
+                    val updated:Long=0,
+                    // Held because its run broke, not because somebody paused it.
+                    val failed:Boolean=false)
 data class WorkIndex(val projects:List<Project>,val threads:List<ThreadItem>,val tasks:List<WorkItem>)
-data class Turn(val id:String,val mine:Boolean,val text:String,val time:String,val tools:List<WorkStep> = emptyList())
+// Finished work nobody has looked at, counted beside the requests. A task that asks is not one of these:
+// the computer already sends its question as a request, and counting both said two for one.
+val WorkItem.forYou get() = state=="review"
+fun List<WorkItem>.forYou() = count { it.forYou }
+// A page the computer has never answered for. The tabs are all there and the list holds the one thing
+// the phone can say on its own: that no project is open here.
+fun emptyWorkIndex() = WorkIndex(listOf(Project("local",tr("No project"),true)),emptyList(),emptyList())
+// A thread in the desktop's trash, waiting to come back.
+data class TrashedThread(val id:String,val title:String,val project:String,val deleted:Long,val peer:String="")
+// Ids are only unique within one computer, so whatever a list of several keeps by id it keeps by both.
+fun ownKey(peer:String,id:String) = if (peer.isEmpty()) id else "$peer/$id"
+val Project.key get() = ownKey(peer,id)
+val ThreadItem.key get() = ownKey(peer,id)
+val ThreadItem.projectKey get() = ownKey(peer,project)
+data class Turn(val id:String,val mine:Boolean,val text:String,val time:String,val tools:List<WorkStep> = emptyList(),
+                val stopped:Boolean=false)
 data class Transcript(val turns:List<Turn>, val busy:Boolean, val status:String, val stream:String, val more:Boolean,
                       val queued:List<String>, val hasDraft:Boolean, val progress:ProgressInfo=ProgressInfo(),
                       val queue:List<QueuedMessage> = emptyList())
@@ -54,22 +74,31 @@ internal fun RyoniMark(color: Color, modifier: Modifier) {
 @Composable
 fun Workspace(
     name:String, tab:WorkTab, choose:(WorkTab)->Unit, switch:(Page)->Unit,
-    reviewCount:Int, available:Boolean, loading:Boolean, error:String?, refresh:()->Unit,
-    page:@Composable (WorkTab)->Unit
+    reviewCount:Int, note:String, loading:Boolean, error:String?, refresh:()->Unit,
+    computers:()->Unit, sent:String="", openSent:()->Unit={}, page:@Composable (WorkTab)->Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp,vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Ryoni,switch) }
-            if (available && tab!=WorkTab.Issues) Glyph(icons.Refresh,trf("Refresh Ryoni on %s",name),refresh)
+        WorkspaceHeader(Page.Ryoni,switch) {
+            // With nothing to say under the switch, the way to the computers sits beside Refresh.
+            if (note.isBlank()) Glyph(icons.Computer,tr("Computers"),computers)
+            if (tab!=WorkTab.Issues) Glyph(icons.Refresh,trf("Refresh Ryoni on %s",name),refresh)
         }
-        if (!available) {
-            if (error==null) RyoniIntro(trf("Opening Ryoni on %s",name)) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else RyoniIntro(trf("Ryoni on %s",name),error) {
-                Action(tr("Try again"),icons.Refresh,onClick=refresh)
-            }
-            return@Column
+        // One quiet row, no card: the words say what the link said, and a tap says what to do about it.
+        if (note.isNotBlank()) Row(Modifier.fillMaxWidth()
+            .clickable(role = Role.Button,onClickLabel = tr("Computers"),onClick = computers)
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp),verticalAlignment = Alignment.CenterVertically) {
+            Text(note,Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = type.bodySmall,color = colors.onSurfaceVariant,maxLines = 2,overflow = TextOverflow.Ellipsis)
+            Icon(icons.ChevronRight,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
+        }
+        // Said once, after the fact: what waited has gone, and the way to it.
+        if (sent.isNotBlank()) Row(Modifier.fillMaxWidth().clickable(role = Role.Button,onClick = openSent)
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp),verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icons.DoneAll,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
+            Text(sent,Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = type.bodyMedium,color = colors.onSurface,maxLines = 2,overflow = TextOverflow.Ellipsis)
+            Icon(icons.ChevronRight,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
         if (error != null) WorkFailure(error,refresh)
@@ -99,36 +128,46 @@ fun WorkFailure(text:String, retry:()->Unit) {
     }
 }
 
+// A page only the computer can fill. One calm sentence and the way back: nothing failed, it is just away.
+@Composable
+fun DeskWaiting(text:String, retry:()->Unit) {
+    RyoniIntro(text) { Action(tr("Try again"),icons.Refresh,onClick=retry) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThreadSwitcher(index:WorkIndex,active:ThreadItem,drafts:Set<String>,open:(ThreadItem)->Unit,
-                   new:(String)->Unit,dismiss:()->Unit) {
+                   new:(String)->Unit,computers:Map<String,String> = emptyMap(),done:Set<String> = emptySet(),
+                   dismiss:()->Unit) {
     var query by remember { mutableStateOf("") }
-    val projects=remember(index.projects) { index.projects.associate {it.id to it.name} }
+    val projects=remember(index.projects) { index.projects.associate { it.key to it.name } }
     val rows=remember(index.threads,query,active.project) {
-        index.threads.filter { it.title.contains(query.trim(),true) || projects[it.project].orEmpty().contains(query.trim(),true) }
-            .sortedBy { if (it.project==active.project) 0 else 1 }
+        index.threads.filter {
+            it.title.contains(query.trim(),true) || projects[it.projectKey].orEmpty().contains(query.trim(),true)
+        }
+            .sortedBy { if (it.projectKey==active.projectKey) 0 else 1 }
     }
     ModalBottomSheet(dismiss,shape = form.shape(form.dialog),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp).padding(bottom=16.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(tr("Switch thread"),Modifier.weight(1f),style=type.titleLarge)
-                TextButton({dismiss();new(active.project)}) {Icon(icons.Add,null);Text(tr("New here"))}
+                TextButton({dismiss();new(active.projectKey)}) {Icon(icons.Add,null);Text(tr("New here"))}
             }
             OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().padding(vertical=8.dp),singleLine=true,
                 shape=form.panel,leadingIcon={Icon(icons.Search,null)},placeholder={Text(tr("Find a thread or project"))})
             LazyColumn(Modifier.heightIn(max=460.dp)) {
                 if (rows.isEmpty()) item {Text(tr("No threads found"),Modifier.padding(16.dp))}
-                items(rows,key={it.id}) { row ->
+                items(rows,key={it.key}) { row ->
                     Row(Modifier.fillMaxWidth().clip(form.panel)
-                        .background(if (row.id==active.id) colors.secondaryContainer else Color.Transparent)
+                        .background(if (row.key==active.key) colors.secondaryContainer else Color.Transparent)
                         .clickable {open(row)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Icon(if (row.id in drafts) icons.Edit else if (row.state=="attention") icons.PendingActions else icons.Forum,
+                        Icon(if (row.key in drafts) icons.Edit else if (row.state=="attention") icons.PendingActions else icons.Forum,
                             null,Modifier.size(18.dp))
                         Column(Modifier.weight(1f)) {
                             Text(row.title,maxLines=1,overflow=TextOverflow.Ellipsis,style=type.titleSmall)
-                            Text(projects[row.project].orEmpty(),style=type.bodySmall)
+                            Text(listOf(row.standing(row.key in done),computers[row.peer].orEmpty(),projects[row.projectKey].orEmpty())
+                                .filter { it.isNotBlank() }.joinToString(" · "),style=type.bodySmall)
                         }
                         Text(row.age,style=type.labelMedium)
                     }

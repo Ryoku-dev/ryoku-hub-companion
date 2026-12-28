@@ -11,8 +11,8 @@ android {
         applicationId = "dev.ryoku.hub"
         minSdk = 29
         targetSdk = 36
-        versionCode = 67
-        versionName = "0.34.8"
+        versionCode = 68
+        versionName = "0.35.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -23,6 +23,8 @@ android {
         compose = true
         aidl = true
     }
+    // A test runs a composable in the Compose runtime, which calls android.os.Trace.
+    testOptions.unitTests.isReturnDefaultValues = true
     buildTypes.create("preview") {
         signingConfig = signingConfigs.getByName("debug")
         isMinifyEnabled = true

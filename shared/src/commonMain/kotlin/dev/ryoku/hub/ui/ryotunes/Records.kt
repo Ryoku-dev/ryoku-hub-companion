@@ -27,6 +27,8 @@ data class RyoLibrary(
     val plays: Map<String,Int> = emptyMap(),
     val downloading: Map<String,Int> = emptyMap(),
     val pending: List<RyoTrack> = emptyList(),
+    // Songs that could not be saved, with why. They stay listed until tried again or taken off.
+    val failed: Map<String,String> = emptyMap(),
     val folders: List<RyoFolder> = emptyList(),
     val loading: Boolean = false, val error: String? = null
 )

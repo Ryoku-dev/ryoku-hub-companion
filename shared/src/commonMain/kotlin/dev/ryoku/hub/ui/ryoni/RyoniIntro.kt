@@ -1,7 +1,6 @@
 package dev.ryoku.hub.ui
 
 import dev.ryoku.hub.tr
-import dev.ryoku.hub.trf
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
@@ -31,28 +30,21 @@ internal fun RyoniIntro(title:String,detail:String="",actions:@Composable Column
     }
 }
 
+// An empty page of a computer that does not answer: what is wrong with it, and the one thing to do.
 @Composable
-internal fun RyoniAccess(s:HubState,a:Actions) {
-    val peer=s.selected
-    val pc=s.desktop
+internal fun RyoniAway(away:ThreadsBlank,move:(ComputerMove)->Unit) =
+    RyoniIntro(away.title,away.detail) { Action(away.move.label(),away.move.icon) { move(away.move) } }
+
+// Nothing is paired yet, so there is no page of any computer to remember. Everything from here on is
+// the workspace's own, and it opens from the phone's memory whatever the computer does.
+@Composable
+internal fun RyoniAccess(a:Actions) {
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(horizontal=16.dp,vertical=8.dp)) { WorkspaceSwitch(Page.Ryoni,a::open) }
-        when {
-            pc!=null -> RyoniIntro(trf("Allow Ryoni on %s",pc.name),
-                tr("In Super + K, open Phone → Access → Tools. Select this phone and turn on Ryoni workspace.")) {
-                Action(tr("Check access"),icons.Refresh,onClick=a::refresh)
-            }
-            peer==null -> RyoniIntro(tr("Bring Ryoni with you"),
-                tr("Continue your project chats and answer requests from your phone. Open Super + K → Phone on your computer to pair.")) {
-                Action(tr("Pair a computer"),icons.QrCodeScanner) { a.open(Page.Pair) }
-                TextButton({ a.open(Page.Network) },shape=form.action) { Text(tr("Connect over Tailscale")) }
-            }
-            else -> RyoniIntro(peer.name,s.offlineReason ?: tr("Connecting to Ryoni…")) {
-                if (s.offlineReason==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else Action(tr("Try again"),icons.Refresh,onClick=a::refresh)
-                TextButton({ a.open(Page.Network) },shape=form.action) { Text(tr("Connect over Tailscale")) }
-                TextButton({ a.open(Page.Pair) },shape=form.action) { Text(tr("Pair another computer")) }
-            }
+        WorkspaceHeader(Page.Ryoni,a::open)
+        RyoniIntro(tr("Bring Ryoni with you"),
+            tr("Continue your project chats and answer requests from your phone. Open Super + K → Phone on your computer to pair.")) {
+            Action(tr("Pair a computer"),icons.QrCodeScanner) { a.open(Page.Pair) }
+            TextButton({ a.open(Page.Network) },shape=form.action) { Text(tr("Connect over Tailscale")) }
         }
     }
 }

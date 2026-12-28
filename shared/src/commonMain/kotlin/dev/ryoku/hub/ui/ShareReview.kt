@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.ryoku.hub.Pc
 
 data class Outgoing(val name: String, val bytes: Long, val thumbnail: ImageBitmap? = null, val issue: String? = null,
                     val song: RyoTrack? = null)
@@ -50,7 +51,7 @@ internal fun ShareReview(s: HubState, a: Actions) {
                     item { Destination(peer,s) { choosing = !choosing } }
                     if (choosing) items(s.computers) { computer ->
                         Item(if (computer == peer) icons.CheckCircle else icons.Computer,
-                            computer.name,action = { a.select(computer.id); choosing = false })
+                            computer.name,action = { a.shareTo(computer.id); choosing = false })
                     }
                     if (s.shareText) item { Text(share,Modifier.padding(18.dp),style = type.titleMedium) }
                     else if (s.outgoing.isEmpty()) item {
@@ -63,8 +64,10 @@ internal fun ShareReview(s: HubState, a: Actions) {
                     else {
                         val issue = when {
                             s.notice != null -> s.notice
+                            s.shareLine != null && (s.shareKept || !s.shareReady) -> s.shareLine
+                            desktop == null && s.offlineReason == null -> tr("Looking for your computer…")
                             desktop == null -> trf("Waiting for %s on LAN or Tailscale…",peer.name)
-                            allowed != true -> trf("Unlock %s and allow sharing in Super + K → Phone.",peer.name)
+                            allowed != true -> trf("Unlock %s and turn on %s.",peer.name,if (s.shareText) Pc.clipboard else Pc.files)
                             else -> null
                         }
                         if (issue != null) Text(issue,style = type.bodyMedium,color = colors.onSurfaceVariant)
@@ -73,13 +76,18 @@ internal fun ShareReview(s: HubState, a: Actions) {
                             s.outgoing.size > 1 -> trf("Send %d files",s.outgoing.size)
                             else -> tr("Send file")
                         }
-                        Action(label,if (s.shareText) icons.ContentCopy else icons.UploadFile,
+                        // A kept share goes by itself, so there is nothing left to press but Done.
+                        if (s.shareKept) Action(tr("Done"),icons.Check,onClick = a::dismissShare)
+                        else Action(label,if (s.shareText) icons.ContentCopy else icons.UploadFile,
                             enabled = s.shareReady && !choosing,onClick = a::confirmShare)
                         if (!choosing && s.sharedMusic != null)
                             Action(tr("Open in RyoTunes"),icons.Headphones,filled = false,onClick = a::openSharedMusic)
                         if (!choosing && desktop?.downloads == true && s.shareText && share.trim().startsWith("https://",true))
                             Action(trf("Download on %s",peer.name),icons.Download,filled = false,onClick = a::downloadLink)
-                        TextButton(a::dismissShare,Modifier.align(Alignment.CenterHorizontally),shape = form.action) { Text(tr("Cancel")) }
+                        TextButton(if (s.shareKept) a::removeShare else a::dismissShare,
+                            Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),shape = form.action) {
+                            Text(if (s.shareKept) tr("Remove") else tr("Cancel"))
+                        }
                     }
                 }
             }
@@ -98,10 +106,8 @@ private fun Destination(peer: Computer, s: HubState, toggle: () -> Unit) {
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(icons.Computer,null,tint = Ivory)
-            Column(Modifier.weight(1f)) {
-                Text(tr("To"),color = Ivory,style = type.labelMedium)
-                Text(peer.name,color = Ivory,style = type.headlineSmall,maxLines = 2,overflow = TextOverflow.Ellipsis)
-            }
+            Text(trf("To %s",peer.name),Modifier.weight(1f),color = Ivory,style = type.headlineSmall,
+                maxLines = 2,overflow = TextOverflow.Ellipsis)
             if (s.progress == null && s.computers.size > 1) Glyph(icons.ExpandMore,tr("Change computer"),toggle)
         }
     }
@@ -111,7 +117,7 @@ private fun Destination(peer: Computer, s: HubState, toggle: () -> Unit) {
 private fun Attachment(file: Outgoing, single: Boolean, music: RyoActions) {
     val thumbnail = file.thumbnail
     if (single && thumbnail != null) Image(thumbnail,tr("Image preview"),Modifier.padding(horizontal = 18.dp)
-        .padding(top = 16.dp).fillMaxWidth().heightIn(max = 260.dp).aspectRatio(thumbnail.width.toFloat()/thumbnail.height)
+        .padding(top = 16.dp).fillMaxWidth().heightIn(max = 260.dp)
         .clip(form.panel).background(colors.surfaceContainer),contentScale = ContentScale.Fit)
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp,vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(12.dp)) {

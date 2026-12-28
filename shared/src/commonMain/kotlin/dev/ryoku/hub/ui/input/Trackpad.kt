@@ -39,8 +39,7 @@ internal fun Trackpad(s: HubState, a: Actions) {
             return@Column
         }
         if (!desktop.input) {
-            Panel { Item(icons.Lock,tr("Allow trackpad and keyboard"),
-                trf("On %s, open Super + K → Phone and turn on Trackpad and keyboard while the computer is unlocked.",desktop.name)) }
+            Panel { val (title,why) = trackpadOff(desktop); Item(icons.Lock,title,why) }
             return@Column
         }
         s.pad.error?.let { message ->

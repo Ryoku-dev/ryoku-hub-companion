@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun About(s: HubState,a: Actions) {
@@ -73,7 +74,7 @@ internal fun About(s: HubState,a: Actions) {
                 release.github -> tr("Check Ryoku-dev/ryoku-hub-companion for a newer APK. Hub only contacts GitHub when you ask.")
                 source == null -> tr("Hub checks the paired desktop for new builds.")
                 connected == null -> tr("Reconnect to check for a new version.")
-                else -> tr("In Super + K → Phone → Tools, enable App updates and select a Ryoku Hub APK. Hub checks automatically while connected.")
+                else -> trf("Turn on %s, then %s. Hub checks automatically while connected.",Pc.updates,Pc.chooseApk)
             }
             Item(if (release.checked) icons.CheckCircle else icons.SystemUpdate,title,detail)
             if (release.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -94,7 +95,7 @@ internal fun About(s: HubState,a: Actions) {
                 tr("Check Remove animations in Accessibility and Animator duration scale in Developer options."),
                 a::animationSettings)
             else Item(icons.Animation,tr("Replay motion"),tr("Tap the artwork to replay."),{ replay++ })
-            Item(icons.Lock,tr("Local connection"),tr("Hub pairs directly over LAN or Tailscale. Revoke a phone in Ryoku Settings → Phone."))
+            Item(icons.Lock,tr("Local connection"),trf("Hub pairs directly over LAN or Tailscale. To remove a phone: %s.",Pc.unpair))
         }
         Section(tr("Built with"))
         Text(tr("Ryoku · Compose Multiplatform · Material 3 · ZXing · Shizuku API\nScreen mirroring on Ryoku uses scrcpy."),

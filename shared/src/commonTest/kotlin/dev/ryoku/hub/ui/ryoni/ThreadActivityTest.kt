@@ -34,4 +34,27 @@ class ThreadActivityTest {
         assertEquals("Running · editing",running.activitySummary())
         assertEquals("1 failed",(running+WorkStep("test","failed")).activitySummary())
     }
+
+    // The engine says running from the call on, also while the command waits to be approved.
+    @Test fun aToolThatWaitsForThePersonIsNotCalledRunning() {
+        val shell=listOf(WorkStep("bash","running"))
+        assertEquals("Waiting for you",shell.held(true).activitySummary())
+        assertFalse(shell.held(true).single().active)
+        assertEquals("Running",shell.held(false).activitySummary())
+        val done=listOf(WorkStep("read","done"))
+        assertEquals(done,done.held(true))
+    }
+
+    @Test fun foldedToolMessagesKeepTheStopMark() {
+        val rows=listOf(tool("a","edit"),tool("b","bash").copy(stopped=true)).transcriptRows()
+        assertTrue(rows.single().stopped)
+    }
+
+    // A step the person said no to did not run: it is not counted as one of the things done.
+    @Test fun aRefusedStepIsSaidToBeRefused() {
+        val no=WorkStep("bash","denied")
+        assertFalse(no.done || no.active || no.failed)
+        assertEquals("Refused",listOf(no).activitySummary())
+        assertEquals("1 refused",listOf(no,WorkStep("read","complete")).activitySummary())
+    }
 }

@@ -46,27 +46,35 @@ internal fun SongRow(song: RyoTrack, data: RyoLibrary, a: RyoSession, active: St
                 Icon(icons.GraphicEq,tr("Current song"),tint = Ivory)
             }
         }
+        val fault = data.failed[song.id]?.takeUnless { saved.downloaded }
+        val album = a.sheets.credits[song.id]?.album ?: song.album
+        val line = if (song.youtubeId != null && song.artist.isNotBlank() && album.isNotBlank())
+            "${song.artist} · $album" else song.byline()
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(song.title,style = type.titleMedium,color = if (selected) colors.primary else colors.onSurface,
                 maxLines = 1,overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            // A failed song keeps who sings it, then gives the reason the whole column and the way to try again.
+            if (fault != null) {
+                Text(line,style = type.bodyMedium,color = colors.onSurfaceVariant,maxLines = 1,overflow = TextOverflow.Ellipsis)
+                Text(fault,style = type.bodyMedium,color = colors.primary)
+                TextButton({ a.download(saved) },Modifier.heightIn(min = 48.dp),shape = form.action,
+                    contentPadding = PaddingValues(end = 12.dp)) { Text(tr("Try again")) }
+            } else Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (song.id in data.likes) Icon(Icons.Filled.Favorite,tr("Liked"),Modifier.size(13.dp),tint = colors.primary)
                 if (saved.downloaded) Icon(icons.DownloadDone,tr("On this phone"),Modifier.size(15.dp),tint = colors.primary)
                 if (saved.online) Icon(if (song.radio) icons.Radio else if (song.video) icons.Videocam else if (song.youtubeId != null) icons.PlayCircle else icons.Cloud,tr("Streaming"),Modifier.size(15.dp),
                     tint = colors.onSurfaceVariant)
-                val album = a.sheets.credits[song.id]?.album ?: song.album
-                val line = if (song.youtubeId != null && song.artist.isNotBlank() && album.isNotBlank())
-                    "${song.artist} · $album" else song.byline()
                 Text(line,style = type.bodyMedium,color = colors.onSurfaceVariant,
                     maxLines = 1,overflow = TextOverflow.Ellipsis)
             }
         }
         val progress = data.downloading[song.id]
-        if (progress != null) Text(if (progress < 0) tr("Saving…") else "$progress%",style = type.labelMedium,color = colors.primary)
+        if (fault != null) Unit
+        else if (progress != null) Text(if (progress < 0) tr("Saving…") else "$progress%",style = type.labelMedium,color = colors.primary)
         else if (song.radio || song.durationMs > 0)
             Text(if (song.radio) "LIVE" else ryoTime(song.durationMs),style = type.labelMedium,
                 color = if (song.radio) colors.primary else colors.onSurfaceVariant)
-        IconButton(::menu) { Icon(icons.MoreVert,trf("Options for %s",song.title),tint = colors.onSurfaceVariant) }
+        IconButton(::menu) { Icon(icons.MoreVert,trf("Options for %s","${song.title}, ${song.byline()}"),tint = colors.onSurfaceVariant) }
     }
 }
 
@@ -254,8 +262,11 @@ private fun AddSongs(list: RyoPlaylist,data: RyoLibrary,a: RyoSession,close: () 
                         if (selected.remove(song.id) == null) selected[song.id] = song
                     }.padding(vertical = 6.dp),verticalAlignment = Alignment.CenterVertically) {
                         RyoCover(song,a,Modifier.size(46.dp).clip(form.panel))
-                        Text(song.title,Modifier.weight(1f).padding(12.dp),style = type.titleMedium,
-                            maxLines = 2,overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f).padding(12.dp)) {
+                            Text(song.title,style = type.titleMedium,maxLines = 2,overflow = TextOverflow.Ellipsis)
+                            Text(song.byline(),style = type.bodyMedium,color = colors.onSurfaceVariant,
+                                maxLines = 1,overflow = TextOverflow.Ellipsis)
+                        }
                         Checkbox(song.id in selected,null)
                     }
                 }

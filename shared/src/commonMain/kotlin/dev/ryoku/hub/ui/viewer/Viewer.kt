@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun Viewer(s: HubState,a: Actions) {
@@ -148,7 +149,7 @@ internal fun Viewer(s: HubState,a: Actions) {
                                 ClickButton(true,a)
                             }
                         }
-                        if (!enabled) Text(tr("View only. Enable Trackpad & keyboard on Ryoku for control."),
+                        if (!enabled) Text(trf("For control, turn on %s.",Pc.trackpad),
                             style = type.bodyMedium,color = colors.onSurfaceVariant)
                     }
                 }

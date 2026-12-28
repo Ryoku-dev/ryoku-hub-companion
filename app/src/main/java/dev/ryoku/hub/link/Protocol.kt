@@ -2,7 +2,15 @@ package dev.ryoku.hub.link
 
 import dev.ryoku.hub.tr
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.URI
+import java.net.UnknownHostException
+import java.security.GeneralSecurityException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 data class Peer(val id: String, val name: String, val host: String, val port: Int, val pin: String, val alternatives: List<String> = emptyList())
 data class Track(val title: String, val artist: String, val positionMs: Long, val youtubeId: String = "")
@@ -48,7 +56,33 @@ data class Status(
     val locked: Boolean = false
 )
 
-class LinkException(message: String, val code: Int = 0) : IOException(message)
+// code is the HTTP status, or 0 when there was no answer. reason names why a request was refused:
+// locked, denied, offline or uncertain. reached says whether the request may have arrived, which is
+// the difference between "never connected" and "sent, no answer".
+class LinkException(message: String, val code: Int = 0, val reason: String = "", val reached: Boolean = false) : IOException(message)
+
+internal val linkReasons = setOf("locked", "denied", "offline", "uncertain", "approvals", "busy")
+
+// A name, route or certificate failure happened before any byte of the request went out; a read
+// timeout happened after the desktop had it.
+internal fun reachedBy(error: Throwable): Boolean =
+    when {
+        error is SocketTimeoutException -> error.message?.contains("connect", ignoreCase = true) != true
+        error is UnknownHostException || error is ConnectException || error is NoRouteToHostException -> false
+        error is SSLHandshakeException || error is SSLPeerUnverifiedException -> false
+        error.sealedByCertificate() || error is GeneralSecurityException -> false
+        else -> true
+    }
+
+// The handshake reports a rejected certificate wrapped in another error, so the whole chain is asked.
+private fun Throwable.sealedByCertificate(): Boolean {
+    var cause = cause
+    while (cause != null) {
+        if (cause is CertificateException) return true
+        cause = cause.cause
+    }
+    return false
+}
 
 internal const val MAX_FILE = 512L * 1024 * 1024
 internal const val MAX_CLIP = 256 * 1024

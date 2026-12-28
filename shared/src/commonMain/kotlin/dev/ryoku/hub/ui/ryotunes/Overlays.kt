@@ -19,6 +19,7 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -39,7 +40,9 @@ internal fun RyoOverlays(state: HubState, hub: Actions) {
     val a = hub.tunes
     val ui = a.sheets
     val data by a.library.collectAsState()
-    LaunchedEffect(ui.expanded) { if (ui.expanded) a.loadLibrary() }
+    val focus = LocalFocusManager.current
+    // A field left focused under the player brings the keyboard up over it after the next dialog.
+    LaunchedEffect(ui.expanded) { if (ui.expanded) { focus.clearFocus(); a.loadLibrary() } }
     BackHandler(ui.expanded,a::closePlayer)
     AnimatedVisibility(ui.expanded,
         enter = slideInVertically(spring(.88f,420f)) { it } + fadeIn(),
@@ -118,7 +121,18 @@ private fun TrackMenu(track: RyoTrack, data: RyoLibrary, a: RyoSession, peer: Co
         }
         HorizontalDivider(color = colors.outlineVariant)
         val progress = data.downloading[track.id]
+        val fault = data.failed[track.id]?.takeIf { saved == null }
         when {
+            fault != null -> {
+                Item(icons.Refresh,tr("Try again"),fault,{
+                    a.download(track)
+                    ui.menu = null
+                }) {}
+                Item(icons.Close,tr("Remove"),"",{
+                    a.cancelDownload(track)
+                    ui.menu = null
+                }) {}
+            }
             progress != null || data.pending.any { it.id == track.id } -> Item(icons.Close,tr("Cancel download"),
                 if (progress == null || progress < 0) tr("Waiting to download") else trf("%d%% downloaded",progress),{
                     a.cancelDownload(track)
@@ -227,6 +241,10 @@ private fun PickList(tracks: List<RyoTrack>, data: RyoLibrary, a: RyoSession) {
     val ui = a.sheets
     MusicSheet({ ui.adding = null }) {
         Text(tr("Add to playlist"),Modifier.padding(horizontal = 20.dp),style = type.headlineSmall)
+        Text(tracks.singleOrNull()?.title ?: songCount(tracks.size),Modifier.padding(horizontal = 20.dp,vertical = 4.dp),
+            style = type.bodyMedium,color = colors.onSurfaceVariant,maxLines = 2,overflow = TextOverflow.Ellipsis)
+        tracks.singleOrNull()?.let { Text(it.byline(),Modifier.padding(horizontal = 20.dp),style = type.bodyMedium,
+            color = colors.onSurfaceVariant,maxLines = 1,overflow = TextOverflow.Ellipsis) }
         Item(icons.Add,tr("New playlist"),action = { ui.naming = true })
         data.playlists.filterNot { it.id.startsWith("m3u:") }.forEach { list ->
             val already = tracks.all { it.id in list.tracks }

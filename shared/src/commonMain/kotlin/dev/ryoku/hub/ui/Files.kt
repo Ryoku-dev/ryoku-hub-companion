@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun Files(s: HubState, a: Actions) {
@@ -32,7 +33,7 @@ internal fun Files(s: HubState, a: Actions) {
     ScrollPage {
         Header(tr("Files")) { Glyph(icons.Refresh,tr("Refresh"),a::refresh) }
         if (d == null) ConnectionHint(s,a)
-        else if (!d.files) Panel { Item(icons.Lock, tr("File sharing paused"), trf("Unlock %s and allow files in Super + K → Phone.",d.name)) }
+        else if (!d.files) Panel { Item(icons.Lock, tr("File sharing paused"), trf("Unlock %s and turn on %s.",d.name,Pc.files)) }
         else {
             val inbox = if (waiting.isEmpty()) tr("Receive") else trf("Receive · %d",waiting.size)
             Sections(listOf(tr("Send"),inbox),if (receive) 1 else 0) { side = it == 1 }
@@ -51,7 +52,7 @@ internal fun Files(s: HubState, a: Actions) {
                         Text(if (incoming) tr("Ready to receive") else trf("Send to %s",d.name),
                             Modifier.fillMaxWidth().semantics { heading() }, style = type.headlineSmall,
                             textAlign = TextAlign.Center)
-                        Text(if (incoming) trf("On %s, press Super + K and choose Send file in Phone.",d.name)
+                        Text(if (incoming) trf("On %s, open %s.",d.name,Pc.sendFile)
                              else tr("Choose files here or share to Ryoku Hub from another app."),
                              Modifier.padding(horizontal = 18.dp).fillMaxWidth(), style = type.bodyMedium,
                              color = colors.onSurfaceVariant,textAlign = TextAlign.Center)

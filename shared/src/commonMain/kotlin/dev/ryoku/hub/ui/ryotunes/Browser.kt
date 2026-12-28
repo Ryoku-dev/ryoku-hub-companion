@@ -19,6 +19,7 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +77,10 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
         if (shelf != null) back() else tab = MusicTab.Listen
     }
     val target = shelf
+    // With the keyboard up the player and the tabs would leave room for one result, so they step aside.
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    val typing by remember(keyboard,density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
     Column(Modifier.fillMaxSize()) {
         BrowserHeader(a,openPage,offers,{ open(RyoShelf.Explore,null) }) { open(RyoShelf.Search,null) }
         Box(Modifier.weight(1f)) {
@@ -124,16 +129,18 @@ internal fun RyoBrowser(a: RyoSession, openPage: (Page) -> Unit, offers: Int, ha
                 }
             }
         }
-        if (handoff != null) handoff() else RyoBar(a)
-        BottomNavigation(tab,listOf(
-            Destination(MusicTab.Listen,tr("Listen"),icons.Headphones),
-            Destination(MusicTab.Search,tr("Search"),icons.Search),
-            Destination(MusicTab.Library,tr("Library"),icons.LibraryMusic),
-            Destination(MusicTab.Downloads,tr("Downloads"),icons.Download,data.pending.size)
-        )) { destination ->
-            shelf = null
-            key = null
-            tab = destination
+        if (!typing) {
+            if (handoff != null) handoff() else RyoBar(a)
+            BottomNavigation(tab,listOf(
+                Destination(MusicTab.Listen,tr("Listen"),icons.Headphones),
+                Destination(MusicTab.Search,tr("Search"),icons.Search),
+                Destination(MusicTab.Library,tr("Library"),icons.LibraryMusic),
+                Destination(MusicTab.Downloads,tr("Downloads"),icons.Download,data.pending.size)
+            )) { destination ->
+                shelf = null
+                key = null
+                tab = destination
+            }
         }
     }
 }
@@ -143,9 +150,7 @@ private fun BrowserHeader(a: RyoSession, openPage: (Page) -> Unit, offers: Int, 
     var menu by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 380.dp
-        Row(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp,vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.RyoTunes,openPage) }
+        WorkspaceHeader(Page.RyoTunes,openPage) {
             IconButton(a::connectDevices) {
                 BadgedBox(badge = { if (offers > 0) Badge { Text(offers.toString()) } }) {
                     Icon(icons.SpeakerGroup,tr("Connect devices"))
@@ -188,6 +193,7 @@ private fun Library(index: RyoIndex,a: RyoSession,data: RyoLibrary,active: Strin
                     Icon(icons.ChevronRight,null,tint = colors.onSurfaceVariant)
                 }
             }
+            Section(tr("On this phone"))
             Panel {
                 Item(icons.Search,tr("Search library"),action = { open(RyoShelf.Search,null) }) {}
                 Entry(RyoShelf.Liked,Icons.Filled.Favorite)
@@ -195,8 +201,7 @@ private fun Library(index: RyoIndex,a: RyoSession,data: RyoLibrary,active: Strin
                 Entry(RyoShelf.Recent,icons.History)
                 Entry(RyoShelf.Top,Icons.AutoMirrored.Outlined.TrendingUp)
             }
-            Section(tr("On this phone"))
-            Panel {
+            Panel(Modifier.padding(top = 12.dp)) {
                 Entry(RyoShelf.Songs,icons.MusicNote)
                 Entry(RyoShelf.Albums,icons.Album)
                 Entry(RyoShelf.Artists,icons.Mic)

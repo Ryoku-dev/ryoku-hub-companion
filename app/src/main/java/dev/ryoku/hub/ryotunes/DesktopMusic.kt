@@ -14,6 +14,7 @@ import dev.ryoku.hub.ryotunes.library.desktopPage
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
+import dev.ryoku.hub.Pc
 
 internal fun RyoTrack.handoffBody(positionMs: Long): JSONObject = JSONObject().apply {
     val video = youtubeId
@@ -49,13 +50,11 @@ internal class DesktopMusic(
     private var handingOff = false
     override val computer get() = hub.state.selected
     override val musicAccess get() = hub.state.desktop?.music == true
+    override val reachable get() = if (hub.state.desktop != null) true else if (hub.state.offlineReason != null) false else null
+    override val locked get() = hub.state.desktop?.locked == true
+    override val removed get() = hub.state.removed
     override val canOpenDesktop get() = hub.state.desktop?.controls == true
-    override val unavailable get() = when {
-        hub.state.desktop == null -> tr("Connect to your desktop to see its downloads.")
-        hub.state.desktop?.music != true || hub.state.desktop?.files != true ->
-            tr("Enable Music and Files in Super + K → Phone.")
-        else -> null
-    }
+    override val unavailable get() = downloadsNote(hub.state.desktop)
 
     override fun openDesktop(computer: Computer) {
         if (canOpenDesktop && musicAccess && computer == this.computer) hub.control("openTunes")
@@ -109,7 +108,7 @@ internal class DesktopMusic(
         val desktop = hub.state.desktop ?: run { connect(); return }
         if (desktop.locked) { sheets.message = tr("Unlock the computer for handoff."); return }
         if (!desktop.music || !desktop.controls) {
-            sheets.message = tr("Enable Music and Controls in Super + K → Phone.")
+            sheets.message = trf("Turn on %s.", if (desktop.music) Pc.controls else Pc.music)
             return
         }
         if (handingOff) return

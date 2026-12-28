@@ -478,17 +478,7 @@ internal class RyoPlaybackService : MediaSessionService(), RyoControls, Player.L
         }
         cancelRadio()
         val unavailable = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<SongUnavailable>().firstOrNull()
-        val message = if (unavailable?.requiresConfirmation == true) tr("YouTube needs confirmation to play this track.")
-        else if (unavailable != null) tr("This track is unavailable here.")
-        else when (error.errorCode) {
-            PlaybackException.ERROR_CODE_IO_NO_PERMISSION, PlaybackException.ERROR_CODE_PERMISSION_DENIED ->
-                tr("Allow music access or pick this file again.")
-            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> tr("This song moved or was removed. Refresh your library.")
-            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                tr("Can’t reach the stream. Check your connection and retry.")
-            else -> if (state.value.current?.online == true) tr("This stream is unavailable. Try again later.")
-                else tr("This phone couldn’t play the audio. Try another file.")
-        }
+        val message = playFault(unavailable,error.errorCode,state.value.current?.online == true)
         state.update { it.copy(error = message) }
     }
 
@@ -598,3 +588,19 @@ private object TransportControls : MediaSession.Callback {
                 .build()
         )
 }
+
+// Why a song stopped. YouTube asking for a confirmation cannot be answered from here, so such a song is
+// simply one this phone cannot play.
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun playFault(unavailable: SongUnavailable?, code: Int, online: Boolean): String =
+    if (unavailable?.requiresConfirmation == true) tr("This song can’t be played here.")
+    else if (unavailable != null) tr("This track is unavailable here.")
+    else when (code) {
+        PlaybackException.ERROR_CODE_IO_NO_PERMISSION, PlaybackException.ERROR_CODE_PERMISSION_DENIED ->
+            tr("Allow music access or pick this file again.")
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> tr("This song moved or was removed. Refresh your library.")
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+            tr("Can’t reach the stream. Check your connection and retry.")
+        else -> if (online) tr("This stream is unavailable. Try again later.")
+            else tr("This phone couldn’t play the audio. Try another file.")
+    }

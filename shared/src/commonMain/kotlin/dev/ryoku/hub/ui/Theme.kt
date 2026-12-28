@@ -47,6 +47,10 @@ internal val Ink = Color(0xff12110f)
 internal val Sun = Color(0xffff794b)
 internal val Jade = Color(0xff7ab8a0)
 
+// Added lines and their counts: green in every look. The accent reads as removed beside the error colour.
+internal fun addedInk(dark: Boolean) = if (dark) Jade else lerp(Jade, Ink, .45f)
+internal val added @Composable get() = addedInk(colors.surface.luminance() < .5f)
+
 internal fun accentOf(hex: String?, night: Boolean): Color {
     val rgb = hex?.takeIf { it.length == 7 && it.startsWith("#") }?.drop(1)?.toIntOrNull(16)
         ?: return if (night) Sun else Color(0xffaa390e)
@@ -113,7 +117,8 @@ internal fun HubTheme(state: HubState, accentOverride: String? = null, content: 
     val typography = Typography(
         displayMedium = style(46,49,FontWeight.Bold,-2f), headlineLarge = style(34,38,FontWeight.Bold,-1.35f),
         headlineSmall = style(23,28,FontWeight.Medium,-.65f), titleLarge = style(20,25,FontWeight.Medium,-.4f),
-        titleMedium = style(16,21,FontWeight.Medium,-.2f), bodyLarge = style(16,24),
+        titleMedium = style(16,21,FontWeight.Medium,-.2f), titleSmall = style(14,20,FontWeight.Medium),
+        bodyLarge = style(16,24),
         bodyMedium = style(14,20), bodySmall = style(12,17), labelLarge = style(15,20,FontWeight.Medium),
         labelMedium = style(12,16,FontWeight.Medium), labelSmall = style(11,16,FontWeight.Medium,1.5f)
     )

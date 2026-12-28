@@ -64,7 +64,8 @@ fun Hub(s: HubState, a: Actions, camera: @Composable (Modifier) -> Unit) {
                                 Page.Mirror -> Mirror(s,a)
                                 Page.Viewer -> if (s.page == Page.Viewer) Viewer(s,a)
                                 Page.Ryoni -> if (s.page == page) {
-                                    if (s.desktop?.ryoni == true) a.Ryoni(s.desktop) else RyoniAccess(s,a)
+                                    if (s.computers.isNotEmpty()) CompositionLocalProvider(LocalSay provides a::say) { a.Ryoni() }
+                                    else RyoniAccess(a)
                                 }
                                 Page.Binder -> if (s.page == page) {
                                     if (s.desktop?.binder == true) a.Binder(a::back) else BinderAccess(s,a)

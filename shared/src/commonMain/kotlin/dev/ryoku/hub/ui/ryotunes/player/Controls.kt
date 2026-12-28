@@ -38,19 +38,19 @@ internal fun PlayerTitle(track: RyoTrack, liked: Boolean, actions: RyoActions, c
                 .clickable(onClickLabel = tr("Show related songs")) {
                     actions.sheets.sharedLink = link
                     actions.closePlayer()
-                } else Modifier
+                }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically) else Modifier
             Text(track.title, related,style = if (compact) type.titleLarge else type.headlineSmall,
                 fontWeight = FontWeight.Bold, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
             if (actions is RyoSession && !track.radio && (track.artist.isNotBlank() || track.album.isNotBlank())) {
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically) {
                     if (track.artist.isNotBlank()) Text(track.artist,Modifier.clip(form.action)
                         .clickable(onClickLabel = tr("View artist")) { actions.browseArtist(track) }
-                        .padding(vertical = 8.dp),color = colors.primary, style = type.bodyLarge)
+                        .padding(vertical = 12.dp),color = colors.primary, style = type.bodyLarge)
                     if (track.album.isNotBlank()) {
                         if (track.artist.isNotBlank()) Text("  ·  ",color = colors.onSurfaceVariant)
                         Text(track.album,Modifier.clip(form.action)
                             .clickable(onClickLabel = tr("View album")) { actions.browseAlbum(track) }
-                            .padding(vertical = 8.dp), color = colors.onSurfaceVariant,style = type.bodyLarge)
+                            .padding(vertical = 12.dp), color = colors.onSurfaceVariant,style = type.bodyLarge)
                     }
                 }
             } else Text(track.byline(), color = colors.onSurfaceVariant, style = type.bodyLarge,

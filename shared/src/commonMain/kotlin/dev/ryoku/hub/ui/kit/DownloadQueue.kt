@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun DownloadQueue(s: HubState, a: Actions) {
@@ -65,7 +66,7 @@ internal fun DownloadQueue(s: HubState, a: Actions) {
                 if (speed > 0) Text(trf("%s/s",fileSize(speed)),style = type.labelLarge,color = colors.primary)
             }
             if (s.desktop?.files == false) Text(
-                tr("To keep a copy here, allow Files in Super + K → Phone → Access."),style = type.bodySmall,
+                trf("To keep a copy here, turn on %s.",Pc.files),style = type.bodySmall,
                 color = colors.onSurfaceVariant,modifier = Modifier.padding(top = 6.dp))
             if (k.rates.size >= 2 && k.rates.any { it > 0 }) SpeedTrace(k.rates)
         }

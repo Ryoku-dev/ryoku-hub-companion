@@ -5,7 +5,6 @@ import dev.ryoku.hub.trf
 import androidx.compose.runtime.*
 import dev.ryoku.hub.link.*
 import dev.ryoku.hub.ui.*
-import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -22,7 +21,9 @@ internal fun JSONObject.summary():UsageSummary {
     fun stamp(at:Long)=if (at<=0) "" else Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("MMM d, HH:mm"))
     fun work(name:String)=rows(name) {
-        WorkSummary(it.optString("title"),listOf(it.optString("bot"),it.optString("state"))
+        // The same word the task board has for the stage the computer names.
+        val state=WorkItem("","","",it.optString("state"),failed=it.optBoolean("failed")).status
+        WorkSummary(it.optString("title"),listOf(it.optString("bot"),state)
             .filter { part->part.isNotEmpty() }.joinToString(" · "),stamp(it.optLong("at")))
     }
     return UsageSummary(usage.optInt("days"),usage.optInt("conversations"),totals.optLong("tokens"),totals.optLong("input"),
@@ -59,19 +60,21 @@ internal fun JSONObject.summary():UsageSummary {
 }
 
 @Composable
-internal fun DashboardPane(link:LinkClient,peer:Peer,refresh:Int,index:WorkIndex,reviews:Int,select:(WorkTab)->Unit) {
+internal fun DashboardPane(desk:RyoniDesk,peer:Peer,refresh:Int,index:WorkIndex,reviews:Int,live:Boolean,
+                           select:(WorkTab)->Unit) {
     var retry by remember {mutableIntStateOf(0)}
-    var error by remember {mutableStateOf<String?>(null)}
-    var usage by remember {mutableStateOf<UsageSummary?>(null)}
+    var usage by remember {mutableStateOf<UsageCopy?>(null)}
     LaunchedEffect(peer.id,refresh,retry) {
-        error=null
-        try { usage=link.onDesktop(peer) {json("ryoni/usage").summary()} }
-        catch (e:CancellationException) {throw e}
-        catch (e:Exception) {
-            usage=null
-            error=(e as? LinkException)?.message ?: tr("Couldn’t read usage from Ryoni.")
-        }
+        usage=desk.usage(peer.id)
+        usage=desk.loadUsage(peer.id) ?: usage
     }
-    UsageDashboard(usage,error,{retry++},index.threads.count {it.state=="working"},reviews,
-        index.tasks.count {it.state !in listOf("done","canceled","cancelled","complete")},select)
+    val numbers=usage
+    // The numbers stay on the screen when the computer is quiet, with the hour they were written.
+    val saved=when {
+        numbers==null -> if (live) "" else trf("Usage shows here when %s answers.",peer.name)
+        numbers.savedAt>0L -> trf("Saved %s",savedClock(numbers.savedAt))
+        else -> ""
+    }
+    UsageDashboard(numbers?.usage,null,{retry++},index.threads.count {it.state=="working"},reviews,
+        index.tasks.count {it.state !in listOf("done","canceled","cancelled","complete")},select,saved)
 }

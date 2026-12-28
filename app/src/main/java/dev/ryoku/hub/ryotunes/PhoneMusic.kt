@@ -17,18 +17,34 @@ import dev.ryoku.hub.ryotunes.library.canReadMusic
 import dev.ryoku.hub.ryotunes.playback.RyoPlayer
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.combine
 
 class HubApp : Application() {
     override fun onCreate() {
         super.onCreate()
         dev.ryoku.hub.loadTranslations(resources)
         scope.launch(Dispatchers.IO) { dropGoogleAccess() }
+        // A message that waits goes out while the app sits closed. The booking follows the outbox, and the
+        // saved queue is read once before it is watched, because the app's copy is empty until something
+        // opens it: judged on that empty start the phone would say it owes nothing and take down a notice
+        // that is still true. A word the computer refused or never answered is worth saying out loud
+        // whenever it lands, which includes a run that happened with the app closed.
+        scope.launch(Dispatchers.IO) {
+            val alerts = dev.ryoku.hub.HubAlerts(this@HubApp)
+            ryoni.wake()
+            // Kept shares are owed like any message, so they book the same wake.
+            ryoni.jobs.combine(ryoni.shares) { own, shared -> own to shared }.collect { (own, shared) ->
+                dev.ryoku.hub.ryoni.RyoniWake.update(this@HubApp, own + shared)
+                alerts.unsent(own)
+            }
+        }
     }
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         if (dev.ryoku.hub.loadTranslations(resources,newConfig)) dev.ryoku.hub.ryotunes.widget.RyoWidget.redraw(this)
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val ryoni by lazy { dev.ryoku.hub.ryoni.ryoniDesk(this,dev.ryoku.hub.link.LinkClient(this)) }
     internal val collection by lazy { RyoCollection(this,scope) }
     internal val player by lazy { RyoPlayer(this,scope,collection::played) }
 

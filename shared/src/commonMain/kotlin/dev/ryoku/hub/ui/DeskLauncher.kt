@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun Desk(s: HubState, a: Actions) {
@@ -144,7 +145,7 @@ private fun Launcher(s: HubState, a: Actions, pc: String, pack: DeskPack, save: 
                         }
                         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                         failure?.let { Text(it, color = colors.error) }
-                    } else Text(tr("Enable Controls in Super + K → Phone to open PC apps."))
+                    } else Text(trf("Turn on %s to open PC apps.",Pc.controls))
                 }
                 val entries = remember(page,search,index,pack) {
                     when (page) {

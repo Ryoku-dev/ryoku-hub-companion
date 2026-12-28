@@ -7,7 +7,8 @@ import java.io.File
 data class Request(val id: String, val folder: String)
 internal data class Events(
     val revision: String, val clipboard: Boolean, val clipRevision: String,
-    val capture: Request?, val inbox: List<RemoteFile>, val reviews:Set<String> = emptySet()
+    val capture: Request?, val inbox: List<RemoteFile>, val reviews:Set<String> = emptySet(),
+    val working:Set<String>? = null, val unlocked: Boolean = false
 )
 
 internal fun JSONObject.capture(): Request? {
@@ -31,6 +32,12 @@ internal fun JSONObject.pending(): List<RemoteFile> {
     }
 }
 
+// Threads Ryoni is busy with right now. Only a desktop that was asked answers.
+internal fun JSONObject.ryoniWorking():Set<String>? {
+    val ids=optJSONArray("working") ?: return null
+    return (0 until minOf(ids.length(),96)).mapNotNull { ids.optString(it).takeIf(validId::matches) }.toSet()
+}
+
 internal fun JSONObject.pendingReviews():Set<String> {
     if (!optBoolean("unlocked")) return emptySet()
     val ids=optJSONArray("reviewIds") ?: return emptySet()
@@ -50,7 +57,8 @@ internal suspend fun Bridge.events(revision: String, clips: Boolean): Events =
         val files = unlocked && data.optBoolean("files")
         val clipboard = clips && unlocked && data.optBoolean("clipboard")
         Events(marker, clipboard, if (clipboard) data.optString("clipRevision") else "",
-            if (files) data.capture() else null, if (files) data.pending() else emptyList(),data.pendingReviews())
+            if (files) data.capture() else null, if (files) data.pending() else emptyList(),data.pendingReviews(),
+            data.ryoniWorking(), unlocked)
     }
 
 internal suspend fun Bridge.photo(id: String, jpeg: File, progress: Progress): String {

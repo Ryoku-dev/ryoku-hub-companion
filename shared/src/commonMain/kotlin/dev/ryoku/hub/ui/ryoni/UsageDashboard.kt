@@ -40,18 +40,21 @@ internal fun Long.compactCount():String {
 
 @Composable
 fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,reviews:Int,tasks:Int,
-                   open:(WorkTab)->Unit) {
+                   open:(WorkTab)->Unit,saved:String="") {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text(tr("Dashboard"),Modifier.weight(1f),style=type.titleLarge)
-                if (data!=null) Text(trf("Last %d days",data.days),style=type.labelLarge,color=colors.onSurfaceVariant)
+            Column {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Text(tr("Dashboard"),Modifier.weight(1f),style=type.titleLarge)
+                    if (data!=null) Text(trf("Last %d days",data.days),style=type.labelLarge,color=colors.onSurfaceVariant)
+                }
+                if (data!=null && saved.isNotBlank()) Text(saved,style=type.labelMedium,color=colors.onSurfaceVariant)
             }
         }
         item {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                for ((tab,label,count) in listOf(Triple(WorkTab.Threads,tr("Running"),working),Triple(WorkTab.Review,tr("Review"),reviews),
+                for ((tab,label,count) in listOf(Triple(WorkTab.Threads,tr("Working threads"),working),Triple(WorkTab.Review,tr("Review"),reviews),
                     Triple(WorkTab.Tasks,tr("Open tasks"),tasks))) {
                     Surface(onClick={open(tab)},modifier=Modifier.weight(1f),shape=form.panel,
                         color=if(tab==WorkTab.Review && count>0) colors.tertiaryContainer else colors.surfaceContainer) {
@@ -65,7 +68,10 @@ fun UsageDashboard(data:UsageSummary?,error:String?,retry:()->Unit,working:Int,r
         }
         if (error!=null) item { WorkFailure(error,retry) }
         if (data==null) {
-            if (error==null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (error==null) item {
+                if (saved.isNotBlank()) Text(saved,style=type.labelMedium,color=colors.onSurfaceVariant)
+                else LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
             return@LazyColumn
         }
         item {

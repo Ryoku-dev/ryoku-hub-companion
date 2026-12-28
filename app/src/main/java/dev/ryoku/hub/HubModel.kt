@@ -7,6 +7,7 @@ import androidx.lifecycle.*
 import dev.ryoku.hub.link.*
 import dev.ryoku.hub.music.TunePlayer
 import dev.ryoku.hub.ryotunes.youtube.sharedYouTubeLink
+import dev.ryoku.hub.ryoni.*
 import dev.ryoku.hub.library.*
 import dev.ryoku.hub.kit.KitController
 import dev.ryoku.hub.input.PadController
@@ -14,9 +15,21 @@ import androidx.core.content.FileProvider
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import dev.ryoku.hub.Pc
+import dev.ryoku.hub.trf
 
 internal fun Peer.firstPairOptions(saved: List<Peer>, options: PhoneOptions) =
     options.takeUnless { saved.any { it.pin == pin || it.id == id } }
+
+// What the app wears for a computer while it is quiet. With none chosen, the look of the last one
+// forgotten, so unpairing does not change how the app looks.
+internal fun keptLook(computer: String?, saved: (String) -> String?) = deskLook(saved("look-${computer ?: "none"}"))
+
+// Messages and tasks the phone still has to send that computer. One in doubt or refused is not waiting.
+internal fun waitingOrders(jobs: List<OutboxJob>, computer: String?) = jobs.count {
+    it.peer == computer && (it.state == JobState.Sending || it.state == JobState.Waiting && !it.asked)
+}
 
 internal fun Page.pairingOrigin(networkOrigin: Page): Page? =
     when (val source = if (this == Page.Network) networkOrigin else this) {
@@ -29,12 +42,19 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private val photo = CameraHandoff(app,saved)
     private var target: String? = null
     internal var reviewTarget by mutableStateOf<String?>(null)
+    internal var threadTarget by mutableStateOf<String?>(null)
+    // The computer a notice pointed to, so Ryoni lists it even while another one was chosen there.
+    internal var noticeComputer by mutableStateOf("")
     private var destination: Page? = null
     private val prefs = app.getSharedPreferences("hub",0)
     internal val client = LinkClient(app)
+    // Where the person was in Ryoni. A desktop that is off, locked or unpaired never empties this: the
+    // page opens from the phone's own memory and says what it is holding.
     internal val conversations = dev.ryoku.hub.ryoni.ConversationMemory()
     private val clip = Clipboard(app,client)
-    private var peers = emptyList<Peer>()
+    private val desk = ryoniDesk(app,client)
+    internal var peers = emptyList<Peer>()
+        private set
     internal val peer get() = peers.firstOrNull { it.id == state.selected?.id }
     private var poll: Job? = null
     private var transfer: Job? = null
@@ -46,11 +66,18 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     private var pendingText: String? = null
     private var externalShare = false
     private var preparingShare: Job? = null
+    private var kept = emptyList<String>()  // the share card's orders, once they are all on the disk
+    private var keeping: Job? = null
+    private var sending = false             // the person pressed Send on this card
+    private var aside = false               // its copy was made while the computer had not answered
+    private val removed = mutableSetOf<String>()  // taken back by hand, so their going is not called sent
     internal val connectionRequest = Channel<String>(Channel.CONFLATED)
     internal val shareResult = Channel<String?>(Channel.CONFLATED)
     internal val installDownload = Channel<Exchange>(Channel.CONFLATED)
     var state by mutableStateOf(HubState(
         design = prefs.getString("look",null).orEmpty().design(),
+        // Worn from the first frame, so opening the app away from the computer does not change its look twice.
+        kept = keptLook(prefs.getString("selected",null)),
         follow = prefs.getBoolean("follow",true),dark = prefs.getBoolean("dark",true)
     ))
         private set
@@ -70,6 +97,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     override fun kit(event: KitEvent) = tools.dispatch(event)
     override fun pad(event: PadEvent) = pointer.dispatch(event)
+    private fun keptLook(id: String?) = keptLook(id) { prefs.getString(it,null) }
+
     override fun updateSource(github: Boolean) = updater.source(github)
     override fun checkUpdate() {
         if (state.release.github || state.release.offer != null) updater.check()
@@ -98,8 +127,9 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun downloadLink() {
         val link = pendingText?.trim() ?: return
         if (state.desktop?.downloads != true || state.progress != null) return
-        pendingText = null
-        state = state.copy(share = null, shareText = false, sharedMusic = null)
+        dropKept()
+        externalShare = false
+        finishShare(null)
         open(Page.Kit)
         kit(KitEvent.Link(link))
     }
@@ -139,6 +169,12 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun music(event: MusicEvent) = library.dispatch(event)
 
     init {
+        viewModelScope.launch {
+            desk.wake()
+            desk.shares.collect { followShare(); listShares() }
+        }
+        viewModelScope.launch { desk.upload.collect { followShare() } }
+        viewModelScope.launch { desk.jobs.collect { state = state.copy(owed = waitingOrders(it,state.selected?.id)) } }
         viewModelScope.launch {
             try { peers = client.peers() } catch (e: LinkException) { notice(e.message) }
             val selected = peers.find { it.id == target } ?: peers.find { it.id == prefs.getString("selected",null) } ?: peers.firstOrNull()
@@ -186,6 +222,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     private fun notice(message: String?) { state = state.copy(notice = message) }
     override fun clearNotice() = notice(null)
+    override fun say(message: String) = notice(message)
 
     private fun run(block: suspend () -> Unit) = viewModelScope.launch {
         try {
@@ -202,7 +239,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     override fun open(page: Page) {
         if (state.page == Page.Desk) deskTool = page.takeIf { target -> deskTools.any { it.page == target } }
         else if (state.page == deskTool && page != Page.Viewer && page != Page.Network && page != deskTool) deskTool = null
-        if (page!=Page.Ryoni) reviewTarget=null
+        if (page!=Page.Ryoni) { reviewTarget=null; noticeComputer=""; HubAlerts.showing = null }
         if (page == Page.Pair) state.page.pairingOrigin(networkOrigin)?.let { origin ->
             phoneOptions(PhoneOptions())
             pairOrigin = origin
@@ -261,10 +298,15 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     fun visible(visible: Boolean) {
         foreground = visible
+        // Leaving a share the computer has not answered about keeps it: the app may not come back.
+        if (!visible) handOver()
+        if (!visible && state.share != null && state.desktop == null && kept.isEmpty() && state.shareLine == null)
+            peer?.let(::keepShare)
         updatePresence()
         if (!visible) {
             if (state.page == Page.Viewer) open(Page.Mirror)
             focus(false)
+            HubAlerts.showing = null
         }
         refresh()
     }
@@ -291,7 +333,6 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                     ensureActive()
                     if (peer?.id != p.id) return@launch
                     retryViewer = true
-                    if (!data.ryoni) conversations.clear()
                     val screen = data.view(state.desktop)
                     updater.update(p, data.build.takeIf { data.updates })
                     val capture = data.capture?.let { CaptureRequest(it.id,it.folder) }
@@ -299,8 +340,15 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                         discardPhoto()
                         notice(tr("That camera request ended."))
                     }
-                    state = state.copy(desktop = screen, capture = capture, offlineReason = null)
+                    val look = DeskLook(screen.style,screen.accent,screen.dark)
+                    if (look != state.kept) prefs.edit().putString("look-${p.id}",look.saved()).apply()
+                    val was = state.desktop
+                    state = state.copy(desktop = screen, kept = look, capture = capture, offlineReason = null, removed = false)
                     updateSections()
+                    // Back, unlocked or allowed again: what waits for it goes now.
+                    if (was == null || was.clipboard != screen.clipboard || was.files != screen.files) desk.deliver(p.id)
+                    holdShare()
+                    listShares()
                     if (screen.wallpaper == null && data.preview && data.wallpaper.isNotEmpty()) {
                         try {
                             val image = client.wallpaper(p)
@@ -324,10 +372,11 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                         delay(400)
                         continue
                     }
-                    state = state.copy(desktop = null,capture = null,offlineReason = e.message)
+                    state = state.copy(desktop = null,capture = null,offlineReason = e.message,removed = e.code == 401)
                     updateSections()
+                    holdShare()
+                    listShares()
                     if (e.code == 401) {
-                        conversations.clear()
                         if (TunePlayer.state.value.peerId == p.id) stopSong()
                         break
                     }
@@ -345,14 +394,21 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         val connected = p != null && session.id == p.id
         val cast = dev.ryoku.hub.stream.PhoneCastService.state.value
         if (cast.peerId != null && cast.peerId != p?.id) dev.ryoku.hub.stream.PhoneCastService.stop(getApplication())
+        // A copy set aside goes with its computer, before the card turns to another.
+        if (aside && state.selected?.id != p?.id) dropKept()
+        // A kept card belongs to the computer it was kept for; the list still holds it.
+        if (kept.isNotEmpty() && state.selected?.id != p?.id) closeShare()
         if (photo.owner != p?.id) discardPhoto()
         if (state.selected?.id != p?.id) discardMarkup()
         prefs.edit().putString("selected",p?.id).apply()
-        state = state.copy(selected = p?.entry(),copiedToDesktop = null,desktop = null,offlineReason = null,capture = null,
+        state = state.copy(selected = p?.entry(),copiedToDesktop = null,desktop = null,kept = keptLook(p?.id),offlineReason = null,removed = false,
+            owed = waitingOrders(desk.jobs.value,p?.id),capture = null,
             connected = connected, autoCopy = if (connected) session.auto else AutoCopy.Off,
             connectionDetail = session.detailFor(p?.id),
             recent = p?.let { Transfers.decode(prefs.getString("files-${it.id}",null)) }.orEmpty(),
             syncing = p != null && prefs.getBoolean("sync-${p.id}",false))
+        // A share card still open: no status of this computer has answered yet.
+        holdShare()
         updatePresence()
         refresh()
     }
@@ -372,7 +428,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             peers = peers - current
             StayConnected.pairingsChanged()
             launchShortcuts()
-            prefs.edit().remove("sync-$id").remove("files-$id").apply()
+            if (peers.isEmpty()) prefs.edit().putString("look-none",prefs.getString("look-$id",null)).apply()
+            prefs.edit().remove("sync-$id").remove("files-$id").remove("look-$id").apply()
             state = state.copy(computers = peers.map { it.entry() })
             if (state.selected?.id == id) choose(peers.firstOrNull())
             if (StayConnected.session.value.id == id) {
@@ -381,6 +438,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
                 else StayConnected.stop(getApplication())
             }
             updatePresence()
+            // Last, so nothing still running for it can put a notice back up.
+            HubAlerts(getApplication()).forget(id)
         }
     }
 
@@ -452,6 +511,16 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         if (id==null || !validId.matches(id)) return
         navigate(Page.Ryoni,id)
         reviewTarget=id
+        noticeComputer=id
+    }
+
+    // Where the notice about one thread lands: that computer's page, then the thread it named. A name from a
+    // lock screen is only a hint, so words that are not one of our ids simply open the page.
+    fun openThread(peer:String?, thread:String?) {
+        if (peer==null || !validId.matches(peer)) return
+        navigate(Page.Ryoni,peer)
+        threadTarget = thread?.takeIf { validId.matches(it) }
+        noticeComputer = peer
     }
 
     fun navigate(page: Page, id: String? = null) {
@@ -572,7 +641,7 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         val current = state.desktop ?: return
         val file = current.inbox.firstOrNull { it.id == id } ?: return
         val song = file.tune ?: return
-        if (!current.controls) return notice(tr("Allow playback controls in Super + K → Phone."))
+        if (!current.controls) return notice(trf("Turn on %s.",Pc.controls))
         if (TunePlayer.state.value.transferId == id) return
         val app = getApplication<dev.ryoku.hub.ryotunes.HubApp>()
         if (song.youtubeId.isNotBlank()) {
@@ -629,6 +698,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     fun offer(files: List<Uri>, text: String?, external: Boolean = true, song: RyoTrack? = null) {
         if (files.any { !it.externalContent(getApplication()) }) return notice(tr("Choose files from the system picker."))
+        // A card that is kept already can make room: nothing is lost with it.
+        if (kept.isNotEmpty() && !aside && state.progress == null) closeShare()
         if (state.progress != null || state.share != null) return notice(tr("Finish the current transfer first."))
         pending = files
         pendingText = text?.takeIf { files.isEmpty() && it.isNotBlank() }
@@ -645,15 +716,27 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
             if (pending === files) {
                 val track = song?.takeIf { files.singleOrNull()?.toString() == it.uri }
                 state = state.copy(outgoing = if (track == null) previews else listOf(previews.single().copy(song = track)))
+                holdShare()
             }
         }
         if (state.ready && state.selected == null && !state.onboarding) open(Page.Pair)
+        holdShare()
     }
 
     override fun confirmShare() {
         val text = pendingText
         val files = pending
         if (!state.shareReady || text == null && files.size != state.outgoing.size) return
+        // Kept first, so a dropped link or a closed app does not lose it. A file too big to keep goes
+        // straight from where it is.
+        val free = getApplication<Application>().filesDir.usableSpace
+        if (keepable(state.outgoing.map { it.bytes },free)) {
+            val p = peer ?: return
+            sending = true
+            state = state.copy(progress = -1f,notice = null,
+                transferLabel = if (text != null) null else tr("Sending file"))
+            return keepShare(p)
+        }
         transfer { p,progress ->
             val message = if (text != null) {
                 client.setClipboard(p,text)
@@ -667,20 +750,201 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
     fun takeSharedMusic(): String? {
         if (state.progress != null) return null
         val link = state.sharedMusic ?: return null
+        dropKept()
         externalShare = false
         finishShare(null)
         open(Page.RyoTunes)
         return link
     }
 
-    override fun dismissShare() { if (state.progress == null) finishShare(null) }
+    override fun dismissShare() {
+        if (state.progress != null) return
+        // Cancelled before the computer answered: the copy goes too.
+        if (aside) dropKept()
+        finishShare(state.shareLine.takeIf { state.shareKept })
+    }
+
+    override fun removeShare() {
+        dropKept()
+        finishShare(null)
+    }
+
+    override fun shareTo(id: String) {
+        if (id == state.selected?.id) return
+        dropKept()
+        state = state.copy(shareLine = null)
+        select(id)
+    }
 
     private fun finishShare(message: String?) {
+        closeShare()
+        if (externalShare) shareResult.trySend(message)
+    }
+
+    // The card goes; what was kept from it stays on the phone.
+    private fun closeShare() {
         preparingShare?.cancel()
+        keeping?.cancel()
         pending = emptyList()
         pendingText = null
-        state = state.copy(share = null,shareText = false,sharedMusic = null,outgoing = emptyList())
-        if (externalShare) shareResult.trySend(message)
+        kept = emptyList()
+        aside = false
+        if (sending) state = state.copy(progress = null,transferLabel = null)
+        sending = false
+        state = state.copy(share = null,shareText = false,sharedMusic = null,outgoing = emptyList(),
+            shareKept = false,shareLine = null)
+    }
+
+    private fun dropKept() {
+        keeping?.cancel()
+        aside = false
+        val p = peer ?: return
+        val ids = kept
+        kept = emptyList()
+        if (sending) state = state.copy(progress = null,transferLabel = null)
+        sending = false
+        state = state.copy(shareKept = false)
+        if (ids.isNotEmpty()) run { ids.forEach { desk.remove(p.id,it) } }
+    }
+
+    // A share its computer cannot take now is kept at once, while Android still lets the app read it.
+    // One whose computer has not answered yet is copied too, and set aside until it does.
+    private fun holdShare() {
+        val p = peer ?: return
+        if (state.share == null || state.progress != null) return
+        // A line already on the card means keeping it failed: trying again every poll would copy it over and over.
+        if (state.shareLine != null) return
+        val desktop = state.desktop
+        val open = desktop != null && (if (state.shareText) desktop.clipboard else desktop.files)
+        val asking = desktop == null && state.offlineReason == null
+        when (cardCopy(open,asking,kept.isNotEmpty() || keeping?.isActive == true,aside)) {
+            CardCopy.Keep -> keepShare(p)
+            CardCopy.KeepAside -> keepShare(p,early = true)
+            CardCopy.Hand -> handOver()
+            CardCopy.Drop -> dropKept()
+            CardCopy.Leave -> {}
+        }
+    }
+
+    // The sender may have the copy set aside now: its computer cannot take it, or the person left.
+    // One still being written goes when it is whole.
+    private fun handOver() {
+        if (!aside) return
+        aside = false
+        val p = peer ?: return
+        if (kept.isEmpty()) return
+        desk.free(kept)
+        desk.deliver(p.id)
+        state = state.copy(shareKept = true)
+        followShare()
+    }
+
+    private fun keepShare(p: Peer, early: Boolean = false) {
+        if (keeping?.isActive == true) return
+        val text = pendingText
+        val files = pending
+        val previews = state.outgoing
+        if (text == null && (files.isEmpty() || previews.size != files.size || previews.any { it.issue != null })) return
+        val app = getApplication<Application>()
+        // Set aside only what fits without a word: the card is still only asking.
+        if (early && !keepable(previews.map { it.bytes },app.filesDir.usableSpace)) return
+        previews.firstOrNull { it.bytes > keepLimit }?.let {
+            state = state.copy(shareLine = overLimit(it.name,p.name,previews.size))
+            return
+        }
+        // Named before they are written, so a card closed halfway can take back what it began.
+        val orders = shareOrders(p.id,if (text != null) listOf(text) else previews.map { it.name },System.currentTimeMillis())
+        aside = early
+        if (early) desk.hold(orders.map { it.id })
+        keeping = viewModelScope.launch {
+            var whole = false
+            try {
+                if (text != null) desk.keep(orders.single(),send = false)
+                else orders.forEachIndexed { i,order -> desk.keep(order,send = false) { app.contentResolver.openInputStream(files[i]) } }
+                whole = true
+                kept = orders.map { it.id }
+                if (!aside) {
+                    desk.free(kept)
+                    desk.deliver(p.id)
+                    state = state.copy(shareKept = true)
+                    followShare()
+                }
+            } catch (error: LinkException) {
+                aside = false
+                if (sending) {
+                    sending = false
+                    state = state.copy(progress = null,transferLabel = null)
+                    notice(error.message)
+                } else state = state.copy(shareLine = error.message)
+            } finally {
+                if (!whole) withContext(NonCancellable) { orders.forEach { runCatching { desk.remove(p.id,it.id) } } }
+            }
+        }
+    }
+
+    // The card follows what became of its orders: gone means the computer has them.
+    private fun followShare() {
+        if (kept.isEmpty() || aside) return
+        val name = state.selected?.name ?: return
+        val rows = desk.shares.value.filter { it.id in kept }
+        if (rows.isEmpty()) {
+            val message = if (state.shareText) trf("Copied to %s",name)
+                else if (kept.size == 1) trf("Sent %s to %s",state.outgoing.firstOrNull()?.name.orEmpty(),name)
+                else trf("Sent %d files to %s",kept.size,name)
+            finishShare(message)
+            notice(message)
+            return
+        }
+        val stuck = rows.firstOrNull { it.state == JobState.Failed || it.state == JobState.Unsure }
+        // Tried and still here, or refused: the card stops counting and says why.
+        if (sending && (stuck != null || rows.any { it.tries > 0 })) {
+            sending = false
+            state = state.copy(progress = null,transferLabel = null)
+        }
+        desk.upload.value?.let { (id,part) ->
+            if (id in kept) {
+                sending = true
+                state = state.copy(progress = part,transferLabel = tr("Sending file"))
+            }
+        }
+        state = state.copy(shareLine = when {
+            stuck?.state == JobState.Failed -> stuck.reason
+            stuck != null -> trf("%s may have this already.",name)
+            else -> keptSentence(name,state.desktop,state.shareText,state.removed)
+        })
+    }
+
+    private fun listShares() {
+        val now = System.currentTimeMillis()
+        peer?.let { state = state.copy(recent = Transfers.decode(prefs.getString("files-${it.id}",null))) }
+        state = state.copy(waiting = desk.shares.value.sortedBy { it.created }.map { job ->
+            val name = peers.firstOrNull { it.id == job.peer }?.name ?: tr("your computer")
+            KeptShare(job.id,job.peer,name,job.text.trim().take(200),job.blob.isNotEmpty(),age(job.created),
+                row(job,name).state,job.reason,lapsed(job,now))
+        })
+    }
+
+    override fun sendKept(id: String) {
+        val share = state.waiting.firstOrNull { it.id == id } ?: return
+        run {
+            // One in doubt or refused goes as a new order; a waiting one only needs the sender.
+            val order = if (share.stuck) desk.retry(share.peer,id).id else id
+            val before = desk.shares.value.firstOrNull { it.id == order }?.tries ?: 0
+            desk.deliver(share.peer,order)
+            val after = desk.shares.first { rows ->
+                val job = rows.firstOrNull { it.id == order }
+                job == null || job.state == JobState.Unsure || job.state == JobState.Failed ||
+                    job.state == JobState.Waiting && job.tries > before
+            }.firstOrNull { it.id == order }
+            if (after == null) { if (order !in removed) notice(trf("Sent to %s",share.computer)) }
+            else if (after.state == JobState.Waiting) notice(trf("%s cannot take it yet. It stays on this phone.",share.computer))
+        }
+    }
+
+    override fun removeKept(id: String) {
+        val share = state.waiting.firstOrNull { it.id == id } ?: return
+        removed += id
+        run { desk.remove(share.peer,id) }
     }
 
     private fun transfer(block: suspend (Peer,(Long,Long) -> Unit) -> String) {
@@ -709,7 +973,8 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
 
     private fun rememberFile(file: Exchange) {
         val id = peer?.id ?: return
-        val recent = (listOf(file) + state.recent).take(Transfers.limit)
+        // Read back, not taken from the screen: a share sent in the background may have added to it.
+        val recent = (listOf(file) + Transfers.decode(prefs.getString("files-$id",null))).take(Transfers.limit)
         prefs.edit().putString("files-$id",Transfers.encode(recent)).apply()
         state = state.copy(recent = recent)
     }
@@ -780,7 +1045,10 @@ class HubModel(app: Application, saved: SavedStateHandle) : AndroidViewModel(app
         }
     }
 
-    override fun cancelTransfer() { transfer?.cancel(); notice(tr("Transfer cancelled")) }
+    override fun cancelTransfer() {
+        if (sending) removeShare() else transfer?.cancel()
+        notice(tr("Transfer cancelled"))
+    }
     fun cameraAllowed(granted: Boolean) {
         if (state.page != Page.Pair) return
         if (granted) open(Page.Scan)

@@ -58,7 +58,7 @@ internal fun YouTubeVideo(a: RyoSession, controller: RyoPlayer, player: RyoPlayb
             else session.watch(song,id) { engine = it }
         } catch (e: CancellationException) { throw e }
         catch (e: SongUnavailable) {
-            error = if (e.requiresConfirmation) tr("YouTube needs confirmation to play this video.")
+            error = if (e.requiresConfirmation) tr("This video can’t be played here.")
                 else tr("This video is unavailable.")
         } catch (_: Exception) { error = tr("Couldn’t load this video.") }
         finally { engine = null }

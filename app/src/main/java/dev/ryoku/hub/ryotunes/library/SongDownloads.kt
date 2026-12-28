@@ -1,6 +1,7 @@
 package dev.ryoku.hub.ryotunes.library
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -10,11 +11,13 @@ import dev.ryoku.hub.ryotunes.playback.playable
 import dev.ryoku.hub.ryotunes.playback.toRyoTrack
 import dev.ryoku.hub.ryotunes.playback.toTrackJson
 import dev.ryoku.hub.ryotunes.youtube.SongDataSource
+import dev.ryoku.hub.ryotunes.youtube.SongUnavailable
 import dev.ryoku.hub.ryotunes.youtube.YouTubeMusic
 import dev.ryoku.hub.ryotunes.youtube.songs
 import dev.ryoku.hub.ui.RyoTrack
 import dev.ryoku.hub.ui.downloadCredits
 import dev.ryoku.hub.ui.youtubeId
+import dev.ryoku.hub.tr
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.EOFException
@@ -25,38 +28,92 @@ internal fun downloadSelection(tracks: List<RyoTrack>, existing: Set<String>) = 
         (it.youtubeId != null || it.originalUrl() != null)
 }
 
-@OptIn(UnstableApi::class)
-internal class SongDownloads(context: Context) {
-    private val queue = context.getSharedPreferences("ryotunes.queue",0)
-    val files = MusicFiles(context,"ryotunes.youtube")
-    private val catalog = YouTubeMusic()
-    suspend fun credits(track: RyoTrack) =
-        withTimeoutOrNull(5000L) { track.downloadCredits(catalog::load) } ?: track
-    private val pending = queue.all.values.filterIsInstance<String>().mapNotNull {
-        runCatching { JSONObject(it) }.getOrNull()
-    }.sortedBy { it.optLong("order") }.mapNotNull {
-        runCatching { it.toRyoTrack() }.getOrNull()?.takeIf { t -> t.youtubeId != null && t.online && t.playable() }
-    }.associateByTo(linkedMapOf()) { it.id }
+// Why a song could not be saved, for its row. It is kept in English and translated when shown.
+internal fun downloadFault(cause: Throwable) =
+    if (generateSequence(cause) { it.cause }.any { it is SongUnavailable }) "This song can’t be saved on this phone."
+    else "Couldn’t save. Check your connection or storage."
+
+// The message over the page gives the same reason as the row.
+internal fun downloadNotice(title: String, fault: String) = "$title: ${tr(fault)}"
+
+// What still has to be saved, kept across restarts. One that failed stays here with the reason, out of
+// turn, until the person tries again or takes it off.
+internal class SongQueue(private val queue: SharedPreferences) {
+    private val pending = linkedMapOf<String,RyoTrack>()
+    private val broken = linkedMapOf<String,String>()
+    private var taken: String? = null
+
+    init {
+        queue.all.values.filterIsInstance<String>().mapNotNull { runCatching { JSONObject(it) }.getOrNull() }
+            .sortedBy { it.optLong("order") }.forEach { row ->
+                val track = runCatching { row.toRyoTrack() }.getOrNull()
+                    ?.takeIf { it.youtubeId != null && it.online && it.playable() } ?: return@forEach
+                pending[track.id] = track
+                row.optString("failed").takeIf(String::isNotEmpty)?.let { broken[track.id] = it }
+            }
+    }
+
     val tracks get() = pending.values.toList()
-    val first get() = pending.values.firstOrNull()
-    val count get() = pending.size
-    private var active: Deferred<Unit>? = null
+    val failed get() = broken.mapValues { tr(it.value) }
+    val first get() = pending.values.firstOrNull { it.id !in broken }
+    val count get() = pending.size - broken.size
+
+    // A song tried again can stand before the one being saved, so "first" no longer says which that is.
+    fun take() = first?.also { taken = it.id }
+
+    fun done(track: RyoTrack) {
+        if (pending[track.id] === track && track.id !in broken) remove(track.id)
+    }
 
     fun enqueue(tracks: List<RyoTrack>) {
         val edit = queue.edit()
         var order = queue.getLong("order",0L)
         for (track in tracks) {
-            if (track.youtubeId == null || track.id in pending) continue
-            edit.putString(track.id,track.toTrackJson().put("order",++order).toString())
+            if (track.youtubeId == null || (track.id in pending && track.id !in broken)) continue
+            // One tried again keeps its place in the list.
+            val place = queue.getString(track.id,null)?.let { JSONObject(it).optLong("order") } ?: ++order
+            edit.putString(track.id,track.toTrackJson().put("order",place).toString())
+            broken.remove(track.id)
             pending[track.id] = track
         }
         edit.putLong("order",order).apply()
     }
 
-    fun remove(id: String) {
-        if (id == first?.id) active?.cancel()
+    fun fail(id: String, reason: String) {
+        val row = queue.getString(id,null) ?: return
+        broken[id] = reason
+        queue.edit().putString(id,JSONObject(row).put("failed",reason).toString()).apply()
+    }
+
+    // True when the one being saved was taken off, and its download has to stop.
+    fun remove(id: String): Boolean {
         pending.remove(id)
+        broken.remove(id)
         queue.edit().remove(id).apply()
+        return id == taken
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal class SongDownloads(context: Context) {
+    private val queue = SongQueue(context.getSharedPreferences("ryotunes.queue",0))
+    val files = MusicFiles(context,"ryotunes.youtube")
+    private val catalog = YouTubeMusic()
+    suspend fun credits(track: RyoTrack) =
+        withTimeoutOrNull(5000L) { track.downloadCredits(catalog::load) } ?: track
+    val tracks get() = queue.tracks
+    val failed get() = queue.failed
+    fun take() = queue.take()
+    fun done(track: RyoTrack) = queue.done(track)
+    val count get() = queue.count
+    private var active: Deferred<Unit>? = null
+
+    fun enqueue(tracks: List<RyoTrack>) = queue.enqueue(tracks)
+
+    fun fail(id: String, reason: String) = queue.fail(id,reason)
+
+    fun remove(id: String) {
+        if (queue.remove(id)) active?.cancel()
     }
 
     suspend fun save(track: RyoTrack, progress: (Int) -> Unit) = supervisorScope {

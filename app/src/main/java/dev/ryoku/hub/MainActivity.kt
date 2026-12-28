@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.core.content.IntentCompat
 import androidx.compose.runtime.*
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.ryoku.hub.ui.*
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 
@@ -105,11 +106,27 @@ class MainActivity : ComponentActivity() {
                 setIntent(Intent(this@MainActivity,MainActivity::class.java))
             }
             @Composable
-            override fun Ryoni(desktop: Desktop) {
+            override fun Ryoni() {
                 val peer = model.peer ?: return
-                key(peer.id) {
-                    dev.ryoku.hub.ryoni.WorkspaceHost(model.client,peer,desktop,this,model.conversations.select(peer.id),
-                        model.reviewTarget==peer.id) { model.reviewTarget=null }
+                // Not keyed by the Hub page's computer: Ryoni lists them all, and an open chat stays open.
+                val memory = model.conversations
+                val named = model.threadTarget
+                if (named != null) {
+                    memory.noticed(model.noticeComputer, named)
+                    model.threadTarget = null
+                }
+                // Started, not only drawn: back from the background the open thread is on the screen again.
+                LifecycleStartEffect(memory.threadId.value) {
+                    HubAlerts.showing = memory.threadId.value
+                    onStopOrDispose { HubAlerts.showing = null }
+                }
+                // A pairing made or removed shows in the state, so the page is built again with it.
+                val paired = model.state.computers.mapNotNull { c -> model.peers.firstOrNull { it.id == c.id } }
+                key(memory.page.intValue) {
+                    dev.ryoku.hub.ryoni.WorkspaceHost(dev.ryoku.hub.ryoni.ryoniDesk(this@MainActivity,model.client),
+                        model.client,paired.ifEmpty { listOf(peer) },peer.id,model.state.desktop,this,memory,
+                        model.reviewTarget!=null,{ model.reviewTarget=null },
+                        model.noticeComputer) { model.noticeComputer="" }
                 }
             }
 
@@ -248,6 +265,7 @@ class MainActivity : ComponentActivity() {
 
     private fun readShare(intent: Intent) {
         val target = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
+        if (staleShare(intent.action,intent.flags)) return setIntent(Intent(this,MainActivity::class.java))
         when (intent.action) {
             "dev.ryoku.hub.LIBRARY" -> return model.navigate(Page.RyoTunes)
             "dev.ryoku.hub.RYOTUNES" -> {
@@ -256,6 +274,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             HubAlerts.SHOW_REVIEWS -> return model.showReviews(target)
+            HubAlerts.SHOW_THREAD -> return model.openThread(target, intent.getStringExtra(HubAlerts.THREAD))
             HubAlerts.SHOW_CAMERA -> return model.navigate(Page.Home)
             HubAlerts.SHOW_FILES -> return model.navigate(Page.Files)
             Intent.ACTION_VIEW -> return model.navigate(Page.Home,target)

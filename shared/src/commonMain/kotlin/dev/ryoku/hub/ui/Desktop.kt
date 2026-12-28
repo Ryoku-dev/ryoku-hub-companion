@@ -16,6 +16,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.layout.ContentScale
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun Home(s: HubState, a: Actions) {
@@ -31,10 +33,18 @@ internal fun Home(s: HubState, a: Actions) {
     LaunchedEffect(s.capture?.id, d?.sharing) {
         if (s.capture != null || d?.sharing == ScreenPhase.Ready || d?.sharing == ScreenPhase.Invited) scroll.scrollTo(0)
     }
-    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+    val clock = WindowInsets.statusBars
+    // The page scrolls under the clock, so a band closes over it as soon as something could show through.
+    // Ink, because this page keeps light status bar icons in both themes.
+    Column(Modifier.fillMaxSize().drawWithContent {
+        drawContent()
+        drawRect(Ink, size = Size(size.width, clock.getTop(this).toFloat()),
+            alpha = (scroll.value / 8.dp.toPx()).coerceIn(0f, 1f))
+    }.verticalScroll(scroll)) {
         DesktopScene(s,a,scroll)
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            KeptShares(s,a)
             if (d == null) ConnectionHint(s,a)
             else {
                 if (d.sharing.phone) a.PhoneMirror(d,compact = true)
@@ -55,7 +65,7 @@ internal fun Home(s: HubState, a: Actions) {
                 if (d.controls) Volume(d,a)
                 if (d.files && !s.connected) StayConnected(a)
                 if (!d.files && !d.clipboard && !d.controls && !d.binder && d.vitals == null) {
-                    Panel { Item(icons.Lock, tr("Sharing paused"), tr("Unlock your computer and check permissions in Ryoku Settings.")) }
+                    Panel { Item(icons.Lock, tr("Sharing paused"), trf("Unlock your computer and check permissions in %s.",Pc.access)) }
                 }
             }
         }
@@ -89,64 +99,65 @@ private fun DesktopScene(s: HubState, a: Actions, scroll: ScrollState) {
             0f to Ink.copy(.78f), .26f to Ink.copy(.44f), .39f to if (inline) Color.Transparent else Ink.copy(.2f),
             (if (inline) .76f else .56f) to Ink.copy(.7f),
             1f to if (s.night) colors.background else Ink.copy(.9f))))
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 22.dp)
-            .padding(top = 12.dp, bottom = 22.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { WorkspaceSwitch(Page.Home,a::open,overWallpaper = true) }
-                if (d != null && d.battery >= 0 && !largeText && spaceForBattery) {
-                    Icon(icons.BatteryStd, tr("Computer battery"), Modifier.size(17.dp),
-                        tint = if (d.battery <= 15) Sun else Ivory)
-                    Text("${d.battery}%", color = Ivory, style = type.labelLarge.copy(shadow = shade))
-                }
-                if (image != null && !largeText) IconButton({ expand = true },
-                    Modifier.size(48.dp).background(Ink.copy(.55f), form.action)) {
-                    Icon(icons.OpenInFull, tr("View wallpaper"), tint = Ivory, modifier = Modifier.size(21.dp))
-                }
-                IconButton({ a.open(Page.Settings) },Modifier.size(48.dp).background(Ink.copy(.55f),form.action)) {
-                    BadgedBox(badge = { if (s.release.offer != null) Badge(containerColor = colors.primary) }) {
-                        Icon(icons.Settings, tr("Settings"), tint = Ivory, modifier = Modifier.size(23.dp))
+        Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+            WorkspaceHeader(Page.Home,a::open,overWallpaper = true) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (d != null && d.battery >= 0 && !largeText && spaceForBattery) {
+                        Icon(icons.BatteryStd, tr("Computer battery"), Modifier.size(17.dp),
+                            tint = if (d.battery <= 15) Sun else Ivory)
+                        Text("${d.battery}%", color = Ivory, style = type.labelLarge.copy(shadow = shade))
+                    }
+                    if (image != null && !largeText) IconButton({ expand = true },
+                        Modifier.size(48.dp).background(Ink.copy(.55f), form.action)) {
+                        Icon(icons.OpenInFull, tr("View wallpaper"), tint = Ivory, modifier = Modifier.size(21.dp))
+                    }
+                    IconButton({ a.open(Page.Settings) },Modifier.size(48.dp).background(Ink.copy(.55f),form.action)) {
+                        BadgedBox(badge = { if (s.release.offer != null) Badge(containerColor = colors.primary) }) {
+                            Icon(icons.Settings, tr("Settings"), tint = Ivory, modifier = Modifier.size(23.dp))
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(gap))
-            Row(Modifier.graphicsLayer {
-                translationY = (1f - opening.value) * 14.dp.toPx()
-                alpha = opening.value
-            }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(form.panel)
-                    .clickable(role = Role.Button, onClickLabel = tr("Choose computer")) {
-                        if (s.selected == null) a.open(Page.Pair) else choose = true
-                    }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(d?.name ?: s.selected?.name ?: tr("Add computer"),
-                            Modifier.weight(1f, fill = false).semantics { heading() },
-                            style = (if (inline) type.displayMedium else type.headlineLarge).copy(shadow = shade), color = Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Icon(icons.ExpandMore, null, Modifier.padding(start = 5.dp).size(22.dp), tint = Ivory)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 22.dp)) {
+                Spacer(Modifier.height(gap))
+                Row(Modifier.graphicsLayer {
+                    translationY = (1f - opening.value) * 14.dp.toPx()
+                    alpha = opening.value
+                }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(form.panel)
+                        .clickable(role = Role.Button, onClickLabel = tr("Choose computer")) {
+                            if (s.selected == null) a.open(Page.Pair) else choose = true
+                        }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(d?.name ?: s.selected?.name ?: tr("Add computer"),
+                                Modifier.weight(1f, fill = false).semantics { heading() },
+                                style = (if (inline) type.displayMedium else type.headlineLarge).copy(shadow = shade), color = Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Icon(icons.ExpandMore, null, Modifier.padding(start = 5.dp).size(22.dp), tint = Ivory)
+                        }
+                        Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val light by animateColorAsState(if (d != null) Jade else Sun,tween(form.duration))
+                            val shape = if (s.look == Design.Lithic) form.shape(3) else CircleShape
+                            Box(Modifier.size(14.dp).background(light.copy(.28f),shape).padding(3.dp).background(light,shape))
+                            Spacer(Modifier.width(8.dp))
+                            Text(when {
+                                d != null -> trf("Connected · %s",d.route) +
+                                    if (largeText && d.battery >= 0) trf(" · Battery %d%%",d.battery) else ""
+                                s.selected == null -> tr("Ready to pair")
+                                s.offlineReason != null -> tr("Offline")
+                                else -> tr("Connecting…")
+                            }, color = Ivory, style = type.bodyMedium.copy(shadow = shade))
+                        }
                     }
-                    Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val light by animateColorAsState(if (d != null) Jade else Sun,tween(form.duration))
-                        val shape = if (s.look == Design.Lithic) form.shape(3) else CircleShape
-                        Box(Modifier.size(14.dp).background(light.copy(.28f),shape).padding(3.dp).background(light,shape))
-                        Spacer(Modifier.width(8.dp))
-                        Text(when {
-                            d != null -> trf("Connected · %s",d.route) +
-                                if (largeText && d.battery >= 0) trf(" · Battery %d%%",d.battery) else ""
-                            s.selected == null -> tr("Ready to pair")
-                            s.offlineReason != null -> tr("Offline")
-                            else -> tr("Connecting…")
-                        }, color = Ivory, style = type.bodyMedium.copy(shadow = shade))
+                    if (inline && d?.files == true) {
+                        Box(Modifier.width(161.dp)) {
+                            Action(tr("Send files"), icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
+                        }
                     }
                 }
-                if (inline && d?.files == true) {
-                    Box(Modifier.width(161.dp)) {
-                        Action(tr("Send files"), icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
-                    }
+                if (!inline && d?.files == true) {
+                    Spacer(Modifier.height(16.dp))
+                    Action(tr("Send files"), icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
                 }
-            }
-            if (!inline && d?.files == true) {
-                Spacer(Modifier.height(16.dp))
-                Action(tr("Send files"), icons.UploadFile, enabled = s.progress == null, onClick = a::pickFiles)
             }
         }
     }

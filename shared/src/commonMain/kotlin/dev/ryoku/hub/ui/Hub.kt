@@ -34,6 +34,17 @@ data class Desktop(
     val sharing: ScreenPhase = ScreenPhase.Idle, val locked: Boolean = false
 )
 
+// How a computer looked when it last answered: what Follow desktop wears while that computer is quiet.
+data class DeskLook(val style: Design, val accent: String, val dark: Boolean) {
+    fun saved() = "${style.name}|$accent|$dark"
+}
+
+fun deskLook(saved: String?): DeskLook? {
+    val parts = saved?.split('|')?.takeIf { it.size == 3 } ?: return null
+    val style = Design.entries.firstOrNull { it.name == parts[0] } ?: return null
+    return DeskLook(style, parts[1], parts[2] == "true")
+}
+
 data class PhoneOptions(val clipboard: Boolean = true, val alerts: Boolean = true)
 
 data class HubState(
@@ -43,7 +54,12 @@ data class HubState(
     val computers: List<Computer> = emptyList(),
     val selected: Computer? = null,
     val desktop: Desktop? = null,
+    val kept: DeskLook? = null,
     val offlineReason: String? = null,
+    // The computer no longer knows this phone, so only a new code brings it back.
+    val removed: Boolean = false,
+    // Messages and tasks still to go to the chosen computer.
+    val owed: Int = 0,
     val design: Design = Design.Material,
     val follow: Boolean = true,
     val dark: Boolean = true,
@@ -70,12 +86,17 @@ data class HubState(
     val shareText: Boolean = false,
     val sharedMusic: String? = null,
     val outgoing: List<Outgoing> = emptyList(),
+    // Shares the phone still owes a computer. shareKept says the card's own is among them, and shareLine
+    // is the sentence the card says about that.
+    val waiting: List<KeptShare> = emptyList(),
+    val shareKept: Boolean = false,
+    val shareLine: String? = null,
     val recent: List<Exchange> = emptyList(),
     val transferLabel: String? = null,
     val progress: Float? = null,
     val notice: String? = null
 ) {
-    val synced get() = desktop?.takeIf { follow }
+    val synced get() = if (!follow) null else desktop?.let { DeskLook(it.style, it.accent, it.dark) } ?: kept
     val look get() = synced?.style ?: design
     val night get() = page == Page.Welcome || (synced?.dark ?: dark)
 }
@@ -88,7 +109,7 @@ interface Actions : HubActions {
     fun enhanced(enable: Boolean)
     fun openShizuku()
     @androidx.compose.runtime.Composable
-    fun Ryoni(desktop: Desktop)
+    fun Ryoni()
     @androidx.compose.runtime.Composable
     fun PhoneMirror(desktop: Desktop, compact: Boolean = false)
     @androidx.compose.runtime.Composable
@@ -113,6 +134,7 @@ interface HubActions {
     fun open(page: Page)
     fun controlDesktop()
     fun back()
+    fun say(message: String) {}
     fun phoneOptions(options: PhoneOptions)
     fun pair(uri: String)
     fun select(id: String)
@@ -141,6 +163,10 @@ interface HubActions {
     fun stopSong()
     fun confirmShare()
     fun dismissShare()
+    fun removeShare()
+    fun shareTo(id: String)
+    fun sendKept(id: String)
+    fun removeKept(id: String)
     fun cancelTransfer()
     fun receive(id: String)
     fun receiveAll()

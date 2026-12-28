@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import dev.ryoku.hub.Pc
 
 enum class ScreenPhase(val phone: Boolean = false) {
     Idle, Choosing, Ready, Streaming, Invited(true), Casting(true);
@@ -66,9 +67,9 @@ internal fun ColumnScope.ShareDesktop(s: HubState, a: Actions) {
     if (!d.screen) {
         Panel {
             Item(icons.DesktopAccessDisabled,tr("Allow desktop sharing"),
-                trf("On %s, open Super + K → Phone → Mirror screen → Desktop to phone, then turn on Share desktop.",d.name))
+                trf("Turn on %s.",Pc.shareDesktop))
             Item(icons.TouchApp,tr("Want to control it too?"),
-                tr("Enable Trackpad & keyboard in the same place. You can leave it off to just watch."))
+                trf("Turn on %s. You can leave it off to just watch.",Pc.trackpad))
         }
     } else {
         val phase = d.sharing
@@ -89,7 +90,7 @@ internal fun ColumnScope.ShareDesktop(s: HubState, a: Actions) {
                 else tr("Up to 720p at 30 fps. Uses less bandwidth."),
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
-        if (!d.input) Panel { Item(icons.Visibility,tr("View only"),tr("For control, enable Trackpad & keyboard in Super + K → Phone → Access → Remote.")) }
+        if (!d.input) Panel { Item(icons.Visibility,tr("View only"),trf("For control, turn on %s.",Pc.trackpad)) }
     }
     var guide by remember { mutableStateOf(false) }
     Panel { Item(icons.Gesture,tr("Gestures"),tr("Tap, scroll, zoom and type"),{ guide = true }) }

@@ -7,6 +7,7 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import dev.ryoku.hub.enhanced.EnhancedClipboard
 import dev.ryoku.hub.link.*
+import dev.ryoku.hub.ryotunes.HubApp
 import dev.ryoku.hub.ui.AutoCopy
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -182,6 +183,12 @@ class StayConnected : Service() {
         return getSystemService(PowerManager::class.java).isInteractive && !lock.isKeyguardLocked && !lock.isDeviceLocked
     }
 
+    // The thread names the phone kept for that computer, so a notice can say which one ended. A thread the
+    // page never carried is left unnamed and the notice falls back to the computer.
+    private fun names(peer: String): Map<String, String> =
+        (application as HubApp).ryoni.state.value[peer]?.index?.threads?.associate { it.id to it.title }
+            ?: emptyMap()
+
     private suspend fun watch(peer: Peer, enhanced: Boolean) = coroutineScope {
         val relay = ClipRelay()
         val mutex = Mutex()
@@ -251,17 +258,37 @@ class StayConnected : Service() {
             }
             var revision = ""
             var backoff = 1500L
+            // The desktop's own lock, so the moment it comes back is a moment worth using.
+            var deskOpen = false
+            // The page this phone kept for that computer, taken once from the disk so a finished thread can
+            // be named. Nothing is asked of the desktop for it, and a computer the phone never saved leaves
+            // the notices without a thread name, which is how they read today.
+            (application as HubApp).ryoni.open(peer.id)
+            val beat = DeskBeat()
+            // Sent before this began: those answers were read in the app long ago.
+            (application as HubApp).ryoni.answering(peer.id)
             while (isActive) {
                 if (!manager.areNotificationsEnabled()) throw LinkException(tr("Allow notifications to stay connected."))
                 var polling = true
                 try {
                     val listen = session.value.auto == AutoCopy.Active && unlocked()
+                    beat.sent((application as HubApp).ryoni.answering(peer.id))
                     val events = client.events(peer,revision,listen)
                     polling = false
                     ensureActive()
+                    // Words that waited out a bad link or a sleeping computer go the moment the answer
+                    // lands, instead of sitting until the system's own run comes around.
+                    val owed = backoff != 1500L
+                    val woke = events.unlocked && !deskOpen
+                    deskOpen = events.unlocked
                     revision = events.revision
                     backoff = 1500L
+                    if (owed || woke) (application as HubApp).ryoni.deliver(peer.id)
                     alerts.update(peer,events)
+                    // A thread that stopped working between two answers is news. The first answer after a
+                    // connect only records what is busy: the phone was elsewhere while that was working.
+                    val gone = beat.read(events, HubAlerts.showing)
+                    if (gone.isNotEmpty()) alerts.finished(peer, gone.toList(), names(peer.id))
                     permission = events.clipboard && listen && unlocked()
                     if (!canCopy()) pause()
                     publish(session.value.copy(detail = null))

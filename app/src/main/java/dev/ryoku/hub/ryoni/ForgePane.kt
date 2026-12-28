@@ -21,6 +21,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import dev.ryoku.hub.Pc
+import dev.ryoku.hub.trf
 
 @Composable
 internal fun ForgePane(link: LinkClient, peer: Peer, project: String, discuss:(String)->Unit, back: () -> Unit) = key(peer.id,project) {
@@ -79,7 +81,7 @@ internal fun ForgePane(link: LinkClient, peer: Peer, project: String, discuss:(S
                     request = 1
                 }
                 error = when (e.code) {
-                    403 -> tr("Unlock the desktop and allow Ryoni access in Super + K → Phone.")
+                    403 -> trf("Unlock your computer and turn on %s.",Pc.ryoni)
                     404 -> tr("Check this repository and your GitHub access in Ryoni.")
                     else -> e.message ?: tr("Couldn't load this repository.")
                 }

@@ -30,11 +30,16 @@ internal fun ConnectionHint(s: HubState, a: Actions) {
     } else {
         Panel {
             Item(icons.Wifi, tr("Check your connection"),s.offlineReason ?: tr("Looking for your computer…"))
+            if (s.owed > 0) Item(icons.Schedule,
+                if (s.owed == 1) tr("1 thing waits to be sent") else trf("%d things wait to be sent",s.owed),
+                action = { a.open(Page.Ryoni) })
         }
+        // A computer that is only off needs no new code, so the code leads only when this phone was removed.
+        if (s.removed) Action(tr("Scan a new code"),icons.QrCodeScanner) { a.open(Page.Pair) }
+        else if (s.offlineReason != null) Action(tr("Try again"), icons.Refresh) { a.refresh() }
         Action(tr("Connect with Tailscale"), icons.Hub, filled = false) { a.open(Page.Network) }
-        if (s.offlineReason != null) {
-            Action(tr("Try again"), icons.Refresh) { a.refresh() }
-            Action(tr("Scan a new code"),icons.QrCodeScanner,filled = false) { a.open(Page.Pair) }
+        if (!s.removed && s.offlineReason != null) Box(Modifier.fillMaxWidth(),contentAlignment = Alignment.Center) {
+            TextButton({ a.open(Page.Pair) },Modifier.heightIn(min = 48.dp),shape = form.action) { Text(tr("Scan a new code")) }
         }
     }
 }
@@ -92,7 +97,7 @@ internal fun Remote(s: HubState, a: Actions) {
         }
         RemoteTools(d,a)
         if (d == null) ConnectionHint(s,a)
-        else if (!d.controls) Panel { Item(icons.Lock, tr("Controls paused"), tr("On the computer, open Super + K → Phone. Enable Desktop controls and, if needed, Allow controls while locked for this phone.")) }
+        else if (!d.controls) Panel { val (title,why) = controlsPaused(d); Item(icons.Lock,title,why) }
         else {
             if (d.wallpaper != null) Box(Modifier.fillMaxWidth().aspectRatio(1.89f).clip(form.panel)) {
                 Image(d.wallpaper,tr("Desktop wallpaper"),Modifier.matchParentSize(),contentScale = ContentScale.Crop)
@@ -161,7 +166,7 @@ internal fun Settings(s: HubState, a: Actions) {
                 style = type.bodyMedium,color = colors.onSurfaceVariant)
         }
         removing?.let { peer ->
-            Confirm(trf("Forget %s?",peer.name), tr("You’ll need to pair again. Pending files may be lost. If offline, also remove this phone on the computer."), tr("Forget"),
+            Confirm(trf("Forget %s?",peer.name), tr("You’ll need to pair again. Everything still waiting to be sent, drafts and saved copies on this phone are deleted. If offline, also remove this phone on the computer."), tr("Forget"),
                 { removing = null }) { a.forget(peer.id) }
         }
     }

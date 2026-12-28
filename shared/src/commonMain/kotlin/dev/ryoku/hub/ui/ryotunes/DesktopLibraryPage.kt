@@ -11,6 +11,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import dev.ryoku.hub.Pc
+import dev.ryoku.hub.trf
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -22,16 +24,17 @@ internal fun DesktopLibraryPage(a: RyoSession,data: RyoLibrary,active: String?,c
     fun back() {
         if (playlist != null) playlist = null else close()
     }
-    BackHandler(!a.sheets.expanded,::back)
+    BackHandler(!a.sheets.expanded,{ back() })
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 18.dp)) {
             Header(playlist?.title ?: desktop?.name ?: tr("Library on your computer"),::back)
         }
         if (desktop == null) {
             Panel {
-                Item(icons.Computer,library.computer?.name ?: tr("Connect a desktop"),
-                    if (library.computer == null) tr("Pair with Ryoku and enable RyoTunes in Super + K.")
-                    else tr("Check the connection and Music access in Super + K"),a::connectDevices)
+                val pc = library.computer
+                Item(icons.Computer,pc?.name ?: tr("Connect a desktop"),
+                    if (pc == null) trf("Pair with Ryoku, then turn on %s.",Pc.music)
+                    else libraryNote(pc.name,library.reachable,library.musicAccess,library.locked,library.removed).orEmpty(),a::connectDevices)
             }
             return@Column
         }

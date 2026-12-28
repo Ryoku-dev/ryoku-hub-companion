@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -75,13 +76,20 @@ internal fun ContentResolver.uploadInfo(uri: Uri): UploadInfo {
 
 internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress: Progress, expected: UploadInfo?): String {
     val (name,size) = resolver.uploadInfo(uri).apply { validate(expected) }
-    return request("files?name=${Uri.encode(name)}", "POST", write = { connection, check ->
+    return upload(name, size, progress) { resolver.openInputStream(uri) }
+}
+
+// landing is called just before the last bytes are written: cut before that, the desktop keeps nothing.
+internal suspend fun Bridge.upload(name: String, size: Long, progress: Progress, landing: () -> Unit = {},
+                                   open: () -> InputStream?): String =
+    request("files?name=${Uri.encode(name)}", "POST", write = { connection, check ->
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/octet-stream")
         if (size >= 0) connection.setFixedLengthStreamingMode(size)
         else connection.setChunkedStreamingMode(64 * 1024)
-        val source = resolver.openInputStream(uri) ?: throw LinkException(tr("Can’t read the selected file."))
-        source.use { input ->
+        val source = open() ?: throw LinkException(tr("Can’t read the selected file."))
+        if (size == 0L) landing()
+        LastBytes(source, size, landing).use { input ->
             connection.outputStream.use { output ->
                 try {
                     transfer(input, output, size, check, progress)
@@ -92,6 +100,16 @@ internal suspend fun Bridge.upload(resolver: ContentResolver, uri: Uri, progress
             }
         }
     }) { response, _ -> response.json().getString("name") }
+
+private class LastBytes(source: InputStream, private var left: Long, private val landing: () -> Unit) : FilterInputStream(source) {
+    override fun read(buffer: ByteArray, off: Int, len: Int): Int {
+        val n = super.read(buffer, off, len)
+        if (n > 0 && left > 0) {
+            left -= n
+            if (left <= 0) landing()
+        }
+        return n
+    }
 }
 
 internal enum class DownloadSource(val acknowledge: Boolean) {

@@ -11,6 +11,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.ryoku.hub.Pc
 
 private val copyId = Regex("[a-f0-9]{32}")
 val RyoTrack.desktopCopyId: String? get() = id.takeIf { it.startsWith("ryoku:") }
@@ -26,6 +27,11 @@ interface DesktopLibrary {
     val unavailable: String?
     // The desktop grants RyoTunes and window control separately, and the library needs only the first.
     val musicAccess: Boolean
+    // Null while the phone is still looking for it.
+    val reachable: Boolean?
+    val locked: Boolean
+    // The computer answered and no longer knows this phone.
+    val removed: Boolean
     val canOpenDesktop: Boolean
     fun openDesktop(computer: Computer)
     suspend fun shelf(computer: Computer, kind: Shelf, playlist: String?, offset: Int): DesktopShelf
@@ -33,6 +39,24 @@ interface DesktopLibrary {
     suspend fun page(computer: Computer, offset: Int): DownloadPage
     fun save(computer: Computer, item: DesktopDownload)
     fun progress(id: String): Int?
+}
+
+// Off, removed, locked and not allowed are fixed in different places, so the music card names the true one.
+internal fun libraryNote(name: String, reachable: Boolean?, access: Boolean,
+                         locked: Boolean = false, removed: Boolean = false): String? = when {
+    removed -> tr("This computer removed your phone. Pair it again.")
+    reachable == null -> tr("Looking for your computer…")
+    !reachable -> trf("%s is not reachable",name)
+    !access -> if (locked) trf("%s is locked",name) else trf("Turn on %s.",Pc.music)
+    else -> null
+}
+
+// The Downloads shelf needs two switches, and a locked computer holds both back itself.
+fun downloadsNote(desktop: Desktop?): String? = when {
+    desktop == null -> tr("Connect to your desktop to see its downloads.")
+    desktop.music && desktop.files -> null
+    desktop.locked -> trf("%s is locked",desktop.name)
+    else -> trf("Turn on %s.",if (desktop.music) Pc.files else Pc.music)
 }
 
 @Composable

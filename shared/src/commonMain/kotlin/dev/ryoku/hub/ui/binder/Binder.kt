@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import dev.ryoku.hub.Pc
 
 data class BinderEntry(val id: String, val name: String, val added: String, val verified: Boolean)
 enum class BinderTab { Card, Friends, Scan, Review, Detail }
@@ -87,7 +88,7 @@ internal fun BinderAccess(s: HubState,a: Actions) {
             style = type.bodyLarge,color = colors.onSurfaceVariant,textAlign = TextAlign.Center)
         Panel {
             Item(icons.CollectionsBookmark,tr("Turn on Card Binder"),
-                trf("On %s, open Super + K → Phone → Access → Share. Unlock the desktop to use your cards.",s.desktop.name))
+                trf("Unlock %s and turn on %s.",s.desktop.name,Pc.binder))
         }
         Action(tr("Check access"),icons.Refresh,onClick = a::refresh)
     }

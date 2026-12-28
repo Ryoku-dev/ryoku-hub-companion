@@ -2,11 +2,13 @@ package dev.ryoku.hub.ryotunes.library
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Environment
 import dev.ryoku.hub.ryotunes.playback.toRyoTrack
 import dev.ryoku.hub.ryotunes.playback.toTrackJson
 import dev.ryoku.hub.ui.RyoTrack
+import dev.ryoku.hub.tr
 import org.json.JSONObject
 
 internal val audioTypes = mapOf("mp3" to "audio/mpeg","m4a" to "audio/mp4","wav" to "audio/wav",
@@ -30,8 +32,20 @@ internal data class Copies(
     val mediaIds: Set<String> = emptySet(),
     val progress: Map<String,Int> = emptyMap(),
     val pending: List<RyoTrack> = emptyList(),
-    val failed: Boolean = false
+    val failed: Map<String,String> = emptyMap()
 )
+
+// True when an original has failed that was not told yet. Kept on the phone, so a start does not say it again.
+internal fun SharedPreferences.newFailure(failed: Set<String>): Boolean {
+    val told = getStringSet("toldOriginals",null).orEmpty()
+    if (told == failed) return false
+    edit().putStringSet("toldOriginals",failed.toSet()).apply()
+    return !told.containsAll(failed)
+}
+
+// Where an original stands in Downloads: the order it was first asked for. Android answers newest change
+// first, which moved a row when it was tried again and while it loaded.
+internal fun originalPlace(record: JSONObject) = record.optLong("order",record.optLong("request"))
 
 internal class Originals(context: Context) {
     private val requests = context.getSharedPreferences("ryotunes.originals",0)
@@ -39,6 +53,8 @@ internal class Originals(context: Context) {
 
     fun start(track: RyoTrack) {
         val url = track.originalUrl() ?: return
+        val place = requests.getString(track.id,null)?.let { originalPlace(JSONObject(it)) }
+        drop(track, DownloadManager.STATUS_FAILED)
         if (requests.contains(track.id)) return
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(track.title).setDescription(track.artist)
@@ -46,7 +62,7 @@ internal class Originals(context: Context) {
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC,"RyoTunes/${track.audioName()}")
         val id = manager.enqueue(request)
-        val record = track.toTrackJson().put("request",id)
+        val record = track.toTrackJson().put("request",id).put("order",place ?: id)
         requests.edit().putString(track.id,record.toString()).apply()
     }
 
@@ -58,9 +74,11 @@ internal class Originals(context: Context) {
         requests.edit().remove(track.id).apply()
     }
 
-    fun cancel(track: RyoTrack) {
+    fun cancel(track: RyoTrack) = drop(track, DownloadManager.STATUS_PAUSED or DownloadManager.STATUS_PENDING or
+        DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_FAILED)
+
+    private fun drop(track: RyoTrack, states: Int) {
         val id = requests.getString(track.id,null)?.let { JSONObject(it).getLong("request") } ?: return
-        val states = DownloadManager.STATUS_PAUSED or DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING
         val query = DownloadManager.Query().setFilterById(id).setFilterByStatus(states)
         if (manager.query(query)?.use { it.moveToFirst() } == true) {
             manager.remove(id)
@@ -78,7 +96,7 @@ internal class Originals(context: Context) {
         val progress = mutableMapOf<String,Int>()
         val pending = mutableListOf<RyoTrack>()
         val missing = records.keys.toMutableSet()
-        var failed = false
+        val failed = mutableMapOf<String,String>()
         val query = DownloadManager.Query()
         val cursor = manager.query(query) ?: error("No downloads")
         cursor.use { c ->
@@ -87,7 +105,10 @@ internal class Originals(context: Context) {
                 val id = number(DownloadManager.COLUMN_ID)
                 val track = records[id]?.toRyoTrack() ?: continue
                 when (number(DownloadManager.COLUMN_STATUS).toInt()) {
-                    DownloadManager.STATUS_FAILED -> { failed = true; continue }
+                    DownloadManager.STATUS_FAILED -> {
+                        pending.add(track)
+                        failed[track.id] = tr("Couldn’t save. Check your connection or storage.")
+                    }
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         val uri = manager.getUriForDownloadedFile(id) ?: continue
                         val media = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_MEDIAPROVIDER_URI))
@@ -108,6 +129,7 @@ internal class Originals(context: Context) {
         if (prune && missing.isNotEmpty()) requests.edit().apply {
             for (id in missing) remove(records.getValue(id).getString("id"))
         }.apply()
-        return Copies(files,indexed,progress,pending,failed)
+        val places = records.values.associate { it.optString("id") to originalPlace(it) }
+        return Copies(files,indexed,progress,pending.sortedBy { places[it.id] },failed)
     }
 }

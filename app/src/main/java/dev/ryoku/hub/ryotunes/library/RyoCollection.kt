@@ -1,7 +1,6 @@
 package dev.ryoku.hub.ryotunes.library
 
 import dev.ryoku.hub.tr
-import dev.ryoku.hub.trf
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
@@ -294,7 +293,7 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
 
     suspend fun processDownloads(notify: (String,Int) -> Unit) = withContext(serial) {
         while (isActive) {
-            val track = downloads.first ?: break
+            val track = downloads.take() ?: break
             if (physical.none { it.id == track.id }) {
                 try {
                     notify(track.title,downloads.count)
@@ -305,9 +304,13 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
                         }
                     }
                 } catch (cancelled: CancellationException) { ensureActive() }
-                catch (_: Exception) { failure(trf("Couldn’t save %s. Check your connection or storage.",track.title)) }
+                catch (e: Exception) {
+                    val fault = downloadFault(e)
+                    downloads.fail(track.id,fault)
+                    failure(downloadNotice(track.title,fault))
+                }
             }
-            if (downloads.first === track) downloads.remove(track.id)
+            downloads.done(track)
             updateDownloads()
         }
     }
@@ -380,11 +383,14 @@ internal class RyoCollection(context: Context, scope: CoroutineScope) {
             .filter { hiddenFolder(it.folder, excluded) }.map { it.id }.toSet()
         local = if (hidden.isEmpty()) physical else physical.filterNot { it.id in hidden }
         val queued = downloads.tracks
+        val broken = downloads.failed
         current.update { state ->
-            val progress = queued.associate { it.id to (state.downloading[it.id] ?: -1) }
-            publish(state.copy(downloading = copies.progress + progress, pending = copies.pending + queued))
+            val progress = queued.filterNot { it.id in broken }.associate { it.id to (state.downloading[it.id] ?: -1) }
+            publish(state.copy(downloading = copies.progress + progress, pending = copies.pending + queued,
+                failed = copies.failed + broken))
         }
-        if (copies.failed) failure(tr("Couldn’t save the original. Check the connection and available storage."))
+        // The row keeps saying it, so the message is only for one that has just failed.
+        if (prefs.newFailure(copies.failed.keys)) failure(tr("Couldn’t save the original. Check the connection and available storage."))
         if (visible && copies.progress.isNotEmpty()) poll = worker.launch {
             delay(1400)
             updateDownloads()

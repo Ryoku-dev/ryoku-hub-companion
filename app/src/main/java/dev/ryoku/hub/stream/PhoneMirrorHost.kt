@@ -24,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import dev.ryoku.hub.Pc
+import dev.ryoku.hub.trf
 
 @Composable
 internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, actions: Actions, compact: Boolean) {
@@ -55,7 +57,7 @@ internal fun PhoneMirrorHost(client: LinkClient, peer: Peer, desktop: Desktop, a
                 choosing = true
             } catch (e: LinkException) {
                 problem = when (e.code) {
-                    403 -> tr("Unlock Ryoku and allow Mirror phone in Super + K → Phone.")
+                    403 -> trf("Unlock your computer and turn on %s.",Pc.mirrorPhone)
                     404 -> tr("Update Ryoku on your computer to share without debugging.")
                     else -> e.message
                 }
@@ -118,7 +120,7 @@ internal class PhoneMirrorSession(private val request: suspend (Boolean) -> JSON
         } catch (e: LinkException) {
             if (current != generation) return
             error = when (e.code) {
-                403 -> tr("Unlock your computer and allow Mirror phone in Super + K → Phone → Access → Remote.")
+                403 -> trf("Unlock your computer and turn on %s.",Pc.mirrorPhone)
                 404 -> tr("Update Ryoku on your computer to check mirroring.")
                 else -> e.message
             }

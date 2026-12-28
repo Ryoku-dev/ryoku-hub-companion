@@ -45,4 +45,14 @@ class ComposerMediaTest {
         val full=photos.adding(doc.copy(text="a".repeat(12_000)))
         assertThrows(LinkException::class.java) { full.adding(doc) }
     }
+
+    // A turn taken back out of the queue goes before what was picked since. Nothing is dropped to fit: the
+    // send says there are too many, and the person chooses which one goes.
+    @Test fun returnedFilesKeepTheirPlaceAndNoneIsLost() {
+        val other=photo.copy(name="note.txt",mime="text/plain",data="",text="Notes here")
+        assertEquals(listOf("photo.jpg","note.txt"), listOf(photo).returned(listOf(other)).map { it.name })
+        assertEquals(listOf("photo.jpg","another.jpg","third.jpg"),
+            listOf(photo).returned(listOf(photo.copy(name="another.jpg"),photo.copy(name="third.jpg"))).map { it.name })
+        assertEquals(listOf("photo.jpg","note.txt"), listOf(photo).returned(listOf(photo,other)).map { it.name })
+    }
 }

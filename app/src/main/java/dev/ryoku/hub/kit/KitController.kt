@@ -6,6 +6,8 @@ import dev.ryoku.hub.link.LinkException
 import dev.ryoku.hub.link.Peer
 import dev.ryoku.hub.ui.*
 import kotlinx.coroutines.*
+import dev.ryoku.hub.Pc
+import dev.ryoku.hub.trf
 
 internal class KitController(
     private val scope: CoroutineScope, private val client: LinkClient, private val emit: (KitState) -> Unit
@@ -77,7 +79,7 @@ internal class KitController(
     }
 
     private fun failure(error: LinkException) = if (error.code == 403)
-        if (state.tab == KitTab.Bots) tr("Unlock your computer and allow Bots in Super + K → Phone → Tools.") else tr("Unlock your computer and allow Downloads in Super + K → Phone → Tools.") else error.message
+        if (state.tab == KitTab.Bots) trf("Unlock your computer and turn on %s.",Pc.bots) else trf("Unlock your computer and turn on %s.",Pc.downloads) else error.message
 
     private fun allowed() = if (state.tab == KitTab.Downloads) downloads else bots
 

@@ -22,9 +22,19 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun DesktopMusic(s: HubState, a: Actions) {
+    Column(Modifier.fillMaxSize()) {
+        // The switch hangs where Hub, Ryoni and RyoTunes have it, so Back goes on the line under it.
+        WorkspaceHeader(Page.RyoTunes,a::open)
+        Box(Modifier.weight(1f)) { ComputerMusic(s,a) }
+    }
+}
+
+@Composable
+private fun ComputerMusic(s: HubState, a: Actions) {
     val d = s.desktop
     val m = s.music
     val list = rememberLazyListState()
@@ -39,16 +49,17 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
         else if (follow && current >= 0) list.animateScrollToItem(current)
     }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(20.dp, 8.dp, 20.dp, 0.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),verticalAlignment = Alignment.CenterVertically) {
                 Glyph(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back")) { a.back() }
-                Box(Modifier.weight(1f).padding(start = 8.dp)) { WorkspaceSwitch(Page.RyoTunes,a::open,compact = true) }
+                Row(Modifier.weight(1f).padding(horizontal = 12.dp),verticalAlignment = Alignment.CenterVertically) {
+                    if (d != null) {
+                        Icon(icons.Computer,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
+                        Text(trf("Plays on %s",d.name), Modifier.padding(start = 8.dp),style = type.titleMedium,
+                            maxLines = 2,overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 if (available) Glyph(icons.Refresh, tr("Refresh library")) { a.music(MusicEvent.Refresh) }
-            }
-            if (d != null) Row(Modifier.padding(vertical = 14.dp),verticalAlignment = Alignment.CenterVertically) {
-                Icon(icons.Computer,null,Modifier.size(18.dp),tint = colors.onSurfaceVariant)
-                Text(trf("Plays on %s",d.name), Modifier.padding(start = 8.dp),style = type.titleMedium,
-                    maxLines = 1,overflow = TextOverflow.Ellipsis)
             }
             if (d == null || !available) {
                 MusicAccess(s, a)
@@ -62,7 +73,7 @@ internal fun DesktopMusic(s: HubState, a: Actions) {
                     failure != null -> OfflinePlayer(d, failure, a)
                     else -> IdlePlayer(d, m.loading)
                 }
-                if (!d.controls) Text(tr("To control playback, turn on Desktop controls in Super + K → Phone."),
+                if (!d.controls) Text(trf("To control playback, turn on %s.",Pc.controls),
                     Modifier.padding(top = 10.dp), color = colors.onSurfaceVariant, style = type.bodyMedium)
                 if (m.playerError == null || m.error == null || m.items.isNotEmpty()) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -134,26 +145,32 @@ private fun EmptyShelf(m: MusicState) {
     }
 }
 
+// Why a computer that answers shows no library, as title and detail. A locked one holds the right back
+// itself, so then no switch is named as the fault.
+internal fun libraryOff(d: Desktop): Pair<String,String> =
+    if (d.locked) trf("%s is locked",d.name) to ""
+    else tr("Share your music library") to trf("Turn on %s.",Pc.music)
+
 @Composable
 private fun MusicAccess(s: HubState, a: Actions) {
     val unpaired = s.selected == null
-    val disabled = s.desktop != null
+    val off = s.desktop?.let(::libraryOff)
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         RecordSleeve(Modifier.fillMaxWidth().height(212.dp))
         Text(when {
             unpaired -> tr("Control music on your PC")
-            disabled -> tr("Share your music library")
+            off != null -> off.first
             else -> trf("Waiting for %s",s.selected?.name)
         }, Modifier.padding(top = 22.dp), style = type.headlineSmall, textAlign = TextAlign.Center)
         Text(when {
             unpaired -> tr("Pair a computer to control RyoTunes and browse its library.")
-            disabled -> trf("On %s, press Super+K, open Phone and turn on RyoTunes library.",s.desktop?.name)
+            off != null -> off.second
             else -> s.offlineReason ?: tr("Looking for your computer on LAN or Tailscale…")
         }, Modifier.padding(top = 8.dp, bottom = 22.dp), style = type.bodyLarge, color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center)
         when {
             unpaired -> Action(tr("Pair a computer"), icons.QrCodeScanner) { a.open(Page.Pair) }
-            !disabled && s.offlineReason != null -> Action(tr("Try again"), icons.Refresh) { a.refresh() }
+            off == null && s.offlineReason != null -> Action(tr("Try again"), icons.Refresh) { a.refresh() }
         }
     }
 }

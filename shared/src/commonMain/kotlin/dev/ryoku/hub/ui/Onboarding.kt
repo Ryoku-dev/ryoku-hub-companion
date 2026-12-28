@@ -16,6 +16,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
+import dev.ryoku.hub.Pc
 
 @Composable
 internal fun Welcome(a: Actions) {
@@ -136,7 +137,7 @@ internal fun Pairing(s: HubState, a: Actions) {
             Text(tr("Connecting…"), style = type.headlineSmall)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else {
-            Text(tr("Super + K → Phone → Pair phone"), Modifier.semantics { heading() }, style = type.titleLarge)
+            Text(Pc.path(Pc.startSharing,Pc.showCode), Modifier.semantics { heading() }, style = type.titleLarge)
             Text(tr("Only pair with a computer you trust. Sharing, remote control and Ryoni approvals start on. Manage them in Phone → Access."),
                 style = type.bodyMedium, color = colors.onSurfaceVariant)
             val options = s.phoneOptions

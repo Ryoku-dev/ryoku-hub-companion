@@ -263,7 +263,7 @@ internal fun ForgeItem.discussion(repo:String,pulls:Boolean):String {
 @Composable
 private fun PatchRow(file:ForgeComment) {
     var expanded by remember(file.id) {mutableStateOf(false)}
-    val added=colors.primary
+    val green=added
     val removed=colors.error
     Panel {
         Row(Modifier.fillMaxWidth().clickable {expanded=!expanded}.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -274,11 +274,11 @@ private fun PatchRow(file:ForgeComment) {
             }
         }
         if (expanded) {
-            val patch=remember(file.body,added,removed) {
+            val patch=remember(file.body,green,removed) {
                 buildAnnotatedString {
                     for (line in file.body.lineSequence()) {
                         when {
-                            line.startsWith("+") -> withStyle(SpanStyle(color=added)) {appendLine(line)}
+                            line.startsWith("+") -> withStyle(SpanStyle(color=green)) {appendLine(line)}
                             line.startsWith("-") -> withStyle(SpanStyle(color=removed)) {appendLine(line)}
                             else -> appendLine(line)
                         }
