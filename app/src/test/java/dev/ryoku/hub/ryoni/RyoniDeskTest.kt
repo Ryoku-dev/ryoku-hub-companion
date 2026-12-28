@@ -1405,12 +1405,13 @@ class RyoniDeskTest {
             assertEquals(JobState.Sending, stuck.state)
             assertEquals(
                 "Hub is still sending that message. Wait for it to finish.",
-                saveTyped(where, peer, stuck.id, "new words"),
+                saveTyped(where, peer, stuck.id, "new words", "Ryoni"),
             )
             assertEquals("Going out", where.jobs.value.single().text)
             held.complete(Unit)
             await { where.jobs.value.isEmpty() }
-            assertEquals("Your computer is not answering.", saveTyped(where, peer, stuck.id, "new words"))
+            // The task went out while the box was open: say what took it, not that the computer is mute.
+            assertEquals("Ryoni may have this already.", saveTyped(where, peer, stuck.id, "new words", "Ryoni"))
         }
 
     @Test fun deletingTheCopiesKeepsWhatThePhoneStillOwes() =

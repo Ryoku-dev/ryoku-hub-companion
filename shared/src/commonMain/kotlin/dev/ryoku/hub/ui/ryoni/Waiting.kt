@@ -99,11 +99,12 @@ private fun PhoneRow(open:()->Unit,mark:@Composable ()->Unit,words:@Composable C
 // One waiting job in full, with the moves its state allows. asking says whether "Remove it?" is up.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WaitingSheet(job:WaitingJob,dismiss:()->Unit,asking:(Boolean)->Unit={},save:(String)->Unit={},trouble:String?=null,act:(String)->Unit) {
+fun WaitingSheet(job:WaitingJob,dismiss:()->Unit,asking:(Boolean)->Unit={},editing:(Boolean)->Unit={},save:(String)->Unit={},trouble:String?=null,act:(String)->Unit) {
     // A task has no page of its own to go back to, so its words are changed here.
     var words by rememberSaveable(job.turn.id) { mutableStateOf<String?>(null) }
     var removing by remember(job.turn.id) { mutableStateOf(false) }
     LaunchedEffect(removing) { asking(removing) }
+    LaunchedEffect(words) { editing(words != null) }
     ModalBottomSheet(dismiss,shape=form.shape(form.dialog),sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal=20.dp)
             .padding(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {

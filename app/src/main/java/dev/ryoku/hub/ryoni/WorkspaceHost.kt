@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.ClipData
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -60,7 +61,12 @@ internal fun WorkspaceHost(desk:RyoniDesk, link:LinkClient, paired:List<Peer>, s
     var browsing by remember { mutableStateOf(false) }
     // Words waiting to replace a draft: the computer, the project and the words.
     var discussion by remember { mutableStateOf<Triple<String,String,String>?>(null) }
-    var held by remember { mutableStateOf<String?>(null) }
+    var held by rememberSaveable { mutableStateOf<String?>(null) }
+    // The Edit box of a waiting sheet, and the row it was last shown with. A job that goes out while the
+    // box is open leaves the sheet up with its words: the person closes it, or Save says what happened.
+    // Turning the phone does not recreate this screen, so remembering the row is enough.
+    var editing by remember { mutableStateOf(false) }
+    var last by remember { mutableStateOf<WaitingJob?>(null) }
     var picker by remember { mutableStateOf<Job?>(null) }
     var models by remember { mutableStateOf<List<ModelOption>?>(null) }
     var project by memory.project
@@ -682,8 +688,9 @@ internal fun WorkspaceHost(desk:RyoniDesk, link:LinkClient, paired:List<Peer>, s
             }
         }
     }
-    queued.firstOrNull { it.turn.id==held }?.let { job ->
-        peerOf(job.peer)?.let { WaitingJobSheet(desk,it,job,memory,drafts,scope,::fail) { held=null } }
+    shownJob(queued,held,editing,last)?.let { job ->
+        peerOf(job.peer)?.let { WaitingJobSheet(desk,it,job,memory,drafts,scope,::fail,
+            { editing=it; last=if (it) job else null }) { held=null;editing=false;last=null } }
     }
     if (sheet) Computers(desk,link,here,selected,actions,reload=::reload,cleared={ again() },
         dropped={ drafts.remove(it) },chosen=if (shown.size>1) "" else chosen,choose=::choose,dismiss={ sheet=false })

@@ -3,11 +3,14 @@ package dev.ryoku.hub.ryoni
 import dev.ryoku.hub.ui.BegunThread
 import dev.ryoku.hub.ui.Computer
 import dev.ryoku.hub.ui.PendingState
+import dev.ryoku.hub.ui.PendingTurn
 import dev.ryoku.hub.ui.Project
 import dev.ryoku.hub.ui.ThreadItem
 import dev.ryoku.hub.ui.WorkIndex
 import dev.ryoku.hub.ui.ownKey
+import dev.ryoku.hub.ui.WaitingJob
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WaitingHostTest {
@@ -105,5 +108,16 @@ class WaitingHostTest {
         assertEquals(PendingState.Failed, row.turn.state)
         assertEquals("That project is gone.", row.turn.note)
         assertEquals(listOf("Stored name", "Desktop default", "Extra high", "Full access"), row.choices.map { it.second })
+    }
+
+    @Test fun theSheetStaysWhileItsEditBoxIsOpenAfterTheJobGoesOut() {
+        val here = WaitingJob(PendingTurn("1", "Words", 0, PendingState.Waiting, ""), "local", "desktop")
+        val other = WaitingJob(PendingTurn("2", "Other", 0, PendingState.Waiting, ""), "local", "desktop")
+        assertEquals(here, shownJob(listOf(here, other), "1", false, null)) // the job is still in the queue
+        assertEquals(here, shownJob(emptyList(), "1", true, here)) // gone with the box open: the last row keeps it
+        assertNull(shownJob(emptyList(), "1", false, here)) // gone with the box shut: the sheet closes
+        assertEquals(other, shownJob(listOf(here, other), "2", true, here)) // another job chosen: its own row
+        assertNull(shownJob(listOf(here), null, true, here)) // nothing chosen
+        assertNull(shownJob(emptyList(), "3", true, here)) // a kept row of another job is no use
     }
 }

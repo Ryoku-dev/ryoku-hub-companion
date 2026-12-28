@@ -86,27 +86,38 @@ internal fun waitingRows(jobs:List<OutboxJob>,shown:List<Computer>,pages:Map<Str
     }.sortedWith(compareBy({ given[it.turn.id] },{ it.turn.id }))
 }
 
+// Is the sheet of a waiting job still shown, and with which row? It follows the job in the queue; while
+// its Edit box is open the last row it showed keeps the sheet up after the job went out, so typed words
+// never vanish without a word. Box shut: a job that left closes the sheet as it always did.
+internal fun shownJob(queued:List<WaitingJob>,held:String?,editing:Boolean,last:WaitingJob?):WaitingJob? {
+    val id=held ?: return null
+    queued.firstOrNull { it.turn.id==id }?.let { return it }
+    return last?.takeIf { editing && it.turn.id==id }
+}
+
 // The sheet of one waiting job. Edit takes it out of the queue first, so nothing sends words that are
 // being changed, and puts all of it back on the new thread page.
 @Composable
 internal fun WaitingJobSheet(desk:RyoniDesk,peer:Peer,waiting:WaitingJob,memory:ConversationMemory,
-                             drafts:MutableMap<String,String>,scope:CoroutineScope,fail:(Exception)->Unit,dismiss:()->Unit) {
+                             drafts:MutableMap<String,String>,scope:CoroutineScope,fail:(Exception)->Unit,
+                             edited:(Boolean)->Unit={},dismiss:()->Unit) {
     val context=LocalContext.current
     val id=waiting.turn.id
     var replacing by remember(id) { mutableStateOf(false) }
     var leaving by remember(id) { mutableStateOf(false) }
     var removing by remember(id) { mutableStateOf(false) }
     var typing by remember(id) { mutableStateOf(false) }
+    var openBox by remember(id) { mutableStateOf(false) }
     var trouble by remember(id) { mutableStateOf<String?>(null) }
     val box=ownKey(peer.id,newTask)
-    // Nothing sends the order from under an open sheet or its question. Closed, turned or left for another
-    // app, it is let go and goes out like any other. Left on a question the screen going off is no answer:
-    // the hold lasts a while more.
+    // Nothing sends the order from under an open sheet, its question, or its Edit box: a task must not go
+    // out with the old words while new ones are being typed. Closed, the sheet is let go and the order
+    // goes out like any other. Left open, the screen going off is no answer: the hold lasts a while more.
     val life=LocalLifecycleOwner.current.lifecycle
     LifecycleStartEffect(id) {
         desk.hold(listOf(id))
         onStopOrDispose {
-            val unanswered=(removing || replacing) && !life.currentState.isAtLeast(Lifecycle.State.STARTED)
+            val unanswered=(removing || replacing || openBox) && !life.currentState.isAtLeast(Lifecycle.State.STARTED)
             if (unanswered) desk.stepAway(peer.id,id) else { desk.free(listOf(id));desk.deliver(peer.id) }
         }
     }
@@ -123,18 +134,19 @@ internal fun WaitingJobSheet(desk:RyoniDesk,peer:Peer,waiting:WaitingJob,memory:
     }
     fun takeBack() = leave { takeBack(desk,peer.id,id,drafts,memory) }
     // The background sender can take the job while the words are still being typed. A refused save keeps
-    // the sheet open and says the sentence the desk gave; the words never vanish without a word.
+    // the sheet open and says the sentence the desk gave; a job that went out says its words may already
+    // have travelled, not that the computer is mute.
     fun keep(words:String) {
         if (typing) return
         typing=true
         trouble=null
         scope.launch {
-            trouble=saveTyped(desk,peer.id,id,words)
+            trouble=saveTyped(desk,peer.id,id,words,peer.name)
             typing=false
             if (trouble==null) dismiss()
         }
     }
-    WaitingSheet(waiting,dismiss,{ removing=it },::keep,trouble) { option ->
+    WaitingSheet(waiting,dismiss,{ removing=it },{ openBox=it; edited(it) },::keep,trouble) { option ->
         when (option) {
             // Closing lets go of it, and letting go sends.
             "send" -> dismiss()
@@ -152,8 +164,12 @@ internal fun WaitingJobSheet(desk:RyoniDesk,peer:Peer,waiting:WaitingJob,memory:
 }
 
 // Save the words typed in the sheet: null when the desk took them, else the sentence it answered with.
-// Every refusal leaves the job as it was, so the sheet can keep the words and show this.
-internal suspend fun saveTyped(desk:RyoniDesk,peer:String,id:String,words:String):String? =
+// Every refusal leaves the job as it was, so the sheet can keep the words and show this. A job that is
+// no longer the phone's to change went out: name what took the words, do not call the computer mute.
+internal suspend fun saveTyped(desk:RyoniDesk,peer:String,id:String,words:String,who:String):String? =
     try { desk.edit(peer,id,text=words); null }
     catch (e:CancellationException) { throw e }
-    catch (e:LinkException) { e.message ?: tr("Your computer is not answering.") }
+    catch (e:LinkException) {
+        if (desk.jobs.value.none { it.id==id && it.peer==peer }) trf("%s may have this already.",who)
+        else e.message ?: tr("Your computer is not answering.")
+    }
