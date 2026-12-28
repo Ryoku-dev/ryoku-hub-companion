@@ -28,6 +28,17 @@ class DashboardPaneTest {
         assertEquals(listOf("Pick a model first.",""),data.explained(tasks).recent.map { it.reason })
     }
 
+    // Two computers, the same bot name and the same task title: the reason must come from the computer
+    // whose usage is on screen, not from the freshest match of all of them.
+    @Test fun failureReasonsComeFromTheShownComputer() {
+        val data=JSONObject("""{"usage":{"totals":{}},"recent":[
+          {"title":"Ship","bot":"Orbit","state":"held","failed":true}]}""").summary()
+        val tasks=listOf(WorkItem("Ship","Desk one broke.","Orbit","held",updated=1,failed=true,peer="a".repeat(32)),
+            WorkItem("Ship","Desk two broke.","Orbit","held",updated=2,failed=true,peer="b".repeat(32)))
+        assertEquals("Desk one broke.",data.explained(tasks,"a".repeat(32)).recent.first().reason)
+        assertEquals("Desk two broke.",data.explained(tasks,"b".repeat(32)).recent.first().reason)
+    }
+
     // Two computers, two bots, one title: a row must carry its own bot's reason, not the newest one's.
     @Test fun twoBotsOneTitleGetTheirOwnReasons() {
         val data=JSONObject("""{"usage":{"totals":{}},"recent":[

@@ -61,9 +61,11 @@ internal fun JSONObject.summary():UsageSummary {
 }
 
 // The usage page says that a task failed, the task list also why. A reason belongs to one bot: two
-// bots with a task of the same title must not get each other's.
-internal fun UsageSummary.explained(tasks:List<WorkItem>) = copy(recent=recent.map { row ->
-    if (!row.failed) row else row.copy(reason=tasks.filter { it.failed && it.title==row.title && it.bot==row.bot }
+// bots with a task of the same title must not get each other's. The task list holds every computer,
+// the usage page one: a reason must come from the computer whose usage is shown.
+internal fun UsageSummary.explained(tasks:List<WorkItem>,peer:String="") = copy(recent=recent.map { row ->
+    if (!row.failed) row else row.copy(reason=tasks.filter { it.failed && it.title==row.title && it.bot==row.bot &&
+        (peer.isEmpty() || it.peer==peer) }
         .maxByOrNull { it.updated }?.detail.orEmpty())
 })
 
@@ -83,6 +85,6 @@ internal fun DashboardPane(desk:RyoniDesk,peer:Peer,refresh:Int,index:WorkIndex,
         numbers.savedAt>0L -> trf("Saved %s",savedClock(numbers.savedAt))
         else -> ""
     }
-    UsageDashboard(numbers?.usage?.explained(index.tasks),null,{retry++},index.threads.count {it.state=="working"},reviews,
+    UsageDashboard(numbers?.usage?.explained(index.tasks,peer.id),null,{retry++},index.threads.count {it.state=="working"},reviews,
         index.tasks.count {it.state !in listOf("done","canceled","cancelled","complete")},select,saved)
 }
