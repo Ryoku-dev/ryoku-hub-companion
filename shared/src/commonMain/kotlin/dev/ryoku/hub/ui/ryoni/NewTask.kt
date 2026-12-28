@@ -132,7 +132,7 @@ fun NewTaskPage(
             media.dictate?.let { dictate -> IconButton(dictate,enabled=!locked) { Icon(icons.MicNone,tr("Dictate")) } }
             Spacer(Modifier.weight(1f))
             Button(::send,enabled=ready,shape=form.action,modifier=Modifier.heightIn(min=48.dp)) {
-                Text(if (starting) tr("Starting…") else tr("Start\u0004action"))
+                Text(if (starting) tr("Starting…") else tr("Start\u0004run"))
             }
         }
     }
