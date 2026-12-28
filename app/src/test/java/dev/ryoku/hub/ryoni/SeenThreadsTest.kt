@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SeenThreadsTest {
-    private fun row(id:String,updated:Long,state:String="idle",failed:Boolean=false) =
-        ThreadItem(id,id,"local",state,"","","",updated,failed=failed)
+    private fun row(id:String,updated:Long,state:String="idle",failed:Boolean=false,stopped:Boolean=false) =
+        ThreadItem(id,id,"local",state,"","","",updated,failed=failed,stopped=stopped)
 
     @Test fun aThreadIsDoneOnceItMovedOnWithoutBeingOpened() {
         // Listed for the first time: nothing says anybody missed it.
@@ -30,5 +30,6 @@ class SeenThreadsTest {
     @Test fun onlyAQuietThreadThatWentWellIsDone() {
         for (state in listOf("attention","working","snoozed","settled")) assertFalse(state,row("a",9,state).finishedSince(1))
         assertFalse(row("a",9,failed=true).finishedSince(1))
+        assertFalse(row("a",9,stopped=true).finishedSince(1))
     }
 }

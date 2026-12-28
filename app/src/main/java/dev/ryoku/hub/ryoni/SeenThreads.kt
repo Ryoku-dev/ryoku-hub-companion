@@ -14,7 +14,7 @@ internal fun seenMarks(old:Map<String,Long>,threads:List<ThreadItem>,open:String
     }
 
 // Quiet now, and further than the phone has seen it: it finished without being looked at.
-internal fun ThreadItem.finishedSince(mark:Long?) = mark!=null && updated>mark && !failed &&
+internal fun ThreadItem.finishedSince(mark:Long?) = mark!=null && updated>mark && !failed && !stopped &&
     state !in listOf("attention","working","snoozed","settled")
 
 // The marks of every computer, kept across starts. Only thread ids and times, no words.

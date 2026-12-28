@@ -61,10 +61,15 @@ class ThreadGroupsTest {
     }
 
     @Test fun everyRowSaysHowItStands() {
-        fun row(state:String,failed:Boolean=false) = ThreadItem("a","A","local",state,"","","",failed=failed)
+        fun row(state:String,failed:Boolean=false,stopped:Boolean=false) =
+            ThreadItem("a","A","local",state,"","","",failed=failed,stopped=stopped)
         assertEquals("Needs you",row("attention").standing(true))
         assertEquals("Working",row("working",true).standing(true))
         assertEquals("Failed",row("idle",true).standing(true))
+        assertEquals("Stopped",row("idle",stopped=true).standing(false))
+        assertEquals("Working",row("working",stopped=true).standing(true))
+        assertEquals("Failed",row("idle",failed=true,stopped=true).standing(true))
+        assertEquals("Stopped",row("idle",stopped=true).standing(true))
         assertEquals("Done",row("idle").standing(true))
         assertEquals("Settled",row("settled",true).standing(true))
         assertEquals("",row("idle").standing(false))

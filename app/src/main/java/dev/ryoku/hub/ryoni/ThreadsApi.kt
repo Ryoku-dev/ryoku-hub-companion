@@ -44,7 +44,8 @@ internal fun givenTitle(title:String) = if (title=="New conversation") "" else t
 
 internal fun JSONObject.threadEntry() = ThreadItem(getString("id").ticket(),getString("title"),
     getString("project").also { if (it!="local") it.ticket() },optString("state"),optString("model"),
-    optString("permission"),age(optLong("updated")),optLong("updated"),failed=optBoolean("failed"))
+    optString("permission"),age(optLong("updated")),optLong("updated"),failed=optBoolean("failed"),
+    stopped=optBoolean("stopped"))
 
 internal fun JSONObject.workspace() = WorkIndex(
     rows("projects") { Project(it.getString("id").also { id -> if (id!="local") id.ticket() },

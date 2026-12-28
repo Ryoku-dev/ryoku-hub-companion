@@ -25,7 +25,7 @@ data class Project(val id:String, val name:String, val local:Boolean, val peer:S
 data class ThreadItem(val id:String,val title:String,val project:String,val state:String,val model:String,
                       val permission:String,val age:String,val updated:Long=0,val peer:String="",
                       // Its last run ended in an error and nothing ran since.
-                      val failed:Boolean=false)
+                      val failed:Boolean=false,val stopped:Boolean=false)
 data class WorkItem(val title:String,val detail:String,val bot:String,val state:String,
                     val id:String="",val flow:Boolean=false,val age:String="",val peer:String="",
                     val updated:Long=0,

@@ -31,6 +31,12 @@ class ThreadsApiTest {
         assertFalse(turns[1].time.contains(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMM d"))))
     }
 
+    @Test fun aThreadWhoseAnswerWasStoppedIsReadAsStopped() {
+        val threads=JSONObject("""{"threads":[{"id":"$id","title":"A","project":"local","stopped":true},
+            {"id":"$id","title":"B","project":"local"}]}""").workspace().threads
+        assertEquals(listOf(true,false),threads.map { it.stopped })
+    }
+
     @Test fun aTaskWhoseRunBrokeIsReadAsFailed() {
         val tasks=JSONObject("""{"tasks":[{"id":"$id","title":"A","state":"held","failed":true},
             {"id":"$id","title":"B","state":"held"}]}""").workspace().tasks

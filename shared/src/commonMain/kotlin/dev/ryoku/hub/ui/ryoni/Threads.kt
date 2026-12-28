@@ -126,6 +126,7 @@ internal fun ThreadItem.standing(done:Boolean):String = when {
     state=="snoozed" -> tr("Snoozed")
     state=="settled" -> tr("Settled")
     failed -> tr("Failed")
+    stopped -> tr("Stopped")
     done -> tr("Done")
     else -> ""
 }
